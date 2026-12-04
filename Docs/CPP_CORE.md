@@ -129,3 +129,11 @@
 6. Наведись на деталь с флагом `door` и нажми E: проход открывается/закрывается. `OnRaftChanged` и `OnBuildableChanged` доступны BP для визуальной анимации.
 7. Инструменты с `Damage > 0` повреждают выбранную деталь на сервере. Проверь, что при нуле здоровья деталь исчезает и её состояние видят подключённые игроки.
 8. Тесты: `SaltHorizon.Building.RaftRules`, `SaltHorizon.Building.BuildFlagsAndHealth`, `SaltHorizon.World.BuoyancyWaveTilt` (плюс прежние 10 T21). Antigravity: собрать ветку, запустить `Automation RunTests SaltHorizon`, проверить дверь, лестницу и свободную постройку в listen server на двух окнах.
+
+## HUD: WBP_HUD (T25)
+
+1. В BP_FirstPersonPlayerController установи родительский C++ класс ASaltHorizonPlayerController, если это ещё не сделано.
+2. В WBP_HUD установи родителя USHHUDWidget и проверь имена и типы элементов по Docs/UI_HUD_CONTRACT.md; BindWidgetOptional использует эти точные имена.
+3. В Class Defaults BP_FirstPersonPlayerController назначь HUDWidgetClass = WBP_HUD. Контроллер создаёт HUD только для локального игрока и переназначает его при смене pawn.
+4. Назначения Input Action для HUD не нужны: виджет читает делегаты USHSurvivalComponent, USHInventoryComponent, USHInteractionComponent и USHBuildComponent; заряд крюка и обратный отсчёт обновляются лёгким таймером 10 Гц.
+5. В PIE проверь полоски, 9 слотов, подсказку взаимодействия, заряд крюка, режим стройки, смерть/возрождение и работу у клиента в listen server.
