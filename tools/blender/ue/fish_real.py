@@ -417,20 +417,20 @@ PALETTES = {
         stops=[(-1.0, (0.93, 0.86, 0.84)), (-0.55, (0.92, 0.74, 0.70)), (-0.1, (0.86, 0.50, 0.46)),
                (0.35, (0.78, 0.34, 0.31)), (0.8, (0.66, 0.22, 0.21)), (1.0, (0.58, 0.18, 0.18))],
         head=(0.74, 0.30, 0.28), iris=(0.78, 0.14, 0.08), fin=(0.86, 0.40, 0.34), fin_ray=(0.70, 0.24, 0.20),
-        fin_margin=(0.40, 0.12, 0.11), pect=(0.94, 0.66, 0.58), metal=0.30, rough=0.28,
+        fin_margin=(0.40, 0.12, 0.11), pect=(0.94, 0.66, 0.58), metal=0.30, rough=0.28, sheen=0.35,
     ),
     "Fish_Parrot_A": dict(
         stops=[(-1.0, (0.50, 0.72, 0.66)), (-0.4, (0.26, 0.60, 0.52)), (0.3, (0.16, 0.50, 0.44)),
                (1.0, (0.10, 0.38, 0.36))],
         head=(0.16, 0.52, 0.47), iris=(0.88, 0.55, 0.15), fin=(0.24, 0.52, 0.54), fin_ray=(0.16, 0.40, 0.48),
-        fin_margin=(0.22, 0.38, 0.70), pect=(0.86, 0.58, 0.44), metal=0.08, rough=0.32,
+        fin_margin=(0.22, 0.38, 0.70), pect=(0.86, 0.58, 0.44), metal=0.03, rough=0.32, sheen=0.08,
         scale_edge=(0.86, 0.52, 0.40), stripe=(0.88, 0.56, 0.42), beak=(0.74, 0.84, 0.80),
     ),
     "Fish_Mackerel_A": dict(
         stops=[(-1.0, (0.95, 0.95, 0.94)), (-0.3, (0.86, 0.88, 0.89)), (0.15, (0.70, 0.76, 0.78)),
                (0.32, (0.16, 0.42, 0.45)), (1.0, (0.08, 0.28, 0.34))],
         head=(0.30, 0.45, 0.48), iris=(0.45, 0.42, 0.30), fin=(0.62, 0.64, 0.60), fin_ray=(0.40, 0.42, 0.40),
-        fin_margin=(0.30, 0.32, 0.30), pect=(0.55, 0.60, 0.62), metal=0.0, rough=0.22,
+        fin_margin=(0.30, 0.32, 0.30), pect=(0.55, 0.60, 0.62), metal=0.0, rough=0.22, sheen=0.3,
         bar=(0.02, 0.04, 0.06), finlet=(0.80, 0.76, 0.48),
     ),
 }
@@ -513,7 +513,8 @@ def paint_body(body, sp, pal, size):
     col = col * (1 + ((srid - 0.5) * 0.10 * on_body)[..., None])                 # per-scale tint
     col = col * (1 - (sedge * 0.10 * k * on_body)[..., None])
     col = col * (1 + 0.05 * noise_m[..., None])
-    rough = rough + 0.06 * sedge * on_body - 0.04 * noise_m
+    rough = rough + 0.06 * sedge * on_body - 0.04 * noise_m - 0.10 * srid * on_body          # scales glint one by one
+    metal = metal + pal.get("sheen", 0.12) * smooth(0.5, 1.0, srid) * on_body * smooth(0.9, 0.0, zn)
 
     # lateral line: follows the back, a row of pored scales
     lz0, lz1 = sp["lateral"]
@@ -532,7 +533,15 @@ def paint_body(body, sp, pal, size):
     pre = smooth(0.003, 0.0, np.abs(T - (gill - 0.06 - 0.02 * zn))) * smooth(0.3, -0.2, zn) * smooth(-0.95, -0.7, zn)
     col = col * (1 - 0.15 * pre[..., None])
     height = height - pre * 0.25
-    rough = rough + head * 0.04
+    rough = rough - head * 0.06                                                                  # slimy head
+    eye_t0, eye_z0, eye_r0 = sp["eye"]
+    for side in (1, -1):
+        for k, dt in enumerate((0.42, 0.58)):
+            nc = body.point(eye_t0 * dt, body.theta_for(eye_t0 * dt, eye_z0 * 0.92, side))
+            dn = np.linalg.norm(P - nc, axis=-1) / (eye_r0 * SL * 0.16)
+            nost = smooth(1.0, 0.4, dn)
+            col = col * (1 - 0.55 * nost[..., None])
+            height = height - nost * 0.35
     pores = smooth(0.55, 0.85, noise_f) * head
     height = height - pores * 0.12
     col = mix(col, col * 0.8, smooth(0.2, 0.9, zn) * head * 0.35)
@@ -600,6 +609,8 @@ def paint_body(body, sp, pal, size):
         icol = icol * (1 - 0.4 * smooth(0.55, 0.62, d) * smooth(0.75, 0.62, d))[..., None]
         col = mix(col, col * 0.55, ring * 0.6)
         col = mix(col, icol, iris)
+        gold = smooth(0.06, 0.0, np.abs(d - 0.56)) * 0.6
+        col = mix(col, np.array([0.95, 0.80, 0.45]), gold)
         col = mix(col, np.array([0.01, 0.012, 0.015]), pupil)
         rough = np.where(iris > 0.01, 0.03 + 0.25 * (1 - iris), rough)
         metal = np.where(iris > 0.01, metal * (1 - iris), metal)
@@ -607,7 +618,7 @@ def paint_body(body, sp, pal, size):
 
     height = height + 0.04 * noise_f
     rough = np.clip(rough + 0.03 * noise_f, 0.02, 1)
-    return (u0, v0, W, H), np.clip(col, 0, 1), np.clip(height, 0, 1), rough, np.clip(metal, 0, 1)
+    return (u0, v0, W, H), np.clip(col, 0, 1), np.clip(height, 0, 1), rough, np.clip(metal, 0, 1), np.ones((H, W), np.float32)
 
 
 def paint_fin(rect, size, pal, nrays, spines_frac, kind, seed):
@@ -651,7 +662,11 @@ def paint_fin(rect, size, pal, nrays, spines_frac, kind, seed):
     height = 0.35 + 0.55 * ray - 0.25 * joints + 0.03 * noise
     rough = 0.38 - 0.08 * ray + 0.03 * noise
     metal = np.zeros((H, W), np.float32)
-    return (u0, v0, W, H), np.clip(col, 0, 1), np.clip(height, 0, 1), rough, metal
+    memb_a = {"finlet": 0.85, "pect": 0.80, "pelv": 0.75}.get(kind, 0.62)
+    alpha = memb_a + (1 - memb_a) * np.maximum(ray * 0.9, smooth(0.10, 0.0, R))
+    alpha = alpha * (0.92 + 0.08 * noise)
+    alpha = np.where(spiny, np.maximum(alpha, ray), alpha)
+    return (u0, v0, W, H), np.clip(col, 0, 1), np.clip(height, 0, 1), rough, metal, np.clip(alpha, 0.05, 1)
 
 
 def paint_atlas(body, sp, size):
@@ -661,6 +676,7 @@ def paint_atlas(body, sp, size):
     hgt = np.full((size, size), 0.5, np.float32)
     rgh = np.full((size, size), 0.4, np.float32)
     met = np.zeros((size, size), np.float32)
+    alp = np.ones((size, size), np.float32)
     F = sp["fins"]
     parts = [paint_body(body, sp, pal, size)]
     d = F["dorsal"]
@@ -675,25 +691,29 @@ def paint_atlas(body, sp, size):
         d2 = F["dorsal2"]
         parts.append(paint_fin((u0, v0, u0 + (u1 - u0) * 0.45, v1), size, pal, d2["soft"], 0.0, "dorsal", 6))
         parts.append(paint_fin((u0 + (u1 - u0) * 0.46, v0, u1, v1), size, pal, 15, 0.0, "finlet", 7))
-    for (u0, v0, W, H), c, h, r, m in parts:
+    for (u0, v0, W, H), c, h, r, m, al in parts:
         x0, y0 = int(round(u0 * size)), int(round(v0 * size))
         x1, y1 = min(size, x0 + W), min(size, y0 + H)
         bc[y0:y1, x0:x1] = c[: y1 - y0, : x1 - x0]
         hgt[y0:y1, x0:x1] = h[: y1 - y0, : x1 - x0]
         rgh[y0:y1, x0:x1] = r[: y1 - y0, : x1 - x0]
         met[y0:y1, x0:x1] = m[: y1 - y0, : x1 - x0]
-    return bc, hgt, rgh, met
+        alp[y0:y1, x0:x1] = al[: y1 - y0, : x1 - x0]
+    return bc, hgt, rgh, met, alp
 
 
-def to_image(name, arr, noncolor):
+def to_image(name, arr, noncolor, alpha=None):
     size = arr.shape[0]
-    img = bpy.data.images.new(name, size, size, alpha=False, float_buffer=noncolor)
+    img = bpy.data.images.new(name, size, size, alpha=alpha is not None, float_buffer=noncolor)
     img.colorspace_settings.name = "Non-Color" if noncolor else "sRGB"
     px = np.ones((size, size, 4), np.float32)
     if arr.ndim == 2:
         px[..., :3] = arr[..., None]
     else:
         px[..., :3] = arr
+    if alpha is not None:
+        px[..., 3] = alpha
+        img.alpha_mode = "CHANNEL_PACKED"   # colour must not be multiplied by the fin opacity
     img.pixels.foreach_set(px.ravel())
     img.pack()
     return img
@@ -710,7 +730,9 @@ def atlas_material(name, bc, hgt, rgh, met, bump_dist):
         t.image = img
         t.interpolation = "Cubic"
         return t
-    nt.links.new(tex(bc).outputs["Color"], bs.inputs["Base Color"])
+    tb = tex(bc)
+    nt.links.new(tb.outputs["Color"], bs.inputs["Base Color"])
+    nt.links.new(tb.outputs["Alpha"], bs.inputs["Alpha"])
     nt.links.new(tex(rgh).outputs["Color"], bs.inputs["Roughness"])
     nt.links.new(tex(met).outputs["Color"], bs.inputs["Metallic"])
     b = nt.nodes.new("ShaderNodeBump")
@@ -729,10 +751,12 @@ def build(name, out, tex):
     mb = MeshBuilder()
     build_body(mb, body)
     build_fins(mb, body, sp)
-    bc, hgt, rgh, met = paint_atlas(body, sp, tex)
-    mat = atlas_material(name + "_src", to_image(name + "_bc", bc, False), to_image(name + "_h", hgt, True),
-                         to_image(name + "_r", rgh, True), to_image(name + "_m", met, True), 0.0006)
-    o = mb.build(name.lower(), [mat, mat])
+    bc, hgt, rgh, met, alp = paint_atlas(body, sp, tex)
+    imgs = [to_image(name + "_bc", bc, False, alp), to_image(name + "_h", hgt, True),
+            to_image(name + "_r", rgh, True), to_image(name + "_m", met, True)]
+    mat = atlas_material(name + "_body", *imgs, 0.0006)
+    fin = atlas_material(name + "_fins", *imgs, 0.0)  # flat: mirrored fin faces share UVs, rays are geometry
+    o = mb.build(name.lower(), [mat, fin])
     weld(o, 1e-6)
     bm = bmesh.new()
     bm.from_mesh(o.data)
@@ -742,10 +766,13 @@ def build(name, out, tex):
     SL = sp["SL"]
     total = SL * (1 + sp["fins"]["caudal"]["len"])
     return export_asset(name, "Fauna", out_root=out, tex=tex, collision="hull", origin="centre",
-                        material="M_Fish", nanite=False, uv="keep", ao_distance=0.03,
+                        material="M_Fish", nanite=False, uv="keep", ao_distance=0.03, alpha=True, two_sided=True, preview_style="underwater",
+                        slots=["Body", "Fins"],
                         notes=f"Рыба {total * 100:.0f} см (без хвоста {SL * 100:.0f} см), нос вдоль +X, центр — середина. "
                               "Реалистичная версия T24: чешуя, лучи плавников, глаз с роговицей — в нормалях и геометрии. "
-                              "Материал: M_Fish (или M_Prop) + подповерхностное рассеяние слабое, плавники тонкие (2 мм у основания). "
+                              "Два слота материала: 0 Body — M_Fish (непрозрачный, слабое подповерхностное рассеяние, альфа BC = 1); "
+                              "1 Fins — M_FishFin: двусторонний, полупрозрачный по альфе BC (лучи плотные, перепонка ~40 %), "
+                              "лучше Masked + Dither или Translucent с подповерхностным рассеянием. "
                               "Плавание — синус-изгиб в WPO по X, амплитуда растёт к хвосту.")
 
 
