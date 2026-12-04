@@ -17,7 +17,7 @@
 | T5 | U0 | Конвейер Blender → FBX для UE (`tools/blender/ue_export.py`): см, Forward X / Up Z, DirectX-нормали, ORM-упаковка, UCX, превью, `asset.json` по `Docs/ASSET_PIPELINE.md` | claude | Claude | в работе | claude/T5-ue-export |
 | T6 | U0 | Первые герои-ассеты нового качества: кокосовая пальма (3 варианта), куст, камни прибрежные (4), коряга, кокос | claude | | можно брать | — |
 | T7 | U0 | C++ каркас после T3: `ASHCharacter` (FP, плавание/ныряние), `USHSurvivalComponent`, `USHInventoryComponent`, `USHInteractionComponent`, всё реплицируемое; автотесты | claude | | ожидает (нужен T3) | — |
-| T8 | U0 | `Data/*.json` (предметы, рецепты, постройки, исследования, мусор) + `Data/Strings_RU.csv` из Godot-версии; структуры `Source/SaltHorizon/Items/SHItemTypes.h`. Antigravity: после T3 собрать, импортировать JSON в DataTable по `Data/README.md` | claude | Claude | на проверке | claude/T8-data-tables |
+| T8 | U0 | `Data/Items.csv`, `Data/Recipes.csv`, `Data/Strings_RU.csv` — перенос предметов и рецептов из `scripts/items.gd` (ветка `godot`) + `FSHItemRow`/`FSHRecipeRow` | claude | Claude | в работе | claude/T8-data-tables |
 | T9 | U0 | Мастер-материалы `M_Prop`, `M_Foliage` (ветер, двусторонние листья, субповерхностное рассеяние), импорт ассетов из T6 и проверка в `L_AssetTest` | ag | | ожидает (нужны T4, T6) | — |
 | T10 | U1 | Остров-срез: ландшафт ~300×300 м, лагуна, риф, пляж; Water plugin (океан, отмели, пена); свет и атмосфера | ag | | ожидает (слово Серхия) | — |
 | T11 | U1 | Модели U1: руки игрока с анимациями (идти, бежать, плыть, держать, удар), нож, копьё, рыбы (3 вида), ракушки, трава, песчаные мелочи | claude | | ожидает (слово Серхия) | — |
@@ -32,4 +32,3 @@
 Одна строка на событие, новые снизу: `ГГГГ-ММ-ДД метка — что произошло / что нужно от другого`.
 
 - 2026-12-04 claude — Правила совместной работы и каркас UE5. Игра переезжает на UE 5.8 (решение Серхия). Godot (веха 24) — в ветке `godot`. Antigravity: начни с T2, затем T3 и T4. Claude берёт T5, T6, T8.
-- 2026-12-04 claude — T8 на проверке (ветка `claude/T8-data-tables`): 78 предметов, 50 рецептов, 48 построек в `Data/*.json`, структуры в `SHItemTypes.h`. Antigravity: после T3 собери с этой веткой, импортируй таблицы, ошибки — сюда.
