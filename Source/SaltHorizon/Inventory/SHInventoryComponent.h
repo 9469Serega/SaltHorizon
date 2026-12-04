@@ -12,6 +12,7 @@
 #include "SHInventoryComponent.generated.h"
 
 class UDataTable;
+class ASHPickupActor;
 
 /** Max stack size of an item (pure slot logic takes it as a function so tests need no DataTable). */
 using FSHMaxStackFn = TFunctionRef<int32(FName)>;
@@ -38,6 +39,7 @@ struct SALTHORIZON_API FSHItemStack
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSHOnInventoryChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnSelectedSlotChanged, int32, SlotIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnItemUsed, FName, Item);
 
 UCLASS(ClassGroup = (SaltHorizon), meta = (BlueprintSpawnableComponent))
 class SALTHORIZON_API USHInventoryComponent : public UActorComponent
@@ -66,6 +68,18 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FSHOnSelectedSlotChanged OnSelectedSlotChanged;
+
+	/** An item was eaten/drunk/used: on the server and on the owning client (eat animation, sound). */
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FSHOnItemUsed OnItemUsed;
+
+	/** What dropped items become (BP_Pickup with meshes per item). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory")
+	TSubclassOf<ASHPickupActor> PickupClass;
+
+	/** Can the item in this slot be eaten, drunk or used on yourself (Food, Drink, Heal). */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool IsSlotConsumable(int32 Index) const;
 
 	// ---- reading (anywhere)
 
@@ -127,6 +141,18 @@ public:
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
 	void ServerMoveSlot(int32 From, int32 To);
 
+	/** Eat / drink / use the item in hand (one piece). Empty containers come back (cup, shell). */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
+	void ServerUseSelected();
+
+	/** Throw Count items of a slot in front of the owner (Count <= 0: the whole stack). */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
+	void ServerDropSlot(int32 Index, int32 Count);
+
+	/** Server: spawn a pickup in front of the owner (also used when the inventory is full). */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	ASHPickupActor* SpawnPickup(FName Item, int32 Count);
+
 	/** Split half of a stack into the first empty slot. */
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
 	void ServerSplitSlot(int32 Index);
@@ -159,6 +185,9 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerSelectSlot(int32 Index);
+
+	UFUNCTION(Client, Reliable)
+	void ClientItemUsed(FName Item);
 
 	void ApplySelectedSlot(int32 Index);
 	void Changed();

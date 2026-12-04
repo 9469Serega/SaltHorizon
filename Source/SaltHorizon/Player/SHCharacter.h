@@ -40,6 +40,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Swim")
 	float SurfaceDivePitch = 30.f;
 
+	/** Seconds from death to respawn at a player start. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Death")
+	float RespawnDelay = 6.f;
+
+	/** Server: back to life at a player start (later: at the bed or the nearest raft). */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Death")
+	void Respawn();
+
 	/** Energy needed to start sprinting. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Sprint")
 	float MinSprintEnergy = 5.f;
@@ -59,10 +67,15 @@ protected:
 	void DiveStarted();
 	void DiveCompleted();
 	void InteractStarted();
+	void UseStarted();
+	void DropStarted();
 	void HotbarScroll(const FInputActionValue& Value);
 
 	UFUNCTION()
 	void HandleDied(FName Cause);
+
+	UFUNCTION()
+	void HandleRevived();
 
 	/** Death in Blueprint: death screen, ragdoll, sound. Runs on server and clients. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Salt Horizon", meta = (DisplayName = "On Died"))
@@ -85,6 +98,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> DiveAction;
 
+	/** Left mouse: eat / drink / use the item in hand (tools and weapons come in later tasks). */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> UseAction;
+
+	/** G: throw the item in hand (Shift+G later: the whole stack). */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> DropAction;
+
 	/** E. */
 	UPROPERTY(EditAnywhere, Category = "Input")
 	TObjectPtr<UInputAction> InteractAction;
@@ -98,6 +119,7 @@ protected:
 	TArray<TObjectPtr<UInputAction>> HotbarSlotActions;
 
 private:
+	FTimerHandle RespawnTimer;
 	bool bSwimUpHeld = false;
 	bool bSwimDownHeld = false;
 };

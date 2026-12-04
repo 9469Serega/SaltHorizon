@@ -1,6 +1,10 @@
 #include "Inventory/SHInventoryComponent.h"
 #include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
+#include "Interaction/SHPickupActor.h"
+#include "Survival/SHSurvivalComponent.h"
+#include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 
 USHInventoryComponent::USHInventoryComponent()
 {
@@ -173,6 +177,118 @@ void USHInventoryComponent::ServerSplitSlot_Implementation(int32 Index)
 	Slots[Index].Count -= Half;
 	Slots[Empty] = FSHItemStack(Slots[Index].Item, Half);
 	Changed();
+}
+
+// ---------------------------------------------------------------- use and drop
+
+bool USHInventoryComponent::IsSlotConsumable(int32 Index) const
+{
+	if (!Slots.IsValidIndex(Index) || Slots[Index].IsEmpty())
+	{
+		return false;
+	}
+	const FSHItemRow* Row = FindItemRow(Slots[Index].Item);
+	return Row && (Row->Kind == ESHItemKind::Food || Row->Kind == ESHItemKind::Drink || Row->Kind == ESHItemKind::Heal);
+}
+
+void USHInventoryComponent::ServerUseSelected_Implementation()
+{
+	const int32 Index = SelectedSlot;
+	if (!IsSlotConsumable(Index))
+	{
+		return;
+	}
+	USHSurvivalComponent* Survival = GetOwner()->FindComponentByClass<USHSurvivalComponent>();
+	if (!Survival || Survival->IsDead())
+	{
+		return;
+	}
+	const FName Item = Slots[Index].Item;
+	const FSHItemRow Row = *FindItemRow(Item); // copy: the slot changes below
+
+	RemoveFromSlot(Index, 1);
+	Survival->ApplyConsumable(Row);
+
+	// The empty container goes back into the same slot if it emptied, else anywhere, else on the ground.
+	if (!Row.ReturnsItem.IsNone())
+	{
+		int32 Left = 1;
+		if (Slots.IsValidIndex(Index) && Slots[Index].IsEmpty())
+		{
+			Slots[Index] = FSHItemStack(Row.ReturnsItem, 1);
+			Left = 0;
+			Changed();
+		}
+		else
+		{
+			Left = AddItem(Row.ReturnsItem, 1);
+		}
+		if (Left > 0)
+		{
+			SpawnPickup(Row.ReturnsItem, Left);
+		}
+	}
+
+	OnItemUsed.Broadcast(Item);
+	const APawn* Pawn = Cast<APawn>(GetOwner());
+	if (Pawn && !Pawn->IsLocallyControlled())
+	{
+		ClientItemUsed(Item);
+	}
+}
+
+void USHInventoryComponent::ClientItemUsed_Implementation(FName Item)
+{
+	OnItemUsed.Broadcast(Item);
+}
+
+void USHInventoryComponent::ServerDropSlot_Implementation(int32 Index, int32 Count)
+{
+	if (!Slots.IsValidIndex(Index) || Slots[Index].IsEmpty())
+	{
+		return;
+	}
+	const FName Item = Slots[Index].Item;
+	const int32 Removed = RemoveFromSlot(Index, Count <= 0 ? Slots[Index].Count : Count);
+	if (Removed > 0)
+	{
+		SpawnPickup(Item, Removed);
+	}
+}
+
+ASHPickupActor* USHInventoryComponent::SpawnPickup(FName Item, int32 Count)
+{
+	AActor* Owner = GetOwner();
+	if (!Owner || !Owner->HasAuthority() || Item.IsNone() || Count <= 0)
+	{
+		return nullptr;
+	}
+	FVector Eyes = Owner->GetActorLocation();
+	FRotator Rot = Owner->GetActorRotation();
+	if (const APawn* Pawn = Cast<APawn>(Owner))
+	{
+		Eyes = Pawn->GetPawnViewLocation();
+		Rot = Pawn->GetViewRotation();
+	}
+	const FVector Forward = Rot.Vector();
+	const FTransform SpawnXf(FRotator(0.f, Rot.Yaw, 0.f), Eyes + Forward * 60.f - FVector(0.f, 0.f, 30.f));
+
+	UClass* Class = PickupClass ? PickupClass.Get() : ASHPickupActor::StaticClass();
+	ASHPickupActor* Pickup = GetWorld()->SpawnActorDeferred<ASHPickupActor>(Class, SpawnXf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Pickup)
+	{
+		return nullptr;
+	}
+	Pickup->SetItem(Item, Count);
+	Pickup->FinishSpawning(SpawnXf);
+	if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Pickup->GetRootComponent()))
+	{
+		if (Body->IsSimulatingPhysics())
+		{
+			Body->AddImpulse(Forward * 250.f + FVector(0.f, 0.f, 120.f), NAME_None, true);
+		}
+	}
+	return Pickup;
 }
 
 // ---------------------------------------------------------------- hotbar

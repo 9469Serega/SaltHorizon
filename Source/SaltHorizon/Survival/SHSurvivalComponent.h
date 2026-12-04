@@ -31,6 +31,10 @@ struct SALTHORIZON_API FSHVitals
 	/** Rest: 100 rested .. 0 exhausted (no sprint). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
 	float Energy = 100.f;
+
+	/** Seconds of poisoning left (raw or spoiled food, venom); hurts and blocks regeneration. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
+	float PoisonSeconds = 0.f;
 };
 
 USTRUCT(BlueprintType)
@@ -78,6 +82,13 @@ struct SALTHORIZON_API FSHSurvivalTuning
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
 	float DrownDamagePerSecond = 8.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float PoisonDamagePerSecond = 0.9f;
+
+	/** Poisoning added when food with PoisonChance makes you sick. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float FoodPoisonSeconds = 20.f;
+
 	/** Health regenerates when food and water are both above this. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
 	float RegenThreshold = 60.f;
@@ -104,6 +115,7 @@ struct SALTHORIZON_API FSHSurvivalContext
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnVitalsChanged, const FSHVitals&, Vitals);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnDied, FName, Cause);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSHOnRevived);
 
 UCLASS(ClassGroup = (SaltHorizon), meta = (BlueprintSpawnableComponent))
 class SALTHORIZON_API USHSurvivalComponent : public UActorComponent
@@ -122,6 +134,10 @@ public:
 	/** Fires on the server and on every client. */
 	UPROPERTY(BlueprintAssignable, Category = "Survival")
 	FSHOnDied OnDied;
+
+	/** Fires on the server and on every client. */
+	UPROPERTY(BlueprintAssignable, Category = "Survival")
+	FSHOnRevived OnRevived;
 
 	UFUNCTION(BlueprintPure, Category = "Survival")
 	FSHVitals GetVitals() const { return Vitals; }
@@ -153,6 +169,12 @@ public:
 	 * Returns damage dealt to health this step; OutCause names the worst source.
 	 */
 	static float StepVitals(FSHVitals& V, const FSHSurvivalTuning& T, float DeltaSeconds, const FSHSurvivalContext& Context, FName& OutCause);
+
+	/**
+	 * Eat or drink: food, water, energy, health, cures, food poisoning (PoisonRoll in 0..1 against PoisonChance).
+	 * Returns the instant damage (negative Health) that the caller applies; unit-tested.
+	 */
+	static float ApplyConsumableToVitals(FSHVitals& V, const FSHItemRow& Item, const FSHSurvivalTuning& T, float PoisonRoll);
 
 	static const FName CauseStarvation;
 	static const FName CauseThirst;
