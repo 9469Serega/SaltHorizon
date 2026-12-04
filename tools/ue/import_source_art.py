@@ -20,6 +20,7 @@ eal = unreal.EditorAssetLibrary
 M_PROP = unreal.load_asset("/Game/SaltHorizon/Materials/M_Prop.M_Prop")
 M_FOLIAGE = unreal.load_asset("/Game/SaltHorizon/Materials/M_Foliage.M_Foliage")
 M_FOLIAGE_MASKED = unreal.load_asset("/Game/SaltHorizon/Materials/M_Foliage_Masked.M_Foliage_Masked")
+M_FISH_SWIM = unreal.load_asset("/Game/SaltHorizon/Materials/M_FishSwim.M_FishSwim")
 
 
 def ensure_dir(content_path: str):
@@ -69,8 +70,11 @@ def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n
 
     is_foliage = bool(meta.get("foliage", False)) or meta.get("material") == "M_Foliage"
     is_masked = bool(meta.get("alpha_mask", False))
+    is_fish = meta.get("category") == "Fauna" and name.startswith("Fish_") and M_FISH_SWIM is not None
     if is_foliage:
         parent = M_FOLIAGE_MASKED if is_masked else M_FOLIAGE
+    elif is_fish:
+        parent = M_FISH_SWIM
     else:
         parent = M_PROP
 
@@ -87,17 +91,28 @@ def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n
     if is_foliage:
         size_cm = meta.get("size_cm", [200, 200, 200])
         h = float(size_cm[2]) if len(size_cm) >= 3 else 200.0
-        mat_lib.set_material_instance_scalar_parameter_value(mi, "WindHeightScale", max(80.0, h * 0.85))
+        mat_lib.set_material_instance_scalar_parameter_value(mi, "WindHeightScale", max(45.0, h * 0.85))
         if h > 350.0:
             # Tall palm tree: gentle canopy sway + leaflet flutter
             mat_lib.set_material_instance_scalar_parameter_value(mi, "WindStrength", 11.0)
             mat_lib.set_material_instance_scalar_parameter_value(mi, "WindFlutterStrength", 2.8)
             mat_lib.set_material_instance_scalar_parameter_value(mi, "SubsurfaceStrength", 0.42)
+        elif h <= 100.0:
+            # Beach grass / low ground cover
+            mat_lib.set_material_instance_scalar_parameter_value(mi, "WindStrength", 2.4)
+            mat_lib.set_material_instance_scalar_parameter_value(mi, "WindFlutterStrength", 1.1)
+            mat_lib.set_material_instance_scalar_parameter_value(mi, "SubsurfaceStrength", 0.45)
         else:
             # Coastal bush: compact breezy rustle
             mat_lib.set_material_instance_scalar_parameter_value(mi, "WindStrength", 3.5)
             mat_lib.set_material_instance_scalar_parameter_value(mi, "WindFlutterStrength", 1.4)
             mat_lib.set_material_instance_scalar_parameter_value(mi, "SubsurfaceStrength", 0.38)
+    elif is_fish:
+        size_cm = meta.get("size_cm", [40, 8, 18])
+        length_cm = float(size_cm[0]) if len(size_cm) >= 1 else 40.0
+        mat_lib.set_material_instance_scalar_parameter_value(mi, "FishHalfLength", max(10.0, length_cm * 0.5))
+        mat_lib.set_material_instance_scalar_parameter_value(mi, "SwimSpeed", 1.35)
+        mat_lib.set_material_instance_scalar_parameter_value(mi, "SwimAmplitude", 2.4)
 
     mat_lib.update_material_instance(mi)
     eal.save_asset(mi_path, only_if_is_dirty=False)
@@ -168,6 +183,24 @@ def import_static_mesh(fbx_path: str, dest_dir: str, mesh_name: str, meta: dict,
         if bs:
             bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
 
+    # Create named StaticMeshSockets from asset.json ("sockets": {"Grip": [x_m, y_m, z_m], ...})
+    sockets_meta = meta.get("sockets")
+    if isinstance(sockets_meta, dict) and sockets_meta:
+        added_names = []
+        for sname, scoords in sockets_meta.items():
+            if isinstance(scoords, (list, tuple)) and len(scoords) >= 3:
+                if not sm.find_socket(unreal.Name(sname)):
+                    sock = unreal.StaticMeshSocket(outer=sm)
+                    sock.set_editor_property("socket_name", unreal.Name(sname))
+                    sock.set_editor_property(
+                        "relative_location",
+                        unreal.Vector(float(scoords[0]) * 100.0, float(scoords[1]) * 100.0, float(scoords[2]) * 100.0),
+                    )
+                    sm.add_socket(sock)
+                    added_names.append(sname)
+        if added_names:
+            print(f"  Sockets added on {mesh_name}: {added_names}")
+
     eal.save_asset(full_path, only_if_is_dirty=False)
     return sm
 
@@ -198,13 +231,27 @@ def inspect_mesh(sm, meta: dict):
 
 
 def main():
-    categories = sys.argv[1:] if len(sys.argv) > 1 else ["Nature", "Items", "Test"]
+    args = sys.argv[1:]
+    only_filter = None
+    categories = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--only" and i + 1 < len(args):
+            only_filter = {s.strip() for s in args[i + 1].split(",") if s.strip()}
+            i += 2
+        else:
+            categories.append(args[i])
+            i += 1
+    if not categories:
+        categories = ["Nature", "Items", "Fauna", "Beach"]
     pattern_dirs = []
     for cat in categories:
         cat_dir = os.path.join(SOURCE_ART_ROOT, cat)
         if not os.path.isdir(cat_dir):
             continue
         for entry in sorted(os.listdir(cat_dir)):
+            if only_filter is not None and entry not in only_filter and f"{cat}/{entry}" not in only_filter:
+                continue
             ad = os.path.join(cat_dir, entry)
             if os.path.isfile(os.path.join(ad, "asset.json")):
                 pattern_dirs.append((cat, entry, ad))
