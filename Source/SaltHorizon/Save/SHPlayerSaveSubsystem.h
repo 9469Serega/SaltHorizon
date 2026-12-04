@@ -31,6 +31,15 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
 	bool LoadRafts(APlayerController* AuthorityController, const FString& SlotName);
 
+	/** Server: save free-standing buildables and their validated piece state to the world slot. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
+	bool SaveBuildables(APlayerController* AuthorityController, const FString& SlotName);
+
+	/** Server: restore saved free-standing buildables once for the current world. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
+	bool LoadBuildables(APlayerController* AuthorityController, const FString& SlotName);
+
 private:
 	TWeakObjectPtr<UWorld> LoadedRaftsWorld;
+	TWeakObjectPtr<UWorld> LoadedBuildablesWorld;
 };

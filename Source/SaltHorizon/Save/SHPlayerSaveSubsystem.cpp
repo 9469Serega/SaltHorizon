@@ -2,7 +2,10 @@
 
 #include "Save/SHPlayerSaveSubsystem.h"
 
+#include "Building/SHBuildComponent.h"
+#include "Building/SHBuildable.h"
 #include "Building/SHRaft.h"
+#include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
@@ -11,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/SHCharacter.h"
 #include "Save/SHSaveGame.h"
+#include "Save/SHBuildableSaveRules.h"
 #include "Save/SHSaveRules.h"
 #include "Save/SHRaftSaveRules.h"
 #include "Survival/SHSurvivalComponent.h"
@@ -18,7 +22,7 @@
 
 namespace
 {
-	constexpr int32 CurrentSaveVersion = 2;
+	constexpr int32 CurrentSaveVersion = 3;
 
 	bool IsAuthorityController(const APlayerController* PlayerController)
 	{
@@ -75,6 +79,35 @@ namespace
 		OutRecord.Drift = FSHRaftSaveRules::NormalizeDrift(Raft->Drift);
 		OutRecord.DeckAboveWater = FSHRaftSaveRules::NormalizeDeckAboveWater(Raft->DeckAboveWater);
 		OutRecord.Pieces = Pieces;
+		return true;
+	}
+
+	bool CaptureBuildableRecord(ASHBuildable* Buildable, const USHBuildComponent* BuildComponent, FSHSavedBuildableRecord& OutRecord)
+	{
+		if (!Buildable || !Buildable->HasAuthority() || !BuildComponent || !BuildComponent->PieceTable)
+		{
+			return false;
+		}
+
+		const FName Piece = Buildable->GetPieceName();
+		const FTransform Transform = Buildable->GetActorTransform();
+		const FSoftClassPath BuildableClassPath(Buildable->GetClass());
+		const FSHBuildPieceRow* Row = BuildComponent->PieceTable->FindRow<FSHBuildPieceRow>(Piece, TEXT("SHBuildableSave"), false);
+		const FName FreeFlag(TEXT("free"));
+		float SafeHealth = 0.f;
+		if (Piece.IsNone() || !BuildableClassPath.IsValid() || !FSHBuildableSaveRules::IsSafeTransform(Transform)
+			|| !Row || !Row->Flags.Contains(FreeFlag)
+			|| !FSHBuildableSaveRules::NormalizeHealth(Buildable->GetHealth(), Row->MaxHealth, SafeHealth))
+		{
+			return false;
+		}
+
+		OutRecord.BuildableClass = BuildableClassPath;
+		OutRecord.Piece = Piece;
+		OutRecord.Transform = Transform;
+		OutRecord.Health = SafeHealth;
+		OutRecord.bDoorOpen = FSHBuildableSaveRules::NormalizeDoorState(
+			Buildable->IsDoorOpen(), Row->Flags.Contains(FName(TEXT("door"))));
 		return true;
 	}
 
@@ -371,5 +404,190 @@ bool USHPlayerSaveSubsystem::LoadRafts(APlayerController* AuthorityController, c
 	}
 
 	LoadedRaftsWorld = World;
+	return true;
+}
+
+bool USHPlayerSaveSubsystem::SaveBuildables(APlayerController* AuthorityController, const FString& SlotName)
+{
+	if (!IsAuthorityController(AuthorityController))
+	{
+		return false;
+	}
+
+	ASHCharacter* Character = Cast<ASHCharacter>(AuthorityController->GetPawn());
+	USHBuildComponent* BuildComponent = Character ? Character->GetBuild() : nullptr;
+	if (!BuildComponent || !BuildComponent->PieceTable)
+	{
+		return false;
+	}
+
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	USHSaveGame* SaveData = LoadOrCreateSave(SafeSlotName);
+	if (!SaveData)
+	{
+		return false;
+	}
+
+	TArray<AActor*> BuildableActors;
+	UGameplayStatics::GetAllActorsOfClass(AuthorityController, ASHBuildable::StaticClass(), BuildableActors);
+	TArray<FSHSavedBuildableRecord> SavedBuildables;
+	SavedBuildables.Reserve(FMath::Min(BuildableActors.Num(), 32));
+	for (AActor* BuildableActor : BuildableActors)
+	{
+		ASHBuildable* Buildable = Cast<ASHBuildable>(BuildableActor);
+		if (!Buildable || Buildable->GetPieceName().IsNone())
+		{
+			continue;
+		}
+		if (SavedBuildables.Num() >= FSHBuildableSaveRules::MaxSavedBuildables)
+		{
+			return false;
+		}
+
+		FSHSavedBuildableRecord Record;
+		if (!CaptureBuildableRecord(Buildable, BuildComponent, Record))
+		{
+			return false;
+		}
+		SavedBuildables.Add(MoveTemp(Record));
+	}
+
+	SaveData->Buildables = MoveTemp(SavedBuildables);
+	SaveData->bHasBuildableData = true;
+	SaveData->SaveVersion = CurrentSaveVersion;
+	return UGameplayStatics::SaveGameToSlot(SaveData, SafeSlotName, 0);
+}
+
+bool USHPlayerSaveSubsystem::LoadBuildables(APlayerController* AuthorityController, const FString& SlotName)
+{
+	if (!IsAuthorityController(AuthorityController))
+	{
+		return false;
+	}
+
+	UWorld* World = AuthorityController->GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	if (LoadedBuildablesWorld.Get() == World)
+	{
+		return true;
+	}
+
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	if (!UGameplayStatics::DoesSaveGameExist(SafeSlotName, 0))
+	{
+		LoadedBuildablesWorld = World;
+		return false;
+	}
+
+	USHSaveGame* SaveData = Cast<USHSaveGame>(UGameplayStatics::LoadGameFromSlot(SafeSlotName, 0));
+	if (!SaveData || SaveData->SaveVersion > CurrentSaveVersion)
+	{
+		return false;
+	}
+	if (!SaveData->bHasBuildableData)
+	{
+		LoadedBuildablesWorld = World;
+		return false;
+	}
+	if (!FSHBuildableSaveRules::IsSafeCount(SaveData->Buildables.Num()))
+	{
+		return false;
+	}
+
+	TArray<AActor*> ExistingActors;
+	UGameplayStatics::GetAllActorsOfClass(AuthorityController, ASHBuildable::StaticClass(), ExistingActors);
+	if (SaveData->Buildables.IsEmpty())
+	{
+		for (AActor* ExistingActor : ExistingActors)
+		{
+			if (ASHBuildable* ExistingBuildable = Cast<ASHBuildable>(ExistingActor))
+			{
+				ExistingBuildable->Destroy();
+			}
+		}
+		LoadedBuildablesWorld = World;
+		return true;
+	}
+
+	ASHCharacter* Character = Cast<ASHCharacter>(AuthorityController->GetPawn());
+	USHBuildComponent* BuildComponent = Character ? Character->GetBuild() : nullptr;
+	if (!BuildComponent || !BuildComponent->PieceTable)
+	{
+		return false;
+	}
+
+	TArray<ASHBuildable*> SpawnedBuildables;
+	SpawnedBuildables.Reserve(SaveData->Buildables.Num());
+	bool bRestoreComplete = true;
+	for (const FSHSavedBuildableRecord& Record : SaveData->Buildables)
+	{
+		if (!Record.BuildableClass.IsValid() || Record.Piece.IsNone()
+			|| !FSHBuildableSaveRules::IsSafeTransform(Record.Transform))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		const FSHBuildPieceRow* Row = BuildComponent->PieceTable->FindRow<FSHBuildPieceRow>(Record.Piece, TEXT("SHBuildableSave"), false);
+		const FName FreeFlag(TEXT("free"));
+		float SafeHealth = 0.f;
+		if (!Row || !Row->Flags.Contains(FreeFlag)
+			|| !FSHBuildableSaveRules::NormalizeHealth(Record.Health, Row->MaxHealth, SafeHealth))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		UClass* BuildableClass = Record.BuildableClass.TryLoadClass<ASHBuildable>();
+		if (!BuildableClass || !BuildableClass->IsChildOf(ASHBuildable::StaticClass())
+			|| BuildableClass->HasAnyClassFlags(CLASS_Abstract))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		ASHBuildable* NewBuildable = World->SpawnActorDeferred<ASHBuildable>(
+			BuildableClass, Record.Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!NewBuildable)
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		if (!NewBuildable->RestoreSavedState(Record.Piece, SafeHealth, Record.bDoorOpen,
+			BuildComponent->PieceTable, BuildComponent->Visuals))
+		{
+			NewBuildable->Destroy();
+			bRestoreComplete = false;
+			break;
+		}
+		NewBuildable->FinishSpawning(Record.Transform);
+		SpawnedBuildables.Add(NewBuildable);
+	}
+
+	if (!bRestoreComplete || SpawnedBuildables.Num() != SaveData->Buildables.Num())
+	{
+		for (ASHBuildable* SpawnedBuildable : SpawnedBuildables)
+		{
+			if (IsValid(SpawnedBuildable))
+			{
+				SpawnedBuildable->Destroy();
+			}
+		}
+		return false;
+	}
+
+	for (AActor* ExistingActor : ExistingActors)
+	{
+		if (ASHBuildable* ExistingBuildable = Cast<ASHBuildable>(ExistingActor))
+		{
+			ExistingBuildable->Destroy();
+		}
+	}
+
+	LoadedBuildablesWorld = World;
 	return true;
 }
