@@ -32,3 +32,11 @@
 |---|---|---|---|
 | `/Game/SaltHorizon/Audio/U3/SC_Campfire_Loop` (`SFX_Campfire_Loop`) | `SoundCue` (loop, 6 с) | `SA_Campfire` (1,4–13,5 м) | Треск дров и гул костра (`BP_CampfireFX`) |
 | `/Game/SaltHorizon/Audio/U3/SC_Cook_Sizzle_Loop` (`SFX_Cook_Sizzle_Loop`) | `SoundCue` (loop, 4 с) | `SA_Campfire` (1,4–13,5 м) | Шкворчание готовящейся рыбы/мяса на костре и вертеле |
+
+## Погода и тропический шторм (U6, T31 — `tools/ue/gen_t31_weather_audio.py`)
+
+| Ассет | Тип | Назначение |
+|---|---|---|
+| `/Game/SaltHorizon/Audio/Weather/SC_Rain_Loop` (`SFX_Rain_Loop`) | `SoundCue` (loop, 6 с) | Тропический ливень (`BP_StormFX.RainAudio`) |
+| `/Game/SaltHorizon/Audio/Weather/SC_Storm_Wind_Loop` (`SFX_Storm_Wind_Loop`) | `SoundCue` (loop, 7 с) | Штормовой ветер в кронах (`BP_StormFX.StormWindAudio`) |
+| `/Game/SaltHorizon/Audio/Weather/SC_Thunder` (`SFX_Thunder_01..02`) | `SoundCue` (2 варианта, random pitch) | Близкий треск и дальние раскаты грома после вспышки молнии |
