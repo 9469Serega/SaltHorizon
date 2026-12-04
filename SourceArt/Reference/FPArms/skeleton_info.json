@@ -1,0 +1,136 @@
+{
+  "skeletal_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+  "skeleton": "/Game/Characters/Mannequins/Meshes/SK_Mannequin.SK_Mannequin",
+  "fp_component_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+  "tp_component_mesh": "/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple",
+  "sockets": [
+    {
+      "name": "weapon_r_muzzle",
+      "bone": "weapon_r",
+      "relative_location_cm": [
+        45.0,
+        0.0,
+        25.0
+      ],
+      "relative_rotation_deg_pyr": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "relative_scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot_r_Socket",
+      "bone": "foot_r",
+      "relative_location_cm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "relative_rotation_deg_pyr": [
+        0.0,
+        -90.0,
+        -90.0
+      ],
+      "relative_scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "foot_l_Socket",
+      "bone": "foot_l",
+      "relative_location_cm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "relative_rotation_deg_pyr": [
+        0.0,
+        90.0,
+        -90.0
+      ],
+      "relative_scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "HandGrip_R",
+      "bone": "hand_r",
+      "relative_location_cm": [
+        -7.012,
+        2.049,
+        0.0
+      ],
+      "relative_rotation_deg_pyr": [
+        0.0,
+        90.0,
+        -0.0
+      ],
+      "relative_scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "HandGrip_L",
+      "bone": "hand_l",
+      "relative_location_cm": [
+        7.521,
+        -2.529,
+        -0.0
+      ],
+      "relative_rotation_deg_pyr": [
+        0.0,
+        90.0,
+        180.0
+      ],
+      "relative_scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  ],
+  "hand_bones": [
+    "weapon_r_muzzle",
+    "HandGrip_R",
+    "HandGrip_L",
+    "spine_01",
+    "spine_02",
+    "spine_03",
+    "spine_04",
+    "spine_05",
+    "neck_01",
+    "neck_02",
+    "head",
+    "clavicle_l",
+    "upperarm_l",
+    "lowerarm_l",
+    "lowerarm_twist_02_l",
+    "lowerarm_twist_01_l",
+    "hand_l",
+    "upperarm_twist_01_l",
+    "upperarm_twist_02_l",
+    "clavicle_r",
+    "upperarm_r",
+    "lowerarm_r",
+    "lowerarm_twist_02_r",
+    "lowerarm_twist_01_r",
+    "hand_r",
+    "upperarm_twist_01_r",
+    "upperarm_twist_02_r",
+    "ik_hand_root",
+    "ik_hand_gun",
+    "ik_hand_l",
+    "ik_hand_r"
+  ]
+}
