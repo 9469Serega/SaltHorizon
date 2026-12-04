@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    448.5,
-    249.8,
-    105.7
+    443.6,
+    255.0,
+    115.2
   ],
-  "triangles": 81920,
+  "triangles": 327680,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
@@ -15,6 +15,9 @@
   "collision": "UCX x1",
   "material": "M_Prop",
   "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_RockCoastal_C_BC.png (sRGB)",
     "N": "T_RockCoastal_C_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Прибрежный камень: тёмная мокрая полоса снизу, усоногие, лишайник сверху. Ставить с утоплением 10–20 см в песок. Nanite."
+  "notes": "Прибрежный базальт: блок по трещинам отдельности, раковистые сколы, пузырьки, окатанное прибоем основание, мокрая полоса с водорослями, усоногие, соль, лишайники, птичий помёт сверху. Утопить в песок на 10–20 см. Nanite."
 }
