@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Items",
   "size_cm": [
-    206.9,
-    4.7,
-    5.9
+    208.0,
+    5.1,
+    4.2
   ],
-  "triangles": 17452,
+  "triangles": 137016,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
@@ -15,6 +15,9 @@
   "collision": "UCX x1",
   "material": "M_Prop",
   "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Spear_A_BC.png (sRGB)",
     "N": "T_Spear_A_N.png (Normalmap, DirectX)",
@@ -33,5 +36,5 @@
     ]
   },
   "source": "",
-  "notes": "Копьё: древко 1,95 м, кремнёвый наконечник, обмотка у наконечника и под хват. Начало — у заднего торца, остриё вдоль +X. Сокеты Grip (хват) и Tip (остриё)."
+  "notes": "Копьё ~2,1 м: древко из молодого ствола с корой и сучками, обсидиановый наконечник с отжимной ретушью, обмотка двухпрядной верёвкой со смолой у наконечника и под хват. Начало у заднего торца, остриё вдоль +X. Сокеты Grip и Tip."
 }
