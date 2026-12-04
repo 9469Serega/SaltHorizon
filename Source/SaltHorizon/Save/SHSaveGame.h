@@ -70,6 +70,24 @@ struct SALTHORIZON_API FSHSavedBuildableRecord
 	bool bDoorOpen = false;
 };
 
+USTRUCT(BlueprintType)
+struct SALTHORIZON_API FSHSavedPickupRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FSoftClassPath PickupClass;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FName Item;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	int32 Count = 1;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FTransform Transform = FTransform::Identity;
+};
+
 UCLASS(BlueprintType)
 class SALTHORIZON_API USHSaveGame : public USaveGame
 {
@@ -77,7 +95,7 @@ class SALTHORIZON_API USHSaveGame : public USaveGame
 
 public:
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
-	int32 SaveVersion = 3;
+	int32 SaveVersion = 4;
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedPlayerRecord> Players;
@@ -93,4 +111,10 @@ public:
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedBuildableRecord> Buildables;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	bool bHasPickupData = false;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	TArray<FSHSavedPickupRecord> Pickups;
 };

@@ -1,4 +1,4 @@
-// Salt Horizon — server-authoritative persistence for connected player characters.
+// Salt Horizon — server-authoritative persistence for players and world actors.
 
 #pragma once
 
@@ -39,7 +39,16 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
 	bool LoadBuildables(APlayerController* AuthorityController, const FString& SlotName);
 
+	/** Server: save dropped and placed pickup actors into the same world slot. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
+	bool SavePickups(APlayerController* AuthorityController, const FString& SlotName);
+
+	/** Server: restore saved pickup actors once for the current world. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
+	bool LoadPickups(APlayerController* AuthorityController, const FString& SlotName);
+
 private:
 	TWeakObjectPtr<UWorld> LoadedRaftsWorld;
 	TWeakObjectPtr<UWorld> LoadedBuildablesWorld;
+	TWeakObjectPtr<UWorld> LoadedPickupsWorld;
 };
