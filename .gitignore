@@ -1,0 +1,11 @@
+.godot/
+build/
+logs/
+release/
+__pycache__/
+*.pyc
+.share.lock
+assets/models/.tmp/
+SaltHorizon_v*.zip
+antigravity_prompt.md
+

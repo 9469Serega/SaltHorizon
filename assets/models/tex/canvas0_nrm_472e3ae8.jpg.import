@@ -1,0 +1,35 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cr1ymi73h4dqu"
+path.s3tc="res://.godot/imported/canvas0_nrm_472e3ae8.jpg-3ed10f3a40b8c3c5ba40a8fa9aff2e3e.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/models/tex/canvas0_nrm_472e3ae8.jpg"
+dest_files=["res://.godot/imported/canvas0_nrm_472e3ae8.jpg-3ed10f3a40b8c3c5ba40a8fa9aff2e3e.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=1
+compress/channel_pack=0
+mipmaps/generate=false
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
