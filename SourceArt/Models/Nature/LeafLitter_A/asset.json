@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    116.6,
-    114.5,
-    3.5
+    126.5,
+    115.5,
+    5.5
   ],
-  "triangles": 2016,
+  "triangles": 142422,
   "nanite": true,
   "foliage": false,
   "two_sided": true,
@@ -15,6 +15,9 @@
   "collision": "none",
   "material": "M_Prop",
   "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_LeafLitter_A_BC.png (sRGB)",
     "N": "T_LeafLitter_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Опавшие сухие листья ~1×1 м, для PCG под пальмами и в джунглях."
+  "notes": "Опавшие листья ~1×1 м: 80 сухих листьев трёх видов (продолговатые, круглые с красными жилками, обрывки пальмовых листочков) с изгибом, жилками, дырами и пятнами гнили, плюс веточки. Двусторонний, без коллизии, для PCG под пальмами и в джунглях."
 }

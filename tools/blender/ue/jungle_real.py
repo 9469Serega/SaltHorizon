@@ -36,7 +36,7 @@ class Acc:
         self.v, self.f, self.c, self.r, self.m = [], [], [], [], []
         self.n = 0
 
-    def grid(self, P, C, R, mat, wrap=False):
+    def grid(self, P, C, R, mat, wrap=False, keep=None):
         rows, cols = P.shape[:2]
         idx = np.arange(rows * cols).reshape(rows, cols) + self.n
         if wrap:
@@ -45,6 +45,8 @@ class Acc:
         else:
             a, b, c, d = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]
         q = np.stack([a, b, c, d], -1).reshape(-1, 4)
+        if keep is not None:
+            q = q[np.asarray(keep).reshape(-1)]
         self.v.append(P.reshape(-1, 3))
         self.c.append(np.asarray(C).reshape(-1, 3))
         self.r.append(np.asarray(R).reshape(-1))
@@ -275,8 +277,101 @@ def build_banana(out, tex):
                               "Two Sided Foliage; ветер — WPO сильнее на листьях.")
 
 
+# ---------------------------------------------------------------- leaf litter
+
+
+def build_litter(out, tex):
+    """~1 m patch of fallen leaves: broad obovate leaves, round red-veined leaves, dry palm leaflets, twigs."""
+    reset_scene()
+    rng = np.random.default_rng(93)
+    mats = [vcol_material("litter", micro=0.00012, micro_scale=2500)]
+    acc = Acc()
+    palette = [(0.55, 0.43, 0.30), (0.45, 0.26, 0.16), (0.32, 0.23, 0.16), (0.62, 0.52, 0.32), (0.50, 0.33, 0.20),
+               (0.56, 0.54, 0.36), (0.40, 0.36, 0.30)]
+    n_leaves = 80
+    for i in range(n_leaves):
+        kind = rng.choice(["obovate", "round", "palm"], p=[0.5, 0.3, 0.2])
+        ra, aa = 0.52 * math.sqrt(rng.random()), rng.uniform(0, 2 * math.pi)
+        c = np.array([math.cos(aa), math.sin(aa)]) * ra
+        yaw = rng.uniform(0, 2 * math.pi)
+        if kind == "obovate":
+            L, W = rng.uniform(0.13, 0.26), 0.0
+            W = L * rng.uniform(0.28, 0.36)
+        elif kind == "round":
+            L = rng.uniform(0.09, 0.15)
+            W = L * rng.uniform(0.48, 0.56)
+        else:
+            L = rng.uniform(0.35, 0.65)
+            W = rng.uniform(0.012, 0.018)
+        rows, cols = (48, 22) if kind != "palm" else (90, 7)
+        sv = np.linspace(0, 1, rows)
+        uv_ = np.linspace(-1, 1, cols)
+        S, U = np.meshgrid(sv, uv_, indexing="ij")
+        if kind == "obovate":
+            w = W * np.sin(np.pi * np.clip(S, 0, 1) ** 0.75) ** 0.8 * (0.35 + 0.65 * S ** 0.6)
+        elif kind == "round":
+            w = W * np.sqrt(np.clip(1 - (2 * S - 1) ** 2, 0, 1)) * 1.0
+        else:
+            w = W * (1 - S ** 6) * np.minimum(1, S * 20)
+        x = S * L
+        y = U * w
+        # dry leaves cup upwards and curl along their length; palm leaflets stay V-folded
+        cup = rng.uniform(0.05, 0.35) if kind != "palm" else 0.0
+        arch = rng.uniform(-0.03, 0.08) * L
+        z = cup * (U ** 2) * w + arch * np.sin(np.pi * S)
+        if kind == "palm":
+            z += np.abs(U) * W * 0.9
+        wav = value_noise3(np.stack([x, y, np.full_like(x, i)], -1).reshape(-1, 3), 25, 900 + i, 2).reshape(S.shape)
+        z += wav * 0.004 * (np.abs(U) + 0.2)
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        X = c[0] + (x - L / 2) * ca - y * sa
+        Y = c[1] + (x - L / 2) * sa + y * ca
+        Z = z - z.min() + 0.001 + i * 0.00012
+        P = np.stack([X, Y, Z], -1)
+        base = np.array(palette[rng.integers(len(palette))])
+        flat = P.reshape(-1, 3)
+        n1 = value_noise3(flat, 30, 1000 + i, 2).reshape(S.shape)
+        n2 = value_noise3(flat, 120, 2000 + i, 2).reshape(S.shape)
+        col = mix(base, base * 0.7, 0.5 + 0.5 * n1)
+        if kind != "palm":
+            rib = smooth(0.06, 0.0, np.abs(U)) * (1 - S * 0.5)
+            # pinnate secondary veins
+            vein = smooth(0.85, 1.0, np.cos((S * L - np.abs(U) * w * 0.9) / 0.012 * np.pi * 2) * 0.5 + 0.5) * (np.abs(U) < 0.92)
+            vc = (0.78, 0.62, 0.40) if kind == "obovate" else (0.62, 0.20, 0.12)
+            col = mix(col, vc, np.clip(rib * 0.8 + vein * 0.35, 0, 1))
+            z_v = rib * 0.0008 + vein * 0.0002
+            P[..., 2] += z_v
+        else:
+            col = mix(col, (0.80, 0.74, 0.58), smooth(0.2, 0.0, np.abs(U)) * 0.4)
+        col = mix(col, (0.18, 0.12, 0.08), smooth(0.6, 0.85, n2) * 0.6)                 # decay spots
+        col = mix(col, (0.25, 0.17, 0.10), smooth(0.8, 1.0, np.abs(U)) * 0.5)          # darker margins
+        # holes eaten out by insects and decay
+        hole = value_noise3(flat, 45, 3000 + i, 2).reshape(S.shape)
+        q = hole[:-1, :-1]
+        keep = q < (0.68 if rng.random() < 0.3 else 2.0)
+        acc.grid(P, col, np.full(S.shape, 0.75), 0, keep=keep)
+    # twigs
+    for k in range(6):
+        c = rng.normal(0, 0.25, 2)
+        d = rng.normal(0, 1, 2)
+        d /= np.linalg.norm(d)
+        Lt = rng.uniform(0.15, 0.4)
+        sv = np.linspace(-0.5, 0.5, 20)
+        pts = np.stack([c[0] + d[0] * sv * Lt, c[1] + d[1] * sv * Lt, 0.012 + rng.normal(0, 0.0015, 20)], 1)
+        acc.tube(pts, np.full(20, rng.uniform(0.003, 0.006)), lambda P_, s_: mix((0.35, 0.26, 0.18), (0.26, 0.19, 0.13), s_),
+                 0.8, 0, sides=8)
+    o = acc.build("litter", mats)
+    smart_uv(o, 66, 0.002)
+    return export_asset("LeafLitter_A", "Nature", out_root=out, tex=tex, two_sided=True, collision="none",
+                        material="M_Prop", nanite=True, ao_distance=0.05, uv="keep",
+                        notes="Опавшие листья ~1×1 м: 80 сухих листьев трёх видов (продолговатые, круглые с красными "
+                              "жилками, обрывки пальмовых листочков) с изгибом, жилками, дырами и пятнами гнили, "
+                              "плюс веточки. Двусторонний, без коллизии, для PCG под пальмами и в джунглях.")
+
+
 BUILDERS = {
     "Banana_A": build_banana,
+    "LeafLitter_A": build_litter,
 }
 
 
