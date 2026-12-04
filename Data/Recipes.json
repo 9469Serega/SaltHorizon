@@ -1,0 +1,710 @@
+[
+ {
+  "Name": "rope",
+  "Output": "rope",
+  "OutputCount": 1,
+  "Cost": {
+   "vine": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Materials",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "rope_2",
+  "Output": "rope",
+  "OutputCount": 1,
+  "Cost": {
+   "leaves": 3
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Materials",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "coconut_open",
+  "Output": "coconut_open",
+  "OutputCount": 1,
+  "Cost": {
+   "coconut": 1
+  },
+  "RequiredTool": "knife",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "knife",
+  "Output": "knife",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 1,
+   "stone": 1,
+   "vine": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cloth",
+  "Output": "cloth",
+  "OutputCount": 1,
+  "Cost": {
+   "leaves": 4
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Materials",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "nails",
+  "Output": "nails",
+  "OutputCount": 3,
+  "Cost": {
+   "scrap": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Materials",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "hammer",
+  "Output": "hammer",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 1,
+   "stone": 1,
+   "vine": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "hook",
+  "Output": "hook",
+  "OutputCount": 1,
+  "Cost": {
+   "plastic": 2,
+   "rope": 2,
+   "wood": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "axe",
+  "Output": "axe",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 1,
+   "stone": 2,
+   "vine": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "pickaxe",
+  "Output": "pickaxe",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 1,
+   "stone": 3,
+   "vine": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "spear",
+  "Output": "spear",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 2,
+   "stone": 1,
+   "vine": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "spear_obsidian",
+  "Output": "spear_obsidian",
+  "OutputCount": 1,
+  "Cost": {
+   "obsidian": 2,
+   "stick": 2,
+   "vine": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "axe_obsidian",
+  "Output": "axe_obsidian",
+  "OutputCount": 1,
+  "Cost": {
+   "obsidian": 3,
+   "stick": 2,
+   "vine": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "bow",
+  "Output": "bow",
+  "OutputCount": 1,
+  "Cost": {
+   "stick": 3,
+   "vine": 3
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "arrow",
+  "Output": "arrow",
+  "OutputCount": 3,
+  "Cost": {
+   "leaves": 1,
+   "stick": 1,
+   "stone": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "arrow_2",
+  "Output": "arrow",
+  "OutputCount": 4,
+  "Cost": {
+   "leaves": 1,
+   "obsidian": 1,
+   "stick": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "rod",
+  "Output": "rod",
+  "OutputCount": 1,
+  "Cost": {
+   "scrap": 1,
+   "stick": 2,
+   "vine": 4
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cup",
+  "Output": "cup",
+  "OutputCount": 1,
+  "Cost": {
+   "plastic": 4
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "axe_metal",
+  "Output": "axe_metal",
+  "OutputCount": 1,
+  "Cost": {
+   "ingot": 2,
+   "rope": 1,
+   "wood": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "steel",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "spear_metal",
+  "Output": "spear_metal",
+  "OutputCount": 1,
+  "Cost": {
+   "ingot": 2,
+   "rope": 1,
+   "wood": 3
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "steel",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "air_tank",
+  "Output": "air_tank",
+  "OutputCount": 1,
+  "Cost": {
+   "ingot": 1,
+   "plastic": 4,
+   "rope": 1,
+   "scrap": 4
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "diving",
+  "Category": "Diving",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "flippers",
+  "Output": "flippers",
+  "OutputCount": 1,
+  "Cost": {
+   "plastic": 6,
+   "rope": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "diving",
+  "Category": "Diving",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "dive_lamp",
+  "Output": "dive_lamp",
+  "OutputCount": 1,
+  "Cost": {
+   "ingot": 1,
+   "pearl": 1,
+   "plastic": 2,
+   "scrap": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "diving",
+  "Category": "Diving",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "map",
+  "Output": "map",
+  "OutputCount": 1,
+  "Cost": {
+   "cloth": 2,
+   "leaves": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "cartography",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "ingot",
+  "Output": "ingot",
+  "OutputCount": 1,
+  "Cost": {
+   "scrap": 2,
+   "wood": 1
+  },
+  "RequiredTool": "None",
+  "Station": "smelter",
+  "Research": "None",
+  "Category": "Metal",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "ingot_2",
+  "Output": "ingot",
+  "OutputCount": 2,
+  "Cost": {
+   "iron_ore": 2,
+   "wood": 1
+  },
+  "RequiredTool": "None",
+  "Station": "smelter",
+  "Research": "None",
+  "Category": "Metal",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "nails_2",
+  "Output": "nails",
+  "OutputCount": 8,
+  "Cost": {
+   "ingot": 1
+  },
+  "RequiredTool": "None",
+  "Station": "smelter",
+  "Research": "steel",
+  "Category": "Metal",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "bandage",
+  "Output": "bandage",
+  "OutputCount": 1,
+  "Cost": {
+   "cloth": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Survival",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "splint",
+  "Output": "splint",
+  "OutputCount": 1,
+  "Cost": {
+   "cloth": 1,
+   "stick": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Survival",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cup_fresh",
+  "Output": "cup_fresh",
+  "OutputCount": 1,
+  "Cost": {
+   "cup_salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_fish",
+  "Output": "cooked_fish",
+  "OutputCount": 1,
+  "Cost": {
+   "raw_fish": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_meat",
+  "Output": "cooked_meat",
+  "OutputCount": 1,
+  "Cost": {
+   "raw_meat": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_shark",
+  "Output": "cooked_shark",
+  "OutputCount": 1,
+  "Cost": {
+   "raw_shark": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_crab",
+  "Output": "cooked_crab",
+  "OutputCount": 1,
+  "Cost": {
+   "crab_meat": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "fish_soup",
+  "Output": "fish_soup",
+  "OutputCount": 1,
+  "Cost": {
+   "cup_fresh": 1,
+   "raw_fish": 1
+  },
+  "RequiredTool": "None",
+  "Station": "clay_pot",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "meat_stew",
+  "Output": "meat_stew",
+  "OutputCount": 1,
+  "Cost": {
+   "berries": 2,
+   "cup_fresh": 1,
+   "raw_meat": 1
+  },
+  "RequiredTool": "None",
+  "Station": "clay_pot",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "herbal_tea",
+  "Output": "herbal_tea",
+  "OutputCount": 1,
+  "Cost": {
+   "berries": 1,
+   "cup_fresh": 1,
+   "leaves": 2
+  },
+  "RequiredTool": "None",
+  "Station": "clay_pot",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_cucumber",
+  "Output": "cooked_cucumber",
+  "OutputCount": 1,
+  "Cost": {
+   "sea_cucumber": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "paddle",
+  "Output": "paddle",
+  "OutputCount": 1,
+  "Cost": {
+   "rope": 1,
+   "wood": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "canoe",
+  "Output": "canoe",
+  "OutputCount": 1,
+  "Cost": {
+   "rope": 3,
+   "stick": 2,
+   "wood": 10
+  },
+  "RequiredTool": "axe",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Transport",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "cooked_fish_2",
+  "Output": "cooked_fish",
+  "OutputCount": 1,
+  "Cost": {
+   "lionfish": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "spyglass",
+  "Output": "spyglass",
+  "OutputCount": 1,
+  "Cost": {
+   "hide": 1,
+   "plastic": 2,
+   "scrap": 3
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "cartography",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "salt",
+  "Output": "salt",
+  "OutputCount": 2,
+  "Cost": {
+   "cup_salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "campfire",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "cup"
+ },
+ {
+  "Name": "salted_fish",
+  "Output": "salted_fish",
+  "OutputCount": 1,
+  "Cost": {
+   "raw_fish": 1,
+   "salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "salted_meat",
+  "Output": "salted_meat",
+  "OutputCount": 1,
+  "Cost": {
+   "raw_meat": 1,
+   "salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "tropical_stew",
+  "Output": "tropical_stew",
+  "OutputCount": 1,
+  "Cost": {
+   "berries": 2,
+   "cup_fresh": 1,
+   "raw_fish": 1,
+   "salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "clay_pot",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "cup"
+ },
+ {
+  "Name": "coco_milk",
+  "Output": "coco_milk",
+  "OutputCount": 1,
+  "Cost": {
+   "coconut": 1,
+   "milk": 1
+  },
+  "RequiredTool": "None",
+  "Station": "clay_pot",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "kelp_salad",
+  "Output": "kelp_salad",
+  "OutputCount": 1,
+  "Cost": {
+   "kelp_leaf": 2,
+   "oyster": 1,
+   "salt": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Cooking",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "rope_3",
+  "Output": "rope",
+  "OutputCount": 1,
+  "Cost": {
+   "kelp_leaf": 3
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Materials",
+  "ReturnsItem": "None"
+ },
+ {
+  "Name": "paint_brush",
+  "Output": "paint_brush",
+  "OutputCount": 1,
+  "Cost": {
+   "berries": 2,
+   "leaves": 2,
+   "stick": 1
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "Research": "None",
+  "Category": "Tools",
+  "ReturnsItem": "None"
+ }
+]

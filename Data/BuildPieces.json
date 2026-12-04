@@ -1,0 +1,993 @@
+[
+ {
+  "Name": "anchor",
+  "DisplayName": "Якорь",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 4,
+   "stone": 3,
+   "wood": 4
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 70.0,
+   "Y": 50.0,
+   "Z": 70.0
+  },
+  "OffsetZCm": 35.0,
+  "Flags": [
+   "raft_only"
+  ],
+  "MenuOrder": 15
+ },
+ {
+  "Name": "bed",
+  "DisplayName": "Кровать",
+  "Slot": "Object",
+  "Cost": {
+   "cloth": 3,
+   "hide": 1,
+   "wood": 6
+  },
+  "MaxHealth": 60.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 100,
+   "Y": 200,
+   "Z": 55.0
+  },
+  "OffsetZCm": 27.0,
+  "Flags": [],
+  "MenuOrder": 24
+ },
+ {
+  "Name": "big_sail",
+  "DisplayName": "Большой парус (как два)",
+  "Slot": "Object",
+  "Cost": {
+   "cloth": 8,
+   "rope": 5,
+   "wood": 8
+  },
+  "MaxHealth": 120.0,
+  "Research": "shipbuilding",
+  "SizeCm": {
+   "X": 80.0,
+   "Y": 80.0,
+   "Z": 750.0
+  },
+  "OffsetZCm": 375.0,
+  "Flags": [
+   "raft_only"
+  ],
+  "MenuOrder": 5
+ },
+ {
+  "Name": "boat_dock",
+  "DisplayName": "Причал для лодок",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 4,
+   "scrap": 2,
+   "wood": 8
+  },
+  "MaxHealth": 100.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 165.0,
+   "Y": 100,
+   "Z": 100
+  },
+  "OffsetZCm": 50.0,
+  "Flags": [],
+  "MenuOrder": 41
+ },
+ {
+  "Name": "campfire",
+  "DisplayName": "Костёр",
+  "Slot": "Object",
+  "Cost": {
+   "stick": 3,
+   "stone": 4
+  },
+  "MaxHealth": 60.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 120.0,
+   "Y": 120.0,
+   "Z": 30.0
+  },
+  "OffsetZCm": 15.0,
+  "Flags": [],
+  "MenuOrder": 18
+ },
+ {
+  "Name": "canoe",
+  "DisplayName": "Каноэ-долблёнка",
+  "Slot": "Floor",
+  "Cost": {
+   "canoe": 1
+  },
+  "MaxHealth": 150.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 72.0,
+   "Y": 390.0,
+   "Z": 42.0
+  },
+  "OffsetZCm": 24.0,
+  "Flags": [
+   "boat"
+  ],
+  "MenuOrder": 999
+ },
+ {
+  "Name": "canopy",
+  "DisplayName": "Парусиновый навес",
+  "Slot": "Object",
+  "Cost": {
+   "cloth": 4,
+   "rope": 2,
+   "wood": 4
+  },
+  "MaxHealth": 60.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 190.0,
+   "Y": 190.0,
+   "Z": 240.0
+  },
+  "OffsetZCm": 120.0,
+  "Flags": [
+   "no_collide"
+  ],
+  "MenuOrder": 39
+ },
+ {
+  "Name": "chest",
+  "DisplayName": "Сундук",
+  "Slot": "Object",
+  "Cost": {
+   "nails": 2,
+   "wood": 6
+  },
+  "MaxHealth": 60.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 100,
+   "Y": 60.0,
+   "Z": 70.0
+  },
+  "OffsetZCm": 35.0,
+  "Flags": [],
+  "MenuOrder": 23
+ },
+ {
+  "Name": "clay_pot",
+  "DisplayName": "Глиняный котелок",
+  "Slot": "Object",
+  "Cost": {
+   "clay": 4,
+   "stick": 2,
+   "stone": 3
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 80.0,
+   "Y": 80.0,
+   "Z": 75.0
+  },
+  "OffsetZCm": 37.0,
+  "Flags": [],
+  "MenuOrder": 29
+ },
+ {
+  "Name": "crab_trap",
+  "DisplayName": "Крабовая ловушка",
+  "Slot": "Object",
+  "Cost": {
+   "stick": 6,
+   "vine": 3
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 60.0,
+   "Y": 60.0,
+   "Z": 40.0
+  },
+  "OffsetZCm": 20.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 34
+ },
+ {
+  "Name": "crop_plot",
+  "DisplayName": "Грядка",
+  "Slot": "Object",
+  "Cost": {
+   "leaves": 2,
+   "stone": 1,
+   "wood": 4
+  },
+  "MaxHealth": 60.0,
+  "Research": "farming",
+  "SizeCm": {
+   "X": 120.0,
+   "Y": 80.0,
+   "Z": 30.0
+  },
+  "OffsetZCm": 15.0,
+  "Flags": [],
+  "MenuOrder": 25
+ },
+ {
+  "Name": "desalinator",
+  "DisplayName": "Опреснитель",
+  "Slot": "Object",
+  "Cost": {
+   "plastic": 4,
+   "scrap": 3,
+   "stone": 2
+  },
+  "MaxHealth": 60.0,
+  "Research": "desal",
+  "SizeCm": {
+   "X": 90.0,
+   "Y": 60.0,
+   "Z": 80.0
+  },
+  "OffsetZCm": 40.0,
+  "Flags": [],
+  "MenuOrder": 21
+ },
+ {
+  "Name": "door",
+  "DisplayName": "Дверь",
+  "Slot": "Edge",
+  "Cost": {
+   "nails": 2,
+   "rope": 1,
+   "wood": 5
+  },
+  "MaxHealth": 90.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 16.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [
+   "door"
+  ],
+  "MenuOrder": 26
+ },
+ {
+  "Name": "drying_rack",
+  "DisplayName": "Сушилка для мяса",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 1,
+   "stick": 8,
+   "vine": 4
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 180.0,
+   "Y": 60.0,
+   "Z": 150.0
+  },
+  "OffsetZCm": 75.0,
+  "Flags": [],
+  "MenuOrder": 30
+ },
+ {
+  "Name": "fish_trap",
+  "DisplayName": "Верша (ловушка для рыбы)",
+  "Slot": "Edge",
+  "Cost": {
+   "rope": 1,
+   "stick": 6,
+   "vine": 4
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 60.0,
+   "Y": 100,
+   "Z": 60.0
+  },
+  "OffsetZCm": 30.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 33
+ },
+ {
+  "Name": "floor",
+  "DisplayName": "Пол / потолок",
+  "Slot": "Floor",
+  "Cost": {
+   "wood": 4
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 20.0
+  },
+  "OffsetZCm": -10.0,
+  "Flags": [],
+  "MenuOrder": 6
+ },
+ {
+  "Name": "foundation",
+  "DisplayName": "Основание плота",
+  "Slot": "Floor",
+  "Cost": {
+   "rope": 1,
+   "wood": 4
+  },
+  "MaxHealth": 100.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 45.0
+  },
+  "OffsetZCm": -22.5,
+  "Flags": [
+   "hull"
+  ],
+  "MenuOrder": 0
+ },
+ {
+  "Name": "helm",
+  "DisplayName": "Штурвал",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 1,
+   "scrap": 2,
+   "wood": 6
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 60.0,
+   "Y": 50.0,
+   "Z": 120.0
+  },
+  "OffsetZCm": 60.0,
+  "Flags": [
+   "raft_only"
+  ],
+  "MenuOrder": 14
+ },
+ {
+  "Name": "hull_bow",
+  "DisplayName": "Нос лодки (быстрее)",
+  "Slot": "Floor",
+  "Cost": {
+   "nails": 4,
+   "rope": 1,
+   "wood": 6
+  },
+  "MaxHealth": 200.0,
+  "Research": "shipbuilding",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 60.0
+  },
+  "OffsetZCm": -30.0,
+  "Flags": [
+   "hull",
+   "bow"
+  ],
+  "MenuOrder": 2
+ },
+ {
+  "Name": "hull_stern",
+  "DisplayName": "Корма с рулём (поворотливее)",
+  "Slot": "Floor",
+  "Cost": {
+   "nails": 4,
+   "rope": 1,
+   "wood": 6
+  },
+  "MaxHealth": 200.0,
+  "Research": "shipbuilding",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 60.0
+  },
+  "OffsetZCm": -30.0,
+  "Flags": [
+   "hull",
+   "stern"
+  ],
+  "MenuOrder": 3
+ },
+ {
+  "Name": "lantern",
+  "DisplayName": "Фонарь на столбе",
+  "Slot": "Object",
+  "Cost": {
+   "ingot": 1,
+   "plastic": 1,
+   "scrap": 2
+  },
+  "MaxHealth": 60.0,
+  "Research": "metallurgy",
+  "SizeCm": {
+   "X": 30.0,
+   "Y": 30.0,
+   "Z": 160.0
+  },
+  "OffsetZCm": 80.0,
+  "Flags": [],
+  "MenuOrder": 28
+ },
+ {
+  "Name": "motor",
+  "DisplayName": "Мотор",
+  "Slot": "Object",
+  "Cost": {
+   "ingot": 6,
+   "nails": 6,
+   "rope": 2,
+   "scrap": 4
+  },
+  "MaxHealth": 120.0,
+  "Research": "engine",
+  "SizeCm": {
+   "X": 90.0,
+   "Y": 75.0,
+   "Z": 80.0
+  },
+  "OffsetZCm": 40.0,
+  "Flags": [
+   "raft_only"
+  ],
+  "MenuOrder": 16
+ },
+ {
+  "Name": "net",
+  "DisplayName": "Сеть-ловушка",
+  "Slot": "Edge",
+  "Cost": {
+   "rope": 4,
+   "wood": 3
+  },
+  "MaxHealth": 50.0,
+  "Research": "nets",
+  "SizeCm": {
+   "X": 200,
+   "Y": 10.0,
+   "Z": 140.0
+  },
+  "OffsetZCm": 10.0,
+  "Flags": [
+   "raft_only",
+   "no_collide"
+  ],
+  "MenuOrder": 17
+ },
+ {
+  "Name": "outrigger",
+  "DisplayName": "Аутригер (устойчивость)",
+  "Slot": "Edge",
+  "Cost": {
+   "rope": 3,
+   "stick": 2,
+   "wood": 4
+  },
+  "MaxHealth": 80.0,
+  "Research": "shipbuilding",
+  "SizeCm": {
+   "X": 240.0,
+   "Y": 50.0,
+   "Z": 40.0
+  },
+  "OffsetZCm": -20.0,
+  "Flags": [
+   "raft_only",
+   "no_collide"
+  ],
+  "MenuOrder": 4
+ },
+ {
+  "Name": "plank_hull",
+  "DisplayName": "Дощатый корпус",
+  "Slot": "Floor",
+  "Cost": {
+   "nails": 4,
+   "rope": 1,
+   "wood": 6
+  },
+  "MaxHealth": 220.0,
+  "Research": "shipbuilding",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 60.0
+  },
+  "OffsetZCm": -30.0,
+  "Flags": [
+   "hull"
+  ],
+  "MenuOrder": 1
+ },
+ {
+  "Name": "railing",
+  "DisplayName": "Перила",
+  "Slot": "Edge",
+  "Cost": {
+   "rope": 1,
+   "wood": 2
+  },
+  "MaxHealth": 50.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 12.0,
+   "Z": 110.0
+  },
+  "OffsetZCm": 55.0,
+  "Flags": [],
+  "MenuOrder": 10
+ },
+ {
+  "Name": "rain_catcher",
+  "DisplayName": "Дождесборник",
+  "Slot": "Object",
+  "Cost": {
+   "leaves": 4,
+   "stick": 4,
+   "turtle_shell": 1
+  },
+  "MaxHealth": 50.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 90.0,
+   "Y": 90.0,
+   "Z": 110.0
+  },
+  "OffsetZCm": 55.0,
+  "Flags": [],
+  "MenuOrder": 22
+ },
+ {
+  "Name": "research_table",
+  "DisplayName": "Стол исследований",
+  "Slot": "Object",
+  "Cost": {
+   "cloth": 1,
+   "scrap": 1,
+   "wood": 8
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 140.0,
+   "Y": 80.0,
+   "Z": 90.0
+  },
+  "OffsetZCm": 45.0,
+  "Flags": [],
+  "MenuOrder": 19
+ },
+ {
+  "Name": "roof",
+  "DisplayName": "Крыша из листьев",
+  "Slot": "Floor",
+  "Cost": {
+   "leaves": 4,
+   "wood": 2
+  },
+  "MaxHealth": 60.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 20.0
+  },
+  "OffsetZCm": 0.0,
+  "Flags": [],
+  "MenuOrder": 12
+ },
+ {
+  "Name": "sail",
+  "DisplayName": "Парус",
+  "Slot": "Object",
+  "Cost": {
+   "cloth": 4,
+   "rope": 3,
+   "wood": 6
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 80.0,
+   "Y": 80.0,
+   "Z": 500
+  },
+  "OffsetZCm": 250.0,
+  "Flags": [
+   "raft_only"
+  ],
+  "MenuOrder": 13
+ },
+ {
+  "Name": "shark_net",
+  "DisplayName": "Сетка от акул",
+  "Slot": "Edge",
+  "Cost": {
+   "rope": 5,
+   "scrap": 2,
+   "wood": 4
+  },
+  "MaxHealth": 140.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 16.0,
+   "Z": 140.0
+  },
+  "OffsetZCm": 0.0,
+  "Flags": [
+   "raft_only",
+   "no_collide"
+  ],
+  "MenuOrder": 42
+ },
+ {
+  "Name": "smelter",
+  "DisplayName": "Плавильня",
+  "Slot": "Object",
+  "Cost": {
+   "scrap": 2,
+   "stone": 10,
+   "wood": 4
+  },
+  "MaxHealth": 120.0,
+  "Research": "metallurgy",
+  "SizeCm": {
+   "X": 130.0,
+   "Y": 130.0,
+   "Z": 140.0
+  },
+  "OffsetZCm": 70.0,
+  "Flags": [],
+  "MenuOrder": 20
+ },
+ {
+  "Name": "smoker",
+  "DisplayName": "Коптильня",
+  "Slot": "Object",
+  "Cost": {
+   "clay": 4,
+   "stick": 4,
+   "stone": 8
+  },
+  "MaxHealth": 140.0,
+  "Research": "masonry",
+  "SizeCm": {
+   "X": 110.0,
+   "Y": 100,
+   "Z": 170.0
+  },
+  "OffsetZCm": 85.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 32
+ },
+ {
+  "Name": "spit_roast",
+  "DisplayName": "Вертел над огнём",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 2,
+   "stick": 4,
+   "stone": 3
+  },
+  "MaxHealth": 50.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 140.0,
+   "Y": 90.0,
+   "Z": 85.0
+  },
+  "OffsetZCm": 42.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 31
+ },
+ {
+  "Name": "stairs",
+  "DisplayName": "Лестница",
+  "Slot": "Object",
+  "Cost": {
+   "nails": 2,
+   "wood": 6
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 0,
+   "Y": 0,
+   "Z": 0
+  },
+  "OffsetZCm": 0.0,
+  "Flags": [
+   "stairs"
+  ],
+  "MenuOrder": 11
+ },
+ {
+  "Name": "stone_floor",
+  "DisplayName": "Каменный пол",
+  "Slot": "Floor",
+  "Cost": {
+   "clay": 2,
+   "stone": 4
+  },
+  "MaxHealth": 260.0,
+  "Research": "masonry",
+  "SizeCm": {
+   "X": 200,
+   "Y": 200,
+   "Z": 20.0
+  },
+  "OffsetZCm": -10.0,
+  "Flags": [],
+  "MenuOrder": 43
+ },
+ {
+  "Name": "stone_wall",
+  "DisplayName": "Каменная стена",
+  "Slot": "Edge",
+  "Cost": {
+   "clay": 2,
+   "stone": 6
+  },
+  "MaxHealth": 320.0,
+  "Research": "masonry",
+  "SizeCm": {
+   "X": 200,
+   "Y": 30.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [],
+  "MenuOrder": 44
+ },
+ {
+  "Name": "stone_wall_door",
+  "DisplayName": "Каменный дверной проём",
+  "Slot": "Edge",
+  "Cost": {
+   "clay": 2,
+   "stone": 5,
+   "wood": 1
+  },
+  "MaxHealth": 300.0,
+  "Research": "masonry",
+  "SizeCm": {
+   "X": 200,
+   "Y": 30.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [
+   "door"
+  ],
+  "MenuOrder": 46
+ },
+ {
+  "Name": "stone_wall_window",
+  "DisplayName": "Каменная стена с окном",
+  "Slot": "Edge",
+  "Cost": {
+   "clay": 2,
+   "stone": 5,
+   "wood": 1
+  },
+  "MaxHealth": 300.0,
+  "Research": "masonry",
+  "SizeCm": {
+   "X": 200,
+   "Y": 30.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [
+   "window"
+  ],
+  "MenuOrder": 45
+ },
+ {
+  "Name": "storage_shelf",
+  "DisplayName": "Стеллаж-склад",
+  "Slot": "Object",
+  "Cost": {
+   "nails": 4,
+   "rope": 2,
+   "wood": 8
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 145.0,
+   "Y": 56.0,
+   "Z": 156.0
+  },
+  "OffsetZCm": 78.0,
+  "Flags": [],
+  "MenuOrder": 38
+ },
+ {
+  "Name": "torch",
+  "DisplayName": "Факел",
+  "Slot": "Object",
+  "Cost": {
+   "leaves": 2,
+   "stick": 2,
+   "vine": 1
+  },
+  "MaxHealth": 30.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 30.0,
+   "Y": 30.0,
+   "Z": 140.0
+  },
+  "OffsetZCm": 70.0,
+  "Flags": [],
+  "MenuOrder": 27
+ },
+ {
+  "Name": "trophy_mount",
+  "DisplayName": "Трофейная доска",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 1,
+   "wood": 2
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 80.0,
+   "Y": 14.0,
+   "Z": 64.0
+  },
+  "OffsetZCm": 31.0,
+  "Flags": [],
+  "MenuOrder": 35
+ },
+ {
+  "Name": "wall",
+  "DisplayName": "Стена",
+  "Slot": "Edge",
+  "Cost": {
+   "wood": 4
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 16.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [],
+  "MenuOrder": 7
+ },
+ {
+  "Name": "wall_door",
+  "DisplayName": "Дверной проём",
+  "Slot": "Edge",
+  "Cost": {
+   "nails": 2,
+   "wood": 5
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 16.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [
+   "door"
+  ],
+  "MenuOrder": 9
+ },
+ {
+  "Name": "wall_lamp",
+  "DisplayName": "Тёплый светильник",
+  "Slot": "Object",
+  "Cost": {
+   "plastic": 1,
+   "scrap": 2,
+   "wood": 2
+  },
+  "MaxHealth": 45.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 45.0,
+   "Y": 45.0,
+   "Z": 135.0
+  },
+  "OffsetZCm": 67.0,
+  "Flags": [],
+  "MenuOrder": 40
+ },
+ {
+  "Name": "wall_window",
+  "DisplayName": "Стена с окном",
+  "Slot": "Edge",
+  "Cost": {
+   "wood": 4
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 200,
+   "Y": 16.0,
+   "Z": 300
+  },
+  "OffsetZCm": 150.0,
+  "Flags": [
+   "window"
+  ],
+  "MenuOrder": 8
+ },
+ {
+  "Name": "wood_chair",
+  "DisplayName": "Стул (отдых)",
+  "Slot": "Object",
+  "Cost": {
+   "wood": 3
+  },
+  "MaxHealth": 40.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 54.0,
+   "Y": 54.0,
+   "Z": 94.0
+  },
+  "OffsetZCm": 47.0,
+  "Flags": [],
+  "MenuOrder": 37
+ },
+ {
+  "Name": "wood_table",
+  "DisplayName": "Деревянный стол",
+  "Slot": "Object",
+  "Cost": {
+   "rope": 1,
+   "wood": 4
+  },
+  "MaxHealth": 50.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 122.0,
+   "Y": 76.0,
+   "Z": 78.0
+  },
+  "OffsetZCm": 39.0,
+  "Flags": [],
+  "MenuOrder": 36
+ }
+]

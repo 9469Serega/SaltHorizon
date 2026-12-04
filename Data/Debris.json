@@ -1,0 +1,131 @@
+[
+ {
+  "Name": "barrel",
+  "Weight": 7,
+  "ModelName": "barrel",
+  "Loot": [
+   {
+    "Item": "coconut",
+    "Min": 0,
+    "Max": 1
+   },
+   {
+    "Item": "plastic",
+    "Min": 1,
+    "Max": 3
+   },
+   {
+    "Item": "rope",
+    "Min": 0,
+    "Max": 2
+   },
+   {
+    "Item": "scrap",
+    "Min": 0,
+    "Max": 2
+   },
+   {
+    "Item": "wood",
+    "Min": 1,
+    "Max": 3
+   }
+  ]
+ },
+ {
+  "Name": "bottle",
+  "Weight": 22,
+  "ModelName": "bottle",
+  "Loot": [
+   {
+    "Item": "plastic",
+    "Min": 1,
+    "Max": 2
+   }
+  ]
+ },
+ {
+  "Name": "crate",
+  "Weight": 3,
+  "ModelName": "crate",
+  "Loot": [
+   {
+    "Item": "berries",
+    "Min": 0,
+    "Max": 3
+   },
+   {
+    "Item": "cloth",
+    "Min": 0,
+    "Max": 2
+   },
+   {
+    "Item": "nails",
+    "Min": 0,
+    "Max": 4
+   },
+   {
+    "Item": "scrap",
+    "Min": 1,
+    "Max": 3
+   },
+   {
+    "Item": "seeds",
+    "Min": 0,
+    "Max": 2
+   },
+   {
+    "Item": "wood",
+    "Min": 1,
+    "Max": 2
+   }
+  ]
+ },
+ {
+  "Name": "driftlog",
+  "Weight": 4,
+  "ModelName": "driftlog",
+  "Loot": [
+   {
+    "Item": "wood",
+    "Min": 3,
+    "Max": 5
+   }
+  ]
+ },
+ {
+  "Name": "leaves",
+  "Weight": 26,
+  "ModelName": "leaves",
+  "Loot": [
+   {
+    "Item": "leaves",
+    "Min": 1,
+    "Max": 3
+   }
+  ]
+ },
+ {
+  "Name": "plank",
+  "Weight": 30,
+  "ModelName": "plank",
+  "Loot": [
+   {
+    "Item": "wood",
+    "Min": 1,
+    "Max": 2
+   }
+  ]
+ },
+ {
+  "Name": "scrap",
+  "Weight": 8,
+  "ModelName": "scrap",
+  "Loot": [
+   {
+    "Item": "scrap",
+    "Min": 1,
+    "Max": 1
+   }
+  ]
+ }
+]
