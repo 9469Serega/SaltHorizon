@@ -180,6 +180,7 @@ public:
 	static const FName CauseThirst;
 	static const FName CauseDrowned;
 	static const FName CausePoison;
+	static const FName CauseBarracuda;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
