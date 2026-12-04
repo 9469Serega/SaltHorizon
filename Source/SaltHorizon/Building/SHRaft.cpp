@@ -10,7 +10,7 @@
 namespace
 {
 	const FName AnchorPiece(TEXT("anchor"));
-	const FName HullFlag(TEXT("hull"));
+	const FName RaftHullFlag(TEXT("hull"));
 	const FIntVector Dir4[4] = { FIntVector(1, 0, 0), FIntVector(0, 1, 0), FIntVector(-1, 0, 0), FIntVector(0, -1, 0) };
 }
 
@@ -76,7 +76,7 @@ FSHPieceInfo ASHRaft::GetInfo(FName Piece) const
 	if (const FSHBuildPieceRow* Row = PieceTable ? PieceTable->FindRow<FSHBuildPieceRow>(Piece, TEXT("SHRaft"), false) : nullptr)
 	{
 		Info.Slot = Row->Slot;
-		Info.bHull = Row->Flags.Contains(HullFlag);
+		Info.bHull = Row->Flags.Contains(RaftHullFlag);
 	}
 	return Info;
 }

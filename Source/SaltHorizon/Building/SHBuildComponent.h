@@ -82,7 +82,7 @@ protected:
 	virtual void BeginPlay() override;
 
 	UFUNCTION(Server, Reliable)
-	void ServerPlace(ASHRaft* Raft, FSHRaftPiece Piece, FVector NewRaftLocation, float NewRaftYaw);
+	void ServerPlace(ASHRaft* Raft, FSHRaftPiece Piece, FVector InNewRaftLocation, float InNewRaftYaw);
 
 	UFUNCTION(Server, Reliable)
 	void ServerRemove(ASHRaft* Raft, int32 Index);
