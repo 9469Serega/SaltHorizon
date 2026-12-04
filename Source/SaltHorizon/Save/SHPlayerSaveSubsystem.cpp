@@ -9,12 +9,14 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Interaction/SHPickupActor.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Items/SHItemTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/SHCharacter.h"
 #include "Save/SHSaveGame.h"
 #include "Save/SHBuildableSaveRules.h"
+#include "Save/SHPickupSaveRules.h"
 #include "Save/SHSaveRules.h"
 #include "Save/SHRaftSaveRules.h"
 #include "Survival/SHSurvivalComponent.h"
@@ -22,7 +24,7 @@
 
 namespace
 {
-	constexpr int32 CurrentSaveVersion = 3;
+	constexpr int32 CurrentSaveVersion = 4;
 
 	bool IsAuthorityController(const APlayerController* PlayerController)
 	{
@@ -108,6 +110,35 @@ namespace
 		OutRecord.Health = SafeHealth;
 		OutRecord.bDoorOpen = FSHBuildableSaveRules::NormalizeDoorState(
 			Buildable->IsDoorOpen(), Row->Flags.Contains(FName(TEXT("door"))));
+		return true;
+	}
+
+	bool CapturePickupRecord(ASHPickupActor* Pickup, const USHInventoryComponent* Inventory, FSHSavedPickupRecord& OutRecord)
+	{
+		if (!Pickup || !Pickup->HasAuthority() || !Inventory || !Inventory->ItemTable || Pickup->Item.IsNone())
+		{
+			return false;
+		}
+
+		const FTransform Transform = Pickup->GetActorTransform();
+		const FSoftClassPath PickupClassPath(Pickup->GetClass());
+		if (!PickupClassPath.IsValid() || !FSHPickupSaveRules::IsSafeTransform(Transform)
+			|| !Inventory->FindItemRow(Pickup->Item))
+		{
+			return false;
+		}
+
+		int32 SafeCount = 0;
+		if (!FSHPickupSaveRules::NormalizeCount(Pickup->Count, Inventory->GetMaxStack(Pickup->Item), SafeCount)
+			|| !FSHPickupSaveRules::IsSafeCount(SafeCount))
+		{
+			return false;
+		}
+
+		OutRecord.PickupClass = PickupClassPath;
+		OutRecord.Item = Pickup->Item;
+		OutRecord.Count = SafeCount;
+		OutRecord.Transform = Transform;
 		return true;
 	}
 
@@ -589,5 +620,188 @@ bool USHPlayerSaveSubsystem::LoadBuildables(APlayerController* AuthorityControll
 	}
 
 	LoadedBuildablesWorld = World;
+	return true;
+}
+
+bool USHPlayerSaveSubsystem::SavePickups(APlayerController* AuthorityController, const FString& SlotName)
+{
+	if (!IsAuthorityController(AuthorityController))
+	{
+		return false;
+	}
+
+	ASHCharacter* Character = Cast<ASHCharacter>(AuthorityController->GetPawn());
+	USHInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
+	if (!Inventory || !Inventory->ItemTable)
+	{
+		return false;
+	}
+
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	USHSaveGame* SaveData = LoadOrCreateSave(SafeSlotName);
+	if (!SaveData)
+	{
+		return false;
+	}
+
+	TArray<AActor*> PickupActors;
+	UGameplayStatics::GetAllActorsOfClass(AuthorityController, ASHPickupActor::StaticClass(), PickupActors);
+
+	TArray<FSHSavedPickupRecord> SavedPickups;
+	SavedPickups.Reserve(FMath::Min(PickupActors.Num(), 64));
+	for (AActor* PickupActor : PickupActors)
+	{
+		ASHPickupActor* Pickup = Cast<ASHPickupActor>(PickupActor);
+		if (!Pickup || Pickup->Item.IsNone())
+		{
+			continue;
+		}
+		if (!FSHPickupSaveRules::IsSafePickupTotal(SavedPickups.Num() + 1))
+		{
+			return false;
+		}
+
+		FSHSavedPickupRecord Record;
+		if (!CapturePickupRecord(Pickup, Inventory, Record))
+		{
+			return false;
+		}
+		SavedPickups.Add(MoveTemp(Record));
+	}
+
+	SaveData->Pickups = MoveTemp(SavedPickups);
+	SaveData->bHasPickupData = true;
+	SaveData->SaveVersion = CurrentSaveVersion;
+	return UGameplayStatics::SaveGameToSlot(SaveData, SafeSlotName, 0);
+}
+
+bool USHPlayerSaveSubsystem::LoadPickups(APlayerController* AuthorityController, const FString& SlotName)
+{
+	if (!IsAuthorityController(AuthorityController))
+	{
+		return false;
+	}
+
+	UWorld* World = AuthorityController->GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	if (LoadedPickupsWorld.Get() == World)
+	{
+		return true;
+	}
+
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	if (!UGameplayStatics::DoesSaveGameExist(SafeSlotName, 0))
+	{
+		LoadedPickupsWorld = World;
+		return false;
+	}
+
+	USHSaveGame* SaveData = Cast<USHSaveGame>(UGameplayStatics::LoadGameFromSlot(SafeSlotName, 0));
+	if (!SaveData || SaveData->SaveVersion > CurrentSaveVersion)
+	{
+		return false;
+	}
+	if (!SaveData->bHasPickupData)
+	{
+		LoadedPickupsWorld = World;
+		return false;
+	}
+	if (!FSHPickupSaveRules::IsSafePickupTotal(SaveData->Pickups.Num()))
+	{
+		return false;
+	}
+
+	TArray<AActor*> ExistingActors;
+	UGameplayStatics::GetAllActorsOfClass(AuthorityController, ASHPickupActor::StaticClass(), ExistingActors);
+	if (SaveData->Pickups.IsEmpty())
+	{
+		for (AActor* ExistingActor : ExistingActors)
+		{
+			if (ASHPickupActor* ExistingPickup = Cast<ASHPickupActor>(ExistingActor))
+			{
+				ExistingPickup->Destroy();
+			}
+		}
+		LoadedPickupsWorld = World;
+		return true;
+	}
+
+	ASHCharacter* Character = Cast<ASHCharacter>(AuthorityController->GetPawn());
+	USHInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
+	if (!Inventory || !Inventory->ItemTable)
+	{
+		return false;
+	}
+
+	TArray<ASHPickupActor*> SpawnedPickups;
+	SpawnedPickups.Reserve(SaveData->Pickups.Num());
+	bool bRestoreComplete = true;
+	for (const FSHSavedPickupRecord& Record : SaveData->Pickups)
+	{
+		if (!Record.PickupClass.IsValid() || Record.Item.IsNone() || !Inventory->FindItemRow(Record.Item)
+			|| !FSHPickupSaveRules::IsSafeTransform(Record.Transform))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		int32 SafeCount = 0;
+		if (!FSHPickupSaveRules::NormalizeCount(Record.Count, Inventory->GetMaxStack(Record.Item), SafeCount)
+			|| !FSHPickupSaveRules::IsSafeCount(SafeCount))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		UClass* PickupClass = Record.PickupClass.TryLoadClass<ASHPickupActor>();
+		if (!PickupClass || !PickupClass->IsChildOf(ASHPickupActor::StaticClass())
+			|| PickupClass->HasAnyClassFlags(CLASS_Abstract))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		ASHPickupActor* NewPickup = World->SpawnActorDeferred<ASHPickupActor>(
+			PickupClass, Record.Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!NewPickup)
+		{
+			bRestoreComplete = false;
+			break;
+		}
+
+		NewPickup->SetItem(Record.Item, SafeCount);
+		NewPickup->FinishSpawning(Record.Transform);
+		if (!IsValid(NewPickup))
+		{
+			bRestoreComplete = false;
+			break;
+		}
+		SpawnedPickups.Add(NewPickup);
+	}
+
+	if (!bRestoreComplete || SpawnedPickups.Num() != SaveData->Pickups.Num())
+	{
+		for (ASHPickupActor* SpawnedPickup : SpawnedPickups)
+		{
+			if (IsValid(SpawnedPickup))
+			{
+				SpawnedPickup->Destroy();
+			}
+		}
+		return false;
+	}
+
+	for (AActor* ExistingActor : ExistingActors)
+	{
+		if (ASHPickupActor* ExistingPickup = Cast<ASHPickupActor>(ExistingActor))
+		{
+			ExistingPickup->Destroy();
+		}
+	}
+
+	LoadedPickupsWorld = World;
 	return true;
 }

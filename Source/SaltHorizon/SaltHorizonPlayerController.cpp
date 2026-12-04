@@ -134,6 +134,7 @@ void ASaltHorizonPlayerController::ServerRequestSave_Implementation(const FStrin
 		SaveSubsystem->SavePlayers(this, SlotName);
 		SaveSubsystem->SaveRafts(this, SlotName);
 		SaveSubsystem->SaveBuildables(this, SlotName);
+		SaveSubsystem->SavePickups(this, SlotName);
 	}
 }
 
@@ -151,6 +152,7 @@ void ASaltHorizonPlayerController::ServerRequestLoad_Implementation(const FStrin
 	{
 		SaveSubsystem->LoadRafts(this, SlotName);
 		SaveSubsystem->LoadBuildables(this, SlotName);
+		SaveSubsystem->LoadPickups(this, SlotName);
 		SaveSubsystem->LoadPlayer(this, SlotName);
 	}
 }
