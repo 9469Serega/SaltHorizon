@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Beach",
   "size_cm": [
-    16.4,
-    17.2,
-    1.5
+    17.4,
+    18.6,
+    4.7
   ],
-  "triangles": 23321,
+  "triangles": 327680,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "UCX x1",
   "material": "M_Prop",
-  "texture_size": 512,
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Starfish_A_BC.png (sRGB)",
     "N": "T_Starfish_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Морская звезда ~18 см, на песке и на мелководье."
+  "notes": "Бугорчатая морская звезда ~19 см: пять сужающихся лучей, ряды тёмных бугорков, сетка рыжих гребней, бледная нижняя сторона с амбулакральными бороздками."
 }

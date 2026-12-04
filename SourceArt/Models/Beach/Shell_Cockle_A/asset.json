@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Beach",
   "size_cm": [
-    9.0,
-    4.6,
-    3.0
+    10.4,
+    9.1,
+    3.6
   ],
-  "triangles": 7676,
+  "triangles": 619040,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "UCX x1",
   "material": "M_Prop",
-  "texture_size": 512,
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Shell_Cockle_A_BC.png (sRGB)",
     "N": "T_Shell_Cockle_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Ракушка-сердцевидка ~9 см. Россыпью по пляжу, подбирается как shell."
+  "notes": "Створка сердцевидки ~9 см: 24 радиальных ребра, чешуйки у края, линии нарастания, глянцевая внутренняя сторона с сиреневым пятном у макушки. Подбирается как shell."
 }

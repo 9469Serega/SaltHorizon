@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Items",
   "size_cm": [
-    24.2,
-    24.0,
-    32.6
+    21.5,
+    29.0,
+    21.3
   ],
-  "triangles": 2488,
+  "triangles": 336892,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "UCX x1",
   "material": "M_Prop",
-  "texture_size": 1024,
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Coconut_A_BC.png (sRGB)",
     "N": "T_Coconut_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Кокос-предмет (подбирается). Тот же меш годится для кучки кокосов у пальмы."
+  "notes": "Зрелый кокос в волокнистой оболочке ~28 см, лежит на боку: три грани, чашечка из шести деревянистых чашелистиков, протёртые места с волокном. Подбирается; годится и для кучки под пальмой."
 }

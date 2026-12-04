@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Beach",
   "size_cm": [
-    24.6,
-    24.9,
-    3.3
+    29.5,
+    34.5,
+    4.9
   ],
-  "triangles": 11520,
+  "triangles": 245760,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "none",
   "material": "M_Prop",
-  "texture_size": 1024,
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Pebbles_A_BC.png (sRGB)",
     "N": "T_Pebbles_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Россыпь гальки ~30 см, без коллизии. Для PCG-раскидки."
+  "notes": "Россыпь из 12 окатанных камешков ~30 см: базальт, гранит, кварц, яшма, обломки коралла. Без коллизии, для PCG-раскидки."
 }
