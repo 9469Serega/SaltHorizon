@@ -1,0 +1,96 @@
+[
+ {
+  "Name": "metallurgy",
+  "DisplayName": "Металлургия",
+  "Description": "Плавильня: слитки из металлолома и руды",
+  "NeedsItems": [
+   "scrap",
+   "stone"
+  ]
+ },
+ {
+  "Name": "nets",
+  "DisplayName": "Сети",
+  "Description": "Сеть-ловушка для мусора",
+  "NeedsItems": [
+   "rope",
+   "plastic"
+  ]
+ },
+ {
+  "Name": "desal",
+  "DisplayName": "Опреснение",
+  "Description": "Опреснитель воды",
+  "NeedsItems": [
+   "cup_salt",
+   "scrap"
+  ]
+ },
+ {
+  "Name": "farming",
+  "DisplayName": "Земледелие",
+  "Description": "Грядка",
+  "NeedsItems": [
+   "seeds",
+   "berries"
+  ]
+ },
+ {
+  "Name": "cartography",
+  "DisplayName": "Картография",
+  "Description": "Карта открытых островов (M), подзорная труба",
+  "NeedsItems": [
+   "cloth",
+   "hide"
+  ]
+ },
+ {
+  "Name": "steel",
+  "DisplayName": "Сталь",
+  "Description": "Стальной топор, стальное копьё, гвозди из слитков",
+  "NeedsItems": [
+   "ingot",
+   "iron_ore"
+  ]
+ },
+ {
+  "Name": "shipbuilding",
+  "DisplayName": "Кораблестроение",
+  "Description": "Дощатый корпус, нос и корма лодки, аутригер, большой парус",
+  "NeedsItems": [
+   "nails",
+   "wood",
+   "cloth"
+  ]
+ },
+ {
+  "Name": "masonry",
+  "DisplayName": "Каменная кладка",
+  "Description": "Каменные полы и стены (прочнее деревянных), коптильня",
+  "NeedsItems": [
+   "stone",
+   "clay"
+  ]
+ },
+ {
+  "Name": "diving",
+  "DisplayName": "Ныряние",
+  "Description": "Воздушный баллон, ласты и подводный фонарь",
+  "NeedsItems": [
+   "pearl",
+   "sea_cucumber",
+   "plastic"
+  ]
+ },
+ {
+  "Name": "engine",
+  "DisplayName": "Двигатель",
+  "Description": "Мотор: плот плывёт без ветра",
+  "NeedsItems": [
+   "ingot",
+   "nails",
+   "rope",
+   "scrap"
+  ]
+ }
+]
