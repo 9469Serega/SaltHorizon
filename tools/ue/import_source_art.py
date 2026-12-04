@@ -118,6 +118,12 @@ def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n
         mat_lib.set_material_instance_scalar_parameter_value(mi, "SwimSpeed", 1.35)
         mat_lib.set_material_instance_scalar_parameter_value(mi, "SwimAmplitude", 2.4)
 
+    if bool(meta.get("two_sided", False)) and not is_foliage and parent_override is None:
+        bpo = mi.get_editor_property("base_property_overrides")
+        bpo.set_editor_property("override_two_sided", True)
+        bpo.set_editor_property("two_sided", True)
+        mi.set_editor_property("base_property_overrides", bpo)
+
     mat_lib.update_material_instance(mi)
     eal.save_asset(mi_path, only_if_is_dirty=False)
     return mi
