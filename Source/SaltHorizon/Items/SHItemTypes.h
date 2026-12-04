@@ -124,6 +124,10 @@ struct SALTHORIZON_API FSHRecipeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
 	FName Station;
 
+	/** Seconds per output batch. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe", meta = (ClampMin = "0"))
+	float CraftTimeSeconds = 1.25f;
+
 	/** Research id that unlocks the recipe. None = known from the start. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
 	FName Research;

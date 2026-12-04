@@ -8,6 +8,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Materials",
   "ReturnsItem": "None"
@@ -21,6 +22,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Materials",
   "ReturnsItem": "None"
@@ -34,6 +36,7 @@
   },
   "RequiredTool": "knife",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -49,6 +52,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -62,6 +66,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Materials",
   "ReturnsItem": "None"
@@ -75,6 +80,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Materials",
   "ReturnsItem": "None"
@@ -90,6 +96,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -105,6 +112,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -120,6 +128,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -135,6 +144,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -150,6 +160,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -165,6 +176,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -180,6 +192,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -194,6 +207,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -209,6 +223,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -224,6 +239,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -239,6 +255,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -252,6 +269,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -267,6 +285,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "steel",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -282,6 +301,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "steel",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -298,6 +318,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "diving",
   "Category": "Diving",
   "ReturnsItem": "None"
@@ -312,6 +333,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "diving",
   "Category": "Diving",
   "ReturnsItem": "None"
@@ -328,6 +350,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "diving",
   "Category": "Diving",
   "ReturnsItem": "None"
@@ -342,6 +365,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "cartography",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -356,6 +380,7 @@
   },
   "RequiredTool": "None",
   "Station": "smelter",
+  "CraftTimeSeconds": 10.0,
   "Research": "None",
   "Category": "Metal",
   "ReturnsItem": "None"
@@ -370,6 +395,7 @@
   },
   "RequiredTool": "None",
   "Station": "smelter",
+  "CraftTimeSeconds": 10.0,
   "Research": "None",
   "Category": "Metal",
   "ReturnsItem": "None"
@@ -383,6 +409,7 @@
   },
   "RequiredTool": "None",
   "Station": "smelter",
+  "CraftTimeSeconds": 10.0,
   "Research": "steel",
   "Category": "Metal",
   "ReturnsItem": "None"
@@ -396,6 +423,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Survival",
   "ReturnsItem": "None"
@@ -410,6 +438,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Survival",
   "ReturnsItem": "None"
@@ -423,6 +452,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -436,6 +466,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -449,6 +480,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -462,6 +494,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -475,6 +508,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -489,6 +523,7 @@
   },
   "RequiredTool": "None",
   "Station": "clay_pot",
+  "CraftTimeSeconds": 8.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -504,6 +539,7 @@
   },
   "RequiredTool": "None",
   "Station": "clay_pot",
+  "CraftTimeSeconds": 8.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -519,6 +555,7 @@
   },
   "RequiredTool": "None",
   "Station": "clay_pot",
+  "CraftTimeSeconds": 8.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -532,6 +569,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -546,6 +584,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -561,6 +600,7 @@
   },
   "RequiredTool": "axe",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Transport",
   "ReturnsItem": "None"
@@ -574,6 +614,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -589,6 +630,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "cartography",
   "Category": "Tools",
   "ReturnsItem": "None"
@@ -602,6 +644,7 @@
   },
   "RequiredTool": "None",
   "Station": "campfire",
+  "CraftTimeSeconds": 6.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "cup"
@@ -616,6 +659,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -630,6 +674,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -646,6 +691,7 @@
   },
   "RequiredTool": "None",
   "Station": "clay_pot",
+  "CraftTimeSeconds": 8.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "cup"
@@ -660,6 +706,7 @@
   },
   "RequiredTool": "None",
   "Station": "clay_pot",
+  "CraftTimeSeconds": 8.0,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -675,6 +722,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Cooking",
   "ReturnsItem": "None"
@@ -688,6 +736,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Materials",
   "ReturnsItem": "None"
@@ -703,6 +752,7 @@
   },
   "RequiredTool": "None",
   "Station": "None",
+  "CraftTimeSeconds": 1.25,
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"

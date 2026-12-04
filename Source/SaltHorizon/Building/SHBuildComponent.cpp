@@ -1,6 +1,8 @@
 #include "Building/SHBuildComponent.h"
 #include "Building/SHBuildable.h"
 #include "Building/SHBuildRules.h"
+#include "Inventory/SHCraftingComponent.h"
+#include "Inventory/SHCraftingRules.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Items/SHItemVisuals.h"
 #include "World/SHWaterSubsystem.h"
@@ -158,6 +160,9 @@ void USHBuildComponent::UpdateGhost()
 	const bool bFree = R->Flags.Contains(BuildFreeFlag);
 	const bool bRaftOnly = R->Flags.Contains(BuildRaftOnlyFlag);
 	const bool bStairs = R->Flags.Contains(BuildStairsFlag);
+	const USHCraftingComponent* Crafting = GetOwner()->FindComponentByClass<USHCraftingComponent>();
+	const bool bResearchUnlocked = SHCraftingRules::IsUnsetName(R->Research)
+		|| (Crafting && Crafting->IsResearchUnlocked(R->Research));
 
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(SHBuild), false, GetOwner());
@@ -227,7 +232,11 @@ void USHBuildComponent::UpdateGhost()
 
 	if (const USHInventoryComponent* Inv = GetOwner()->FindComponentByClass<USHInventoryComponent>())
 	{
-		bValid = bValid && Inv->HasItems(R->Cost);
+		bValid = bValid && Inv->HasItems(R->Cost) && bResearchUnlocked;
+	}
+	else
+	{
+		bValid = false;
 	}
 
 	UStaticMesh* Mesh = Visuals ? Visuals->LoadMesh(PieceName) : nullptr;
@@ -265,8 +274,11 @@ void USHBuildComponent::TryPlace()
 void USHBuildComponent::ServerPlace_Implementation(ASHRaft* Raft, FSHRaftPiece Piece, FVector InNewRaftLocation, float InNewRaftYaw)
 {
 	const FSHBuildPieceRow* R = Row(Piece.Piece);
-	USHInventoryComponent* Inv = GetOwner() ? GetOwner()->FindComponentByClass<USHInventoryComponent>() : nullptr;
+	AActor* OwnerActor = GetOwner();
+	USHInventoryComponent* Inv = OwnerActor ? OwnerActor->FindComponentByClass<USHInventoryComponent>() : nullptr;
+	USHCraftingComponent* Crafting = OwnerActor ? OwnerActor->FindComponentByClass<USHCraftingComponent>() : nullptr;
 	if (!R || !Inv || !Inv->HasItems(R->Cost)
+		|| (!SHCraftingRules::IsUnsetName(R->Research) && (!Crafting || !Crafting->IsResearchUnlocked(R->Research)))
 		|| !FMath::IsFinite(InNewRaftYaw)
 		|| !FMath::IsFinite(InNewRaftLocation.X)
 		|| !FMath::IsFinite(InNewRaftLocation.Y)

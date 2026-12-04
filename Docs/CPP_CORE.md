@@ -70,6 +70,21 @@
 4. `On Tool Swing` — анимация удара рук, звук, всплеск при попадании в воду.
 5. В `StartingItems` для проверки: `knife`, `spear`, `coconut ×3`. Тесты: + `SaltHorizon.Fauna.FishSteer` (всего 8).
 
+## T23: крафт, очередь и исследования
+
+| Класс / файл | Назначение |
+|---|---|
+| `USHCraftingComponent` (`Inventory/SHCraftingComponent.h`) | Серверная очередь до 5 заказов; на каждый — партия до 10. Проверяет рецепт, инструменты, материалы, исследование и станцию. Отмена возвращает ингредиенты; результат при полном инвентаре появляется как подбор. Очередь и открытые исследования реплицируются владельцу. |
+| `FSHRecipeRow::CraftTimeSeconds` (`Items/SHItemTypes.h`) | Время одного экземпляра рецепта из `Data/Recipes.json`; компонент выполняет очередь таймером без Tick. |
+| `FSHResearchRow` | `NeedsItems` задаёт предметы для исследования; каждый элемент расходуется по одной штуке у стола исследований. Исследование открывает рецепты и постройки, у которых заполнено поле `Research`. |
+
+Настройка (Antigravity):
+1. Импортируй или Reimport `Data/Recipes.json` в `DT_Recipes` со структурой `FSHRecipeRow` и `Data/Research.json` в `DT_Research` со структурой `FSHResearchRow`. Для строк рецептов появилось поле `CraftTimeSeconds`.
+2. Добавь `USHCraftingComponent` к `BP_FirstPersonCharacter`, назначь `Recipe Table = DT_Recipes`, `Research Table = DT_Research`, `Research Station = research_table`. Инвентарь персонажа должен использовать `DT_Items`.
+3. В `WBP_Inventory` показывай строки `GetRecipeNames` / `GetResearchNames`, получай строки через `GetRecipeData` / `GetResearchData`; кнопки вызывают `QueueCraft(Recipe, BatchCount)`, `CancelCraft(Index)` и `UnlockResearch(Research)`. Для статуса используй `OnCraftQueueChanged`, `GetCraftQueue`, `GetRemainingCraftTime` и `OnResearchChanged`.
+4. Для рецептов со станцией наведи на соответствующую постройку плота (`campfire`, `clay_pot`, `smelter`); сервер требует точное попадание в пределах `StationRangeCm`. Исследование требует так же навести на `research_table`.
+5. Тест: `SaltHorizon.Crafting.Rules` плюс 10 тестов T21 (11 на этой ветке; 13 после объединения T22). Собрать на UE 5.8 и проверить очередь/отмену, выход при заполненном инвентаре, станционные рецепты и открытие рецепта и постройки после исследования в listen server.
+
 ## T21: мусор на воде, крюк, плот, режим стройки
 
 | Класс | Файл | Что делает |
