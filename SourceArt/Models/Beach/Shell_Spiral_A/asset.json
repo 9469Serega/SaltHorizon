@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Beach",
   "size_cm": [
-    21.1,
-    19.4,
-    18.1
+    9.6,
+    9.7,
+    11.2
   ],
-  "triangles": 15360,
+  "triangles": 720000,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "UCX x1",
   "material": "M_Prop",
-  "texture_size": 512,
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Shell_Spiral_A_BC.png (sRGB)",
     "N": "T_Shell_Spiral_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Спиральная раковина ~11 см. Пляж и мелководье."
+  "notes": "Спиральная раковина ~11 см: 6 оборотов, спиральные шнуры, осевые рёбра, бугорки на плече, отогнутая губа, глянцевое розово-оранжевое устье."
 }
