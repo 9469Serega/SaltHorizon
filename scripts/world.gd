@@ -1597,6 +1597,7 @@ func piece_set(sid: int, k: String, kind: String, rot: int, hp: float, data: Dic
 		s.set_piece(k, kind, rot, hp, data)
 		if fresh and ready_for_play: Game.sfx("splash" if kind == "canoe" else "hammer_build", s.nearest_cell_world(k), -3.0, 0.06)   # --- M18 boats: a canoe is put in the water
 	_m17_touch_piece(sid, k)   # --- M17 review
+	if hud and hud.has_method("m20_on_piece_updated"): hud.m20_on_piece_updated(sid, k)   # --- M20 UI
 
 @rpc("authority", "reliable", "call_local")
 func piece_remove(sid: int, k: String) -> void:
@@ -1607,6 +1608,7 @@ func piece_remove(sid: int, k: String) -> void:
 	if s.pieces.is_empty():
 		structures.erase(sid)
 		s.queue_free()
+	if hud and hud.has_method("m20_on_piece_updated"): hud.m20_on_piece_updated(sid, k)   # --- M20 UI
 
 @rpc("any_peer", "reliable", "call_local")
 func rq_remove(sid: int, k: String) -> void:
@@ -1986,6 +1988,7 @@ func save_world() -> void:
 	var res := {}
 	for rid in res_regrow: res[rid] = res_regrow[rid] - Game.now()
 	var data := {"seed": Game.world_seed, "time": Game.now(), "next_id": _next_id, "structures": ss, "res": res, "studied": studied.keys(), "rescued": rescued, "chars": chars}
+	data["saved_at"] = Time.get_datetime_string_from_system(false, true)   # --- M20 UI: timestamp for save list
 	data["apex"] = _m17_apex_save()   # --- M17 apex
 	_m19_hazards_save(data)   # --- M19 hazards: clams kept shut
 	if not _gifts.is_empty(): data["gifts"] = _gifts   # --- M17 net: items not yet confirmed by their client
@@ -2003,6 +2006,42 @@ func _read_save() -> Dictionary:
 
 static func save_exists(slot: String) -> bool:
 	return FileAccess.file_exists(SAVE_DIR + slot + ".json")
+
+# --- M20 UI: list saved worlds with save time, game day and seed (newest first)
+static func list_saves() -> Array:
+	var out: Array = []
+	var da := DirAccess.open(SAVE_DIR)
+	if da == null: return out
+	da.list_dir_begin()
+	var fn := da.get_next()
+	while fn != "":
+		if not da.current_is_dir() and fn.ends_with(".json") and not fn.begins_with("char_"):
+			var slot := fn.trim_suffix(".json")
+			var path := SAVE_DIR + fn
+			var mtime := FileAccess.get_modified_time(path)
+			var day := 1
+			var saved_at := ""
+			var seed_v := 0
+			var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				var d: Dictionary = parsed
+				var tm := float(d.get("time", 0.0))
+				day = maxi(1, int(floor(maxf(tm, 0.0) / DAY_LENGTH)) + 1)
+				saved_at = str(d.get("saved_at", ""))
+				seed_v = int(d.get("seed", 0))
+			if saved_at == "" and mtime > 0:
+				saved_at = Time.get_datetime_string_from_unix_time(mtime, true)
+			out.append({"slot": slot, "day": day, "saved_at": saved_at, "mtime": mtime, "seed": seed_v})
+		fn = da.get_next()
+	da.list_dir_end()
+	out.sort_custom(func(a, b): return int(a["mtime"]) > int(b["mtime"]))
+	return out
+
+static func delete_save(slot: String) -> void:
+	var path := SAVE_DIR + slot + ".json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+# --- end M20 UI
 
 func _to_json(v: Variant) -> Variant:
 	if v is Dictionary:

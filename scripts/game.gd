@@ -6,7 +6,7 @@ signal connection_failed(reason: String)
 signal connected_ok
 signal chat_received(from: String, text: String, color: Color)
 
-const VERSION := "19"   # --- M19: reefs, sea hazards, spyglass (new RPCs; v18 clients are refused)
+const VERSION := "20"   # --- M20: classic survival UI redesign (dark wood & sailcloth theme, stations, keybinds)
 const PORT := 7777
 const MAX_PLAYERS := 8
 const CELL := 2.0
@@ -35,6 +35,50 @@ var fov := 75.0
 var volume := 0.8
 var fullscreen := false
 var show_fps := false
+# --- M20 UI: audio channel sliders, UI scale and rebindable keybinds
+var sfx_vol := 1.0
+var music_vol := 1.0
+var ui_scale := 1.0
+const KEYBIND_ORDER := [
+	["move_fwd", "Идти вперёд"],
+	["move_back", "Идти назад"],
+	["move_left", "Идти влево"],
+	["move_right", "Идти вправо"],
+	["sprint", "Бег"],
+	["jump", "Прыжок / всплыть"],
+	["dive", "Нырнуть"],
+	["interact", "Действие"],
+	["station", "Окно станции"],
+	["drop", "Выбросить предмет"],
+	["inventory", "Инвентарь и крафт"],
+	["build", "Меню строительства"],
+	["rotate", "Повернуть постройку"],
+	["journal", "Журнал"],
+	["skills", "Навыки"],
+	["map", "Карта"],
+	["chat", "Чат (сеть)"],
+]
+const DEFAULT_KEYBINDS := {
+	"move_fwd": KEY_W,
+	"move_back": KEY_S,
+	"move_left": KEY_A,
+	"move_right": KEY_D,
+	"sprint": KEY_SHIFT,
+	"jump": KEY_SPACE,
+	"dive": KEY_CTRL,
+	"interact": KEY_E,
+	"station": KEY_F,
+	"drop": KEY_Q,
+	"inventory": KEY_TAB,
+	"build": KEY_B,
+	"rotate": KEY_R,
+	"journal": KEY_J,
+	"skills": KEY_K,
+	"map": KEY_M,
+	"chat": KEY_ENTER,
+}
+var keybinds := DEFAULT_KEYBINDS.duplicate()
+# --- end M20 UI
 signal settings_changed
 var time_offset := 0.0      # server_time = local ticks + offset
 
@@ -550,6 +594,50 @@ func loop_player_3d(name: String, vol_db: float, max_dist: float) -> AudioStream
 	return p
 
 # ------------------------------------------------------------------ settings
+# --- M20 UI: keybind helpers (rebindable controls, saved in settings.cfg)
+func key_of(action: String) -> int:
+	return int(keybinds.get(action, DEFAULT_KEYBINDS.get(action, KEY_NONE)))
+
+func key_name(action: String) -> String:
+	var kc := key_of(action)
+	match kc:
+		KEY_SPACE: return "Пробел"
+		KEY_SHIFT: return "Shift"
+		KEY_CTRL: return "Ctrl"
+		KEY_ALT: return "Alt"
+		KEY_TAB: return "Tab"
+		KEY_ENTER, KEY_KP_ENTER: return "Enter"
+		KEY_ESCAPE: return "Esc"
+	var s := OS.get_keycode_string(kc)
+	return s if s != "" else "?"
+
+func matches_key(action: String, keycode: int) -> bool:
+	var kc := key_of(action)
+	if action == "chat" and kc == KEY_ENTER and keycode == KEY_KP_ENTER: return true
+	if action == "inventory" and kc == KEY_TAB and keycode == KEY_I: return true
+	return keycode == kc
+
+func is_action_down(action: String) -> bool:
+	var kc := key_of(action)
+	if kc == KEY_NONE: return false
+	return Input.is_key_pressed(kc)
+
+func set_keybind(action: String, keycode: int) -> void:
+	if not DEFAULT_KEYBINDS.has(action) or keycode == KEY_NONE or keycode == KEY_ESCAPE: return
+	var old_kc := key_of(action)
+	for other in keybinds:
+		if other != action and int(keybinds[other]) == keycode:
+			keybinds[other] = old_kc
+	keybinds[action] = keycode
+	save_settings()
+	apply_system_settings()
+
+func reset_keybinds() -> void:
+	keybinds = DEFAULT_KEYBINDS.duplicate()
+	save_settings()
+	apply_system_settings()
+# --- end M20 UI
+
 func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load("user://settings.cfg") == OK:
@@ -562,14 +650,32 @@ func load_settings() -> void:
 		volume = float(cf.get_value("g", "volume", volume))
 		fullscreen = bool(cf.get_value("g", "fullscreen", fullscreen))
 		show_fps = bool(cf.get_value("g", "fps", show_fps))
+		# --- M20 UI: optional new settings (old settings.cfg keeps defaults)
+		sfx_vol = clampf(float(cf.get_value("a", "sfx", sfx_vol)), 0.0, 1.0)
+		music_vol = clampf(float(cf.get_value("a", "music", music_vol)), 0.0, 1.0)
+		ui_scale = clampf(float(cf.get_value("u", "scale", ui_scale)), 0.8, 1.3)
+		keybinds = DEFAULT_KEYBINDS.duplicate()
+		if cf.has_section("keys"):
+			for act in DEFAULT_KEYBINDS:
+				var kc := int(cf.get_value("keys", act, DEFAULT_KEYBINDS[act]))
+				if kc != KEY_NONE and kc != KEY_ESCAPE:
+					keybinds[act] = kc
 	apply_system_settings()
 
 func apply_system_settings() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(max(volume, 0.0001)))
+	# --- M20 UI: channel volumes + UI scale
+	sfx_volume = linear_to_db(maxf(sfx_vol, 0.0001)) if sfx_vol > 0.001 else -80.0
+	var wb := AudioServer.get_bus_index("World")
+	if wb >= 0: AudioServer.set_bus_volume_db(wb, sfx_volume)
+	var mb := AudioServer.get_bus_index("Music")
+	if mb >= 0: AudioServer.set_bus_volume_db(mb, linear_to_db(maxf(music_vol, 0.0001)) if music_vol > 0.001 else -80.0)
 	if DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 			DisplayServer.window_set_mode(want)
+	if get_tree() and get_tree().root:
+		get_tree().root.content_scale_factor = clampf(ui_scale, 0.8, 1.3)
 	settings_changed.emit()
 
 func save_settings() -> void:
@@ -583,4 +689,10 @@ func save_settings() -> void:
 	cf.set_value("g", "volume", volume)
 	cf.set_value("g", "fullscreen", fullscreen)
 	cf.set_value("g", "fps", show_fps)
+	# --- M20 UI
+	cf.set_value("a", "sfx", sfx_vol)
+	cf.set_value("a", "music", music_vol)
+	cf.set_value("u", "scale", ui_scale)
+	for act in DEFAULT_KEYBINDS:
+		cf.set_value("keys", act, key_of(act))
 	cf.save("user://settings.cfg")

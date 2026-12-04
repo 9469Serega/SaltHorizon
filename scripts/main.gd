@@ -3,8 +3,22 @@ extends Node
 
 const WorldScript := preload("res://scripts/world.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const UiTheme := preload("res://scripts/ui_theme.gd")   # --- M20 UI
+const MenuBgScript := preload("res://scripts/menu_bg.gd")   # --- M20 UI: live 3D ocean scene behind main menu
 
 var menu: Control
+var menu_bg: Node3D   # --- M20 UI
+var loading_panel: Control   # --- M20 UI
+var loading_status: Label
+var loading_tip: Label
+var _m20_right_stack: VBoxContainer
+var _m20_saves_box: VBoxContainer
+var _m20_mp_box: VBoxContainer
+var _m20_settings_box: VBoxContainer
+var _m20_saves_list: VBoxContainer
+var _m20_new_slot_edit: LineEdit
+var _m20_host_cont_btn: Button
+var _m20_ver_lbl: Label
 var world: Node3D
 var hud: CanvasLayer
 var status: Label
@@ -33,81 +47,318 @@ func _ready() -> void:
 	elif args.has("single"): _start("single", args.has("continue"))
 	elif args.has("join"): ip_edit.text = args["join"]; _join()
 
-# ------------------------------------------------------------------ menu
+# ------------------------------------------------------------------ menu (M20 UI)
+func _m20_spawn_menu_bg() -> void:
+	if DisplayServer.get_name() == "headless" or args.has("server") or args.has("autotest"): return
+	if menu_bg != null and is_instance_valid(menu_bg):
+		menu_bg.visible = true
+		if menu_bg.get("cam") != null: (menu_bg.get("cam") as Camera3D).current = true
+		return
+	menu_bg = Node3D.new()
+	menu_bg.set_script(MenuBgScript)
+	add_child(menu_bg)
+	move_child(menu_bg, 0)
+
+func _m20_clear_menu_bg() -> void:
+	if menu_bg != null and is_instance_valid(menu_bg):
+		menu_bg.queue_free()
+		menu_bg = null
+
 func _build_menu() -> void:
+	_m20_spawn_menu_bg()
 	menu = Control.new()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.theme = UiTheme.get_theme()
 	add_child(menu)
+
+	# Fallback sunlit ocean gradient (visible in headless or if 3D backdrop is off) + subtle left scrim for contrast
 	var bg := TextureRect.new()
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.55, 0.78, 0.9)); grad.set_color(1, Color(0.02, 0.18, 0.3))
-	grad.add_point(0.48, Color(0.95, 0.82, 0.62))
-	grad.add_point(0.5, Color(0.1, 0.45, 0.6))
+	grad.set_color(0, Color(0.06, 0.05, 0.04, 0.62 if menu_bg != null else 1.0))
+	grad.set_color(1, Color(0.03, 0.06, 0.08, 0.14 if menu_bg != null else 1.0))
+	if menu_bg == null:
+		grad.set_color(0, Color(0.45, 0.72, 0.86)); grad.set_color(1, Color(0.03, 0.22, 0.34))
+		grad.add_point(0.48, Color(0.95, 0.82, 0.62))
 	var gt := GradientTexture2D.new(); gt.gradient = grad
-	gt.fill_from = Vector2(0, 0); gt.fill_to = Vector2(0, 1)
+	gt.fill_from = Vector2(0, 0.5) if menu_bg != null else Vector2(0, 0)
+	gt.fill_to = Vector2(1, 0.5) if menu_bg != null else Vector2(0, 1)
 	bg.texture = gt
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_SCALE
 	menu.add_child(bg)
-	var v := VBoxContainer.new()
-	v.anchor_left = 0.5; v.anchor_right = 0.5; v.anchor_top = 0.5; v.anchor_bottom = 0.5
-	v.offset_left = -220; v.offset_right = 220; v.offset_top = -280; v.offset_bottom = 280
-	v.add_theme_constant_override("separation", 10)
-	menu.add_child(v)
+
+	# Adaptive main layout margin
+	var outer := MarginContainer.new()
+	outer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	outer.add_theme_constant_override("margin_left", 42); outer.add_theme_constant_override("margin_right", 42)
+	outer.add_theme_constant_override("margin_top", 36); outer.add_theme_constant_override("margin_bottom", 40)
+	menu.add_child(outer)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(cols)
+
+	# --- Left navigation column (Dark Wood & Sailcloth card)
+	var left_card := PanelContainer.new()
+	left_card.add_theme_stylebox_override("panel", UiTheme.make_window_style(0.90))
+	left_card.custom_minimum_size = Vector2(360, 0)
+	left_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cols.add_child(left_card)
+	var lv := VBoxContainer.new(); lv.add_theme_constant_override("separation", 10)
+	left_card.add_child(lv)
+
 	var title := Label.new(); title.text = "СОЛЁНЫЙ ГОРИЗОНТ"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 46)
-	title.add_theme_color_override("font_color", Color(1, 0.97, 0.9))
-	title.add_theme_color_override("font_outline_color", Color(0.05, 0.15, 0.25)); title.add_theme_constant_override("outline_size", 12)
-	v.add_child(title)
-	var sub := Label.new(); sub.text = "выживание в открытом океане"
+	title.add_theme_font_size_override("font_size", 32)
+	title.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	lv.add_child(title)
+	var sub := Label.new(); sub.text = "выживание в тропическом океане"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 18)
-	sub.add_theme_color_override("font_outline_color", Color(0.05, 0.15, 0.25)); sub.add_theme_constant_override("outline_size", 6)
-	v.add_child(sub)
-	v.add_child(_spacer(16))
-	v.add_child(_lbl("Ваше имя"))
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	lv.add_child(sub)
+	lv.add_child(HSeparator.new())
+
+	lv.add_child(_lbl("Имя моряка"))
 	name_edit = LineEdit.new(); name_edit.text = Game.player_name; name_edit.max_length = 20
-	v.add_child(name_edit)
-	cont_btn = _btn("Продолжить одиночную игру", func(): _start("single", true))
-	v.add_child(cont_btn)
-	cont_btn.visible = WorldScript.save_exists("world1")
-	v.add_child(_btn("Новая одиночная игра", func(): _start("single", false)))
-	v.add_child(_btn("Создать сервер (новый мир)", func(): _start("host", false)))
-	var hc := _btn("Создать сервер (продолжить мир)", func(): _start("host", true))
-	hc.visible = WorldScript.save_exists("world1")
-	v.add_child(hc)
-	v.add_child(_spacer(8))
-	v.add_child(_lbl("IP-адрес сервера (можно с портом, 1.2.3.4:7777)"))
-	var h := HBoxContainer.new()
-	ip_edit = LineEdit.new(); ip_edit.text = Game.join_ip; ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(ip_edit)
-	var jb := _btn("Подключиться", _join); h.add_child(jb)
-	v.add_child(h)
-	status = _lbl(""); status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	v.add_child(status)
+	name_edit.placeholder_text = "Моряк"
+	lv.add_child(name_edit)
+	lv.add_child(_spacer(4))
+
+	cont_btn = _btn("Продолжить игру", func(): _m20_continue_latest())
+	UiTheme.style_primary_btn(cont_btn)
+	lv.add_child(cont_btn)
+	var new_btn := _btn("Новая одиночная игра", func():
+		Game.save_slot = "world1"
+		_start("single", false))
+	lv.add_child(new_btn)
+	lv.add_child(_btn("Сохранения и миры", func(): _m20_show_menu_panel("saves")))
+	lv.add_child(_btn("Сетевая игра", func(): _m20_show_menu_panel("mp")))
+	lv.add_child(_btn("Настройки", func(): _m20_show_menu_panel("settings")))
+	lv.add_child(HSeparator.new())
+	var quit_b := _btn("Выход", func(): get_tree().quit())
+	UiTheme.style_danger_btn(quit_b)
+	lv.add_child(quit_b)
+
+	status = _lbl(""); status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_color_override("font_color", UiTheme.WARN_AMBER)
+	lv.add_child(status)
 	reconnect_btn = _btn("Переподключиться", _join)
 	reconnect_btn.visible = false
-	v.add_child(reconnect_btn)
-	v.add_child(_btn("Выход", func(): get_tree().quit()))
-	var ver := _lbl("Веха 19 • Godot 4 • модели сделаны в Blender")
-	ver.anchor_left = 1; ver.anchor_right = 1; ver.anchor_top = 1; ver.anchor_bottom = 1
-	ver.offset_left = -420; ver.offset_top = -34; ver.offset_right = -10; ver.offset_bottom = -8
-	menu.add_child(ver)
+	lv.add_child(reconnect_btn)
+
+	# --- Right contextual panel (Saves / Multiplayer / Settings)
+	var right_wrap := VBoxContainer.new()
+	right_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_wrap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	cols.add_child(right_wrap)
+
+	_m20_right_stack = VBoxContainer.new()
+	_m20_right_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_wrap.add_child(_m20_right_stack)
+
+	# 1. Saves card
+	var saves_card := PanelContainer.new(); saves_card.name = "SavesCard"
+	saves_card.add_theme_stylebox_override("panel", UiTheme.make_window_style(0.90))
+	saves_card.custom_minimum_size = Vector2(560, 440)
+	saves_card.visible = false
+	_m20_right_stack.add_child(saves_card)
+	_m20_saves_box = VBoxContainer.new(); _m20_saves_box.add_theme_constant_override("separation", 10)
+	saves_card.add_child(_m20_saves_box)
+	var sh := Label.new(); sh.text = "Сохранённые миры"; sh.add_theme_font_size_override("font_size", 21)
+	sh.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	_m20_saves_box.add_child(sh)
+	_m20_saves_box.add_child(HSeparator.new())
+	var ssc := ScrollContainer.new(); ssc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ssc.custom_minimum_size = Vector2(0, 290)
+	ssc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_m20_saves_box.add_child(ssc)
+	_m20_saves_list = VBoxContainer.new(); _m20_saves_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_m20_saves_list.add_theme_constant_override("separation", 6)
+	ssc.add_child(_m20_saves_list)
+	var nsr := HBoxContainer.new(); nsr.add_theme_constant_override("separation", 8)
+	_m20_new_slot_edit = LineEdit.new(); _m20_new_slot_edit.placeholder_text = "Имя нового слота (например, voyage2)"
+	_m20_new_slot_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _m20_new_slot_edit.max_length = 24
+	nsr.add_child(_m20_new_slot_edit)
+	var nsb := _btn("Создать мир", func():
+		var sl := _m20_new_slot_edit.text.strip_edges().replace(" ", "_")
+		if sl == "": sl = "world%d" % (WorldScript.list_saves().size() + 1)
+		Game.save_slot = sl
+		_start("single", false))
+	nsb.custom_minimum_size = Vector2(150, 36)
+	UiTheme.style_primary_btn(nsb)
+	nsr.add_child(nsb)
+	_m20_saves_box.add_child(nsr)
+
+	# 2. Multiplayer card
+	var mp_card := PanelContainer.new(); mp_card.name = "MpCard"
+	mp_card.add_theme_stylebox_override("panel", UiTheme.make_window_style(0.90))
+	mp_card.custom_minimum_size = Vector2(560, 340)
+	mp_card.visible = false
+	_m20_right_stack.add_child(mp_card)
+	_m20_mp_box = VBoxContainer.new(); _m20_mp_box.add_theme_constant_override("separation", 10)
+	mp_card.add_child(_m20_mp_box)
+	var mh := Label.new(); mh.text = "Сетевая игра (UDP %d)" % Game.PORT
+	mh.add_theme_font_size_override("font_size", 21); mh.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	_m20_mp_box.add_child(mh)
+	_m20_mp_box.add_child(HSeparator.new())
+	_m20_mp_box.add_child(_lbl("Подключиться к серверу (IP или IP:порт)"))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8)
+	ip_edit = LineEdit.new(); ip_edit.text = Game.join_ip; ip_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(ip_edit)
+	var jb := _btn("Подключиться", _join); jb.custom_minimum_size = Vector2(150, 38)
+	UiTheme.style_primary_btn(jb); h.add_child(jb)
+	_m20_mp_box.add_child(h)
+	_m20_mp_box.add_child(HSeparator.new())
+	_m20_mp_box.add_child(_lbl("Создать свой сервер"))
+	_m20_mp_box.add_child(_btn("Создать сервер (новый мир)", func(): _start("host", false)))
+	_m20_host_cont_btn = _btn("Создать сервер (продолжить мир)", func(): _start("host", true))
+	_m20_mp_box.add_child(_m20_host_cont_btn)
+
+	# 3. Settings card (shared 4-tab settings!)
+	var set_card := PanelContainer.new(); set_card.name = "SettingsCard"
+	set_card.add_theme_stylebox_override("panel", UiTheme.make_window_style(0.92))
+	set_card.custom_minimum_size = Vector2(600, 460)
+	set_card.visible = false
+	_m20_right_stack.add_child(set_card)
+	_m20_settings_box = VBoxContainer.new(); _m20_settings_box.add_theme_constant_override("separation", 8)
+	set_card.add_child(_m20_settings_box)
+	var seth := Label.new(); seth.text = "Настройки"; seth.add_theme_font_size_override("font_size", 21)
+	seth.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	_m20_settings_box.add_child(seth)
+	_m20_settings_box.add_child(HSeparator.new())
+	var stabs := UiTheme.build_settings_tabs(Game)
+	stabs.custom_minimum_size = Vector2(0, 380)
+	_m20_settings_box.add_child(stabs)
+
+	_m20_ver_lbl = _lbl("Веха 20 • Godot 4 • модели сделаны в Blender")
+	_m20_ver_lbl.add_theme_font_size_override("font_size", 13)
+	_m20_ver_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	_m20_ver_lbl.anchor_left = 1; _m20_ver_lbl.anchor_right = 1; _m20_ver_lbl.anchor_top = 1; _m20_ver_lbl.anchor_bottom = 1
+	_m20_ver_lbl.offset_left = -420; _m20_ver_lbl.offset_top = -32; _m20_ver_lbl.offset_right = -16; _m20_ver_lbl.offset_bottom = -8
+	_m20_ver_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	menu.add_child(_m20_ver_lbl)
+
+	# --- Loading screen overlay with survival tips
+	loading_panel = Control.new()
+	loading_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading_panel.theme = UiTheme.get_theme()
+	loading_panel.visible = false
+	add_child(loading_panel)
+	var ldim := ColorRect.new(); ldim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ldim.color = Color(0.04, 0.05, 0.06, 0.78)
+	loading_panel.add_child(ldim)
+	var lcard := PanelContainer.new()
+	lcard.add_theme_stylebox_override("panel", UiTheme.make_window_style(0.95))
+	lcard.anchor_left = 0.5; lcard.anchor_right = 0.5; lcard.anchor_top = 0.5; lcard.anchor_bottom = 0.5
+	lcard.offset_left = -310; lcard.offset_right = 310; lcard.offset_top = -110; lcard.offset_bottom = 110
+	loading_panel.add_child(lcard)
+	var lc := VBoxContainer.new(); lc.add_theme_constant_override("separation", 12)
+	lc.alignment = BoxContainer.ALIGNMENT_CENTER
+	lcard.add_child(lc)
+	var lt := Label.new(); lt.text = "СОЛЁНЫЙ ГОРИЗОНТ"; lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lt.add_theme_font_size_override("font_size", 26); lt.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	lc.add_child(lt)
+	loading_status = Label.new(); loading_status.text = "Подготовка архипелага…"
+	loading_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_status.add_theme_font_size_override("font_size", 16)
+	lc.add_child(loading_status)
+	lc.add_child(HSeparator.new())
+	loading_tip = Label.new(); loading_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	loading_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	loading_tip.add_theme_font_size_override("font_size", 14)
+	loading_tip.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	lc.add_child(loading_tip)
+
+	_m20_refresh_saves_ui()
+
+func _m20_show_menu_panel(which: String) -> void:
+	var names := {"saves": "SavesCard", "mp": "MpCard", "settings": "SettingsCard"}
+	var target: String = str(names.get(which, ""))
+	for c in _m20_right_stack.get_children():
+		var show_it: bool = c.name == target and not (c as Control).visible
+		(c as Control).visible = show_it
+		if show_it: UiTheme.fade_in(c as Control)
+	if which == "saves": _m20_refresh_saves_ui()
+
+func _m20_refresh_saves_ui() -> void:
+	var saves: Array = WorldScript.list_saves()
+	var has_w1 := WorldScript.save_exists("world1")
+	cont_btn.visible = has_w1 or not saves.is_empty()
+	if _m20_host_cont_btn: _m20_host_cont_btn.visible = has_w1 or not saves.is_empty()
+	if not saves.is_empty():
+		var top: Dictionary = saves[0]
+		cont_btn.text = "Продолжить (%s · День %d)" % [str(top["slot"]), int(top["day"])]
+	else:
+		cont_btn.text = "Продолжить игру"
+	if _m20_saves_list == null: return
+	for c in _m20_saves_list.get_children(): c.queue_free()
+	if saves.is_empty():
+		var el := Label.new(); el.text = "Сохранённых миров пока нет. Начните новую игру!"
+		el.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+		_m20_saves_list.add_child(el)
+		return
+	for sv in saves:
+		var slot_name: String = str(sv["slot"])
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiTheme.make_card_style(UiTheme.BORDER_GOLD))
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
+		card.add_child(h)
+		var info := VBoxContainer.new(); info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var nm := Label.new(); nm.text = "%s   •   День %d" % [slot_name, int(sv["day"])]
+		nm.add_theme_font_size_override("font_size", 15); nm.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
+		var sub := Label.new()
+		var dt_txt := str(sv["saved_at"])
+		sub.text = ("Сохранено: %s" % dt_txt) if dt_txt != "" else ("Зерно мира: %d" % int(sv["seed"]))
+		sub.add_theme_font_size_override("font_size", 12); sub.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+		info.add_child(nm); info.add_child(sub)
+		h.add_child(info)
+		var play_b := Button.new(); play_b.text = "Играть"; play_b.custom_minimum_size = Vector2(84, 32)
+		UiTheme.style_primary_btn(play_b)
+		play_b.pressed.connect(func(): Game.save_slot = slot_name; _start("single", true))
+		h.add_child(play_b)
+		var host_b := Button.new(); host_b.text = "Хост"; host_b.custom_minimum_size = Vector2(70, 32)
+		host_b.pressed.connect(func(): Game.save_slot = slot_name; _start("host", true))
+		h.add_child(host_b)
+		var del_b := Button.new(); del_b.text = "✕"; del_b.custom_minimum_size = Vector2(34, 32)
+		del_b.tooltip_text = "Удалить сохранение"
+		UiTheme.style_danger_btn(del_b)
+		del_b.pressed.connect(func(): WorldScript.delete_save(slot_name); _m20_refresh_saves_ui())
+		h.add_child(del_b)
+		_m20_saves_list.add_child(card)
+
+func _m20_continue_latest() -> void:
+	var saves: Array = WorldScript.list_saves()
+	if not saves.is_empty():
+		Game.save_slot = str(saves[0]["slot"])
+	else:
+		Game.save_slot = "world1"
+	_start("single", true)
+
+func _m20_show_loading(msg: String) -> void:
+	if loading_panel == null or Game.dedicated or args.has("autotest"): return
+	loading_status.text = msg
+	loading_tip.text = "Совет: " + UiTheme.LOADING_TIPS[randi() % UiTheme.LOADING_TIPS.size()]
+	loading_panel.visible = true
+
+func _m20_hide_loading() -> void:
+	if loading_panel != null: loading_panel.visible = false
 
 func _spacer(h: int) -> Control:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, h); return c
 
 func _lbl(t: String) -> Label:
 	var l := Label.new(); l.text = t
-	l.add_theme_font_size_override("font_size", 16)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("outline_size", 5)
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	return l
 
 func _btn(t: String, cb: Callable) -> Button:
-	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_size_override("font_size", 18)
+	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(0, 38)
+	b.add_theme_font_size_override("font_size", 16)
 	b.pressed.connect(cb)
 	return b
 
@@ -126,6 +377,7 @@ func _start(mode: String, cont: bool) -> void:
 	if err != OK:
 		status.text = "Не удалось открыть порт %d (ошибка %d)" % [Game.PORT, err]
 		return
+	_m20_show_loading("Загрузка мира «%s»…" % Game.save_slot if cont else "Создание архипелага…")   # --- M20 UI
 	_make_world()
 	world.start_server(cont)
 
@@ -142,6 +394,7 @@ func _start_dedicated() -> void:
 		get_tree().quit(1)
 		return
 	menu.visible = false
+	_m20_clear_menu_bg()
 	_make_world()
 	world.start_server(cont)
 	print("Salt Horizon dedicated server v%s: port %d, world '%s' (%s), seed %d" % [Game.VERSION, Game.port, Game.save_slot, "loaded" if cont else "new", Game.world_seed])
@@ -150,17 +403,21 @@ func _join() -> void:
 	reconnect_btn.visible = false
 	_save_menu_fields()
 	status.text = "Подключение к %s…" % Game.join_ip
+	_m20_show_loading("Подключение к %s…" % Game.join_ip)   # --- M20 UI
 	var err := Game.join(Game.join_ip)
 	if err != OK:
+		_m20_hide_loading()
 		status.text = "Ошибка подключения (%d)" % err
 
 func _on_connected() -> void:
 	status.text = "Подключено, загрузка мира…"
+	_m20_show_loading("Подключено! Загрузка мира…")   # --- M20 UI
 	_make_world()
 	Game._register.rpc_id(1, Game.player_name, str(args.get("fakever", Game.VERSION)))
 
 func _on_conn_failed(reason: String) -> void:
 	var was_client := Game.last_mode == "client"
+	_m20_hide_loading()   # --- M20 UI
 	if world:
 		quit_to_menu()
 	status.text = reason
@@ -177,6 +434,8 @@ func _make_world() -> void:
 
 func _on_world_ready() -> void:
 	menu.visible = false
+	_m20_hide_loading()   # --- M20 UI
+	_m20_clear_menu_bg()   # --- M20 UI
 	if Game.dedicated:
 		Game.log_line("world ready, waiting for players")
 		if args.has("autotest"): _dedicated_autotest()
@@ -211,8 +470,10 @@ func quit_to_menu() -> void:
 	Game.leave()
 	if hud: hud.queue_free(); hud = null
 	if world: world.queue_free(); world = null
+	_m20_hide_loading()
+	_m20_spawn_menu_bg()
 	menu.visible = true
-	cont_btn.visible = WorldScript.save_exists("world1")
+	_m20_refresh_saves_ui()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _notification(what: int) -> void:
@@ -666,6 +927,7 @@ func _gameplay_test() -> void:
 	await _m19_spyglass_tests(p)   # --- M19 spyglass (+ M19 poses: the guest puppet)
 	await _m19_verify_tests(p)   # --- M19 verify
 	await _m19_review_tests(p)   # --- M19 review
+	await _m20_ui_tests(p)   # --- M20 UI: unified theme, drag&drop, crafting, stations, keybinds, 3 resolutions
 	# --- milestone 12: graphics settings and models
 	var oldq := Game.quality; var oldv := Game.view_dist
 	var probe: GeometryInstance3D = null
@@ -5275,7 +5537,7 @@ func _m19_spyglass_host_prep() -> void:
 ## Version 19, and no look-alike hazards in the reef decoration (only the real urchins and clams, which sting,
 ## snap and can be harvested, look like urchins and clams).
 func _m19_verify_tests(p) -> void:
-	_check("m19 verify: version 19", Game.VERSION == "19")
+	_check("m19 verify: version >= 19", int(Game.VERSION) >= 19)
 	var jm: ShaderMaterial = Creature.m19_jelly_material()
 	_check("m19 verify: jellyfish are drawn after the sea surface (priority %d > %d)" % [jm.render_priority, world.ocean_mat.render_priority],
 		jm.render_priority > world.ocean_mat.render_priority)
@@ -5542,3 +5804,170 @@ func _m19_review_mp_test() -> void:
 	p.velocity = Vector3.ZERO
 	await get_tree().physics_frame
 # --- end M19 review
+
+# --- M20 UI -------------------------------------------------------------------------------------------------
+## Tests for Milestone 20: unified theme, opening/closing all windows, drag-and-drop / split / quick-move / RMB /
+## drop-outside in inventory, categorized/searchable crafting + x5, build categories + preview, station windows,
+## keybind remapping + settings persistence, and zero overlaps across 1280x720, 1920x1080 and 2560x1440.
+func _m20_ui_tests(p) -> void:
+	print("M20 UI tests")
+	_check("m20 UI: version 20", Game.VERSION == "20")
+	_check("m20 UI: unified theme applied to HUD and menu", hud.root.theme != null and menu.theme != null and hud.root.theme == menu.theme)
+	var raft: Structure = world.structures.values()[0]
+	var ck := Structure.key_of(4, 0, 2, "o")
+	var sk := Structure.key_of(2, 0, 2, "o")
+	var fk := Structure.key_of(0, 0, 2, "o")
+	world.piece_set(raft.sid, ck, "chest", 0, 60.0, {"items": {"wood": 5}})
+	world.piece_set(raft.sid, sk, "spit_roast", 0, 50.0, {"fuel_end": Game.now() + 120.0, "slots": [{"id": "raw_fish", "c": 12.0}, {}, {}]})
+	world.piece_set(raft.sid, fk, "campfire", 0, 60.0, {})
+
+	# 1. Open and close every window
+	var opened_all := true
+	var esc := InputEventKey.new(); esc.keycode = KEY_ESCAPE; esc.pressed = true
+	for pair in [
+		[hud.inv_panel, func(): hud._set_menu(hud.inv_panel, true); hud._refresh_inv_panel()],
+		[hud.build_panel, func(): hud._refresh_build_menu(); hud._set_menu(hud.build_panel, true)],
+		[hud.chest_panel, func(): hud.open_chest(raft.sid, ck)],
+		[hud.station_panel, func(): hud.m20_open_station(raft.sid, sk)],
+		[hud.journal_panel, func(): hud.open_journal()],
+		[hud.research_panel, func(): hud.open_research()],
+		[hud.skills_panel, func(): hud.m18_open_skills()],
+		[hud.map_panel, func(): hud.toggle_map()],
+		[hud.pause_panel, func(): hud._set_menu(hud.pause_panel, true)],
+	]:
+		var pnl: Control = pair[0]
+		(pair[1] as Callable).call()
+		if not (pnl.visible and hud.is_menu_open() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE):
+			opened_all = false
+		hud._unhandled_input(esc)
+		if pnl.visible or hud.is_menu_open():
+			opened_all = false
+	_check("m20 UI: every window opens and closes cleanly with Esc", opened_all)
+
+	# 2. Inventory drag-and-drop, stack merge, split, Shift+click quick-move, RMB use, drop-outside
+	var inv_bak: Array = p.inv.duplicate(true)
+	for i in p.inv.size(): p.inv[i] = null
+	p.inv[0] = {"id": "wood", "n": 6}
+	p.inv[1] = {"id": "wood", "n": 4}
+	p.inv[2] = {"id": "cooked_fish", "n": 2}
+	p._on_inv_changed()
+	hud._set_menu(hud.inv_panel, true); hud._refresh_inv_panel()
+	hud.m20_drag_slot(0, 1)
+	var merged: bool = p.inv[0] == null and p.inv[1] != null and int(p.inv[1]["n"]) == 10
+	hud.m20_drag_slot(1, 10)
+	var dragged: bool = p.inv[1] == null and p.inv[10] != null and int(p.inv[10]["n"]) == 10
+	hud.m20_split_slot(10)
+	var split_ok: bool = p.inv[10] != null and int(p.inv[10]["n"]) == 5 and p.inv[0] != null and int(p.inv[0]["n"]) == 5
+	hud.m20_quick_move(0)   # hotbar slot 0 -> backpack merges back into slot 10
+	var quick_ok: bool = p.inv[0] == null and p.inv[10] != null and int(p.inv[10]["n"]) == 10
+	p.food = 40.0
+	var used_rmb: bool = hud.m20_use_slot(2)
+	var ate_ok: bool = used_rmb and p.food > 60.0 and p.inv[2] != null and int(p.inv[2]["n"]) == 1
+	hud.m20_drop_outside(10)
+	var dropped_ok: bool = p.inv[10] == null
+	_check("m20 UI: inventory drag&drop, merge, split, quick-move, RMB use and drop-outside work (%s/%s/%s/%s/%s/%s)" % [merged, dragged, split_ok, quick_ok, ate_ok, dropped_ok],
+		merged and dragged and split_ok and quick_ok and ate_ok and dropped_ok)
+
+	# 3. Crafting: categories, search filter, x5 craft
+	p.add_item("vine", 12)
+	hud._m20_craft_cat = "Материалы"
+	hud._m20_craft_search = "верёв"
+	hud._refresh_inv_panel()
+	var filtered_ok: bool = hud.craft_list.get_child_count() >= 1 and hud.craft_list.get_child_count() <= 3
+	var rope_r: Dictionary = {}
+	for r in Items.RECIPES:
+		if r["out"] == "rope" and r["cost"].has("vine"): rope_r = r; break
+	var rope0: int = p.count("rope")
+	hud._m20_craft_many(rope_r, 5)
+	_check("m20 UI: crafting category/search filter and x5 batch craft (%d -> %d ropes)" % [rope0, p.count("rope")],
+		filtered_ok and p.count("rope") >= rope0 + 5)
+	hud._m20_craft_cat = "Все"; hud._m20_craft_search = ""
+	hud._set_menu(hud.inv_panel, false)
+
+	# 4. Station windows: spit_roast fuel/slots + campfire recipes
+	hud.m20_open_station(raft.sid, sk)
+	var spit_open: bool = hud.station_panel.visible and hud.station_body.get_child_count() >= 3
+	hud.m20_open_station(raft.sid, fk)
+	var camp_open: bool = hud.station_panel.visible and hud.station_body.get_child_count() >= 2
+	hud._set_menu(hud.station_panel, false)
+	_check("m20 UI: station windows open for spit_roast and campfire", spit_open and camp_open)
+
+	# 5. Oxygen bar only under water + contextual crosshair
+	p.under = false; p.oxygen = 100.0
+	await get_tree().process_frame
+	var oxy_surface: bool = not hud.bars["oxygen"][0].visible
+	p.under = true; p.oxygen = 70.0
+	await get_tree().process_frame
+	var oxy_under: bool = hud.bars["oxygen"][0].visible
+	p.under = false; p.oxygen = 100.0
+	hud.m20_set_target({"type": "piece", "kind": "chest"}, "E — открыть сундук")
+	var ch_int: bool = hud.crosshair.mode == "interact" and hud.hint_icon.kind == "chest"
+	hud.m20_set_target({}, "")
+	var ch_idle: bool = hud.crosshair.mode == "idle"
+	_check("m20 UI: oxygen hidden on surface, shown underwater; contextual crosshair works", oxy_surface and oxy_under and ch_int and ch_idle)
+
+	# 6. Keybind remapping + settings save/load round-trip
+	var old_inv_key: int = Game.key_of("inventory")
+	var old_scale: float = Game.ui_scale
+	var old_sfx: float = Game.sfx_vol
+	Game.set_keybind("inventory", KEY_O)
+	Game.ui_scale = 1.15
+	Game.sfx_vol = 0.65
+	Game.save_settings()
+	Game.keybinds = Game.DEFAULT_KEYBINDS.duplicate()
+	Game.ui_scale = 1.0
+	Game.sfx_vol = 1.0
+	Game.load_settings()
+	var kb_saved: bool = Game.key_of("inventory") == KEY_O and Game.matches_key("inventory", KEY_O) and absf(Game.ui_scale - 1.15) < 0.01 and absf(Game.sfx_vol - 0.65) < 0.01
+	Game.set_keybind("inventory", old_inv_key)
+	Game.ui_scale = old_scale
+	Game.sfx_vol = old_sfx
+	Game.save_settings()
+	Game.apply_system_settings()
+	_check("m20 UI: keybinds, UI scale and audio settings save and reload", kb_saved)
+
+	# 7. Zero overlaps across 1280x720, 1920x1080 and 2560x1440
+	var root_w := get_tree().root
+	var size0: Vector2i = root_w.size
+	var res_ok := true
+	var bad_msg := ""
+	for sz in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		root_w.size = sz
+		for _f in 3: await get_tree().process_frame
+		var top_end: float = maxf(hud.compass_pill.get_global_rect().end.y, hud.quest_card.get_global_rect().end.y)
+		var hb_top: float = hud.sel_label.get_global_rect().position.y
+		for wpair in [
+			["inv", hud.inv_panel, func(): hud._set_menu(hud.inv_panel, true); hud._refresh_inv_panel()],
+			["build", hud.build_panel, func(): hud._refresh_build_menu(); hud._set_menu(hud.build_panel, true)],
+			["chest", hud.chest_panel, func(): hud.open_chest(raft.sid, ck)],
+			["station", hud.station_panel, func(): hud.m20_open_station(raft.sid, sk)],
+			["pause", hud.pause_panel, func(): hud._set_menu(hud.pause_panel, true)],
+			["journal", hud.journal_panel, func(): hud.open_journal()],
+			["research", hud.research_panel, func(): hud.open_research()],
+			["skills", hud.skills_panel, func(): hud.m18_open_skills()],
+			["map", hud.map_panel, func(): hud.toggle_map()],
+		]:
+			var wname: String = wpair[0]
+			var wpnl: Control = wpair[1]
+			(wpair[2] as Callable).call()
+			for _f in 2: await get_tree().process_frame
+			var r: Rect2 = wpnl.get_global_rect()
+			if r.position.x < -1.0 or r.end.x > sz.x + 1.0 or r.position.y < top_end - 2.0 or r.end.y > hb_top + 2.0:
+				res_ok = false
+				bad_msg += "%s@%dx%d(y=%.0f..%.0f,free=%.0f..%.0f) " % [wname, sz.x, sz.y, r.position.y, r.end.y, top_end, hb_top]
+			hud._set_menu(wpnl, false)
+	root_w.size = size0
+	for _f in 2: await get_tree().process_frame
+	_check("m20 UI: all windows fit without overlapping HUD at 1280x720, 1920x1080 and 2560x1440 (%s)" % ("ok" if res_ok else bad_msg), res_ok)
+
+	# 8. Restore inventory & test save list metadata
+	p.inv = inv_bak
+	p._on_inv_changed()
+	world.save_world()
+	var svs: Array = WorldScript.list_saves()
+	var sv_ok := false
+	for sv in svs:
+		if str(sv["slot"]) == Game.save_slot and int(sv["day"]) >= 1 and str(sv["saved_at"]) != "":
+			sv_ok = true; break
+	_check("m20 UI: save list reports day and timestamp", sv_ok)
+# --- end M20 UI

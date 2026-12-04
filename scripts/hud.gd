@@ -1,5 +1,8 @@
 extends CanvasLayer
-## In-game HUD and menus (inventory/crafting, build menu, chest, pause, death).
+## In-game HUD and menus (inventory/crafting, build menu, chest, stations, pause, death).
+## --- M20 UI: Classic survival HUD in unified "Dark Wood & Sailcloth" theme (UiTheme).
+
+const UiTheme := preload("res://scripts/ui_theme.gd")
 
 var player: Node
 var world: Node
@@ -17,6 +20,42 @@ var damage_rect: ColorRect
 var under_rect: ColorRect
 var death_panel: Control
 var death_label: Label
+
+# --- M20 UI: new HUD widgets
+var stat_panel: PanelContainer
+var hotbar_tray: PanelContainer
+var compass_pill: PanelContainer
+var quest_card: PanelContainer
+var build_info_pill: PanelContainer
+var crosshair: UiTheme.Crosshair
+var hint_pill: PanelContainer
+var hint_key_badge: Label
+var hint_icon: UiTheme.ActionIcon
+var drop_zone: M20DropZone
+var station_panel: Control
+var station_ref := {}
+var station_body: VBoxContainer
+var station_title_lbl: Label
+var _m20_station_acc := 0.0
+var _m20_craft_cat := "Все"
+var _m20_craft_search := ""
+var _m20_craft_search_edit: LineEdit
+var _m20_craft_cat_bar: HFlowContainer
+var _m20_build_cat := "Все"
+var _m20_build_cat_bar: HFlowContainer
+var _m20_build_grid: GridContainer
+var _m20_build_preview_icon: TextureRect
+var _m20_build_preview_title: Label
+var _m20_build_preview_info: Label
+var _m20_build_hover := ""
+var _m20_pause_tabs: TabContainer
+var _m20_pause_help: Label
+var _m20_chest_grid: GridContainer
+var _m20_chest_inv_grid: GridContainer
+var _m20_chest_inv_slots := []
+var _m20_last_vp := Vector2.ZERO
+var _m20_last_hint := "__init__"
+# --- end M20 UI
 
 var inv_panel: Control
 var inv_grid: GridContainer
@@ -44,70 +83,183 @@ func _ready() -> void:
 	root = Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UiTheme.get_theme()   # --- M20 UI: single unified theme for all HUD & windows
 	add_child(root)
 	under_rect = _rect(Color(0.0, 0.25, 0.35, 0.45)); under_rect.visible = false
 	damage_rect = _rect(Color(0.8, 0.0, 0.0, 0.0))
-	# crosshair
-	var ch := ColorRect.new(); ch.color = Color(1, 1, 1, 0.85); ch.size = Vector2(4, 4)
-	ch.set_anchors_preset(Control.PRESET_CENTER); ch.position = Vector2(-2, -2)
-	ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(ch)
-	hint = _label("", 20, Control.PRESET_CENTER)
-	_place(hint, 0.5, 0.5, -400, 30, 800, 30)
+
+	# --- M20 UI: contextual crosshair
+	crosshair = UiTheme.Crosshair.new()
+	crosshair.size = Vector2(28, 28)
+	_place(crosshair, 0.5, 0.5, -14, -14, 28, 28)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(crosshair)
+
+	# --- M20 UI: action prompt pill with icon and key badge
+	hint_pill = PanelContainer.new()
+	hint_pill.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.82))
+	hint_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_pill.visible = false
+	_place(hint_pill, 0.5, 0.5, -360, 26, 720, 34)
+	hint_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	root.add_child(hint_pill)
+	var hh := HBoxContainer.new()
+	hh.alignment = BoxContainer.ALIGNMENT_CENTER
+	hh.add_theme_constant_override("separation", 8)
+	hh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_pill.add_child(hh)
+	hint_icon = UiTheme.ActionIcon.new()
+	hint_icon.custom_minimum_size = Vector2(20, 20)
+	hint_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hh.add_child(hint_icon)
+	hint_key_badge = Label.new()
+	hint_key_badge.add_theme_font_size_override("font_size", 13)
+	hint_key_badge.add_theme_color_override("font_color", UiTheme.BG_DEEP)
+	hint_key_badge.add_theme_stylebox_override("normal", UiTheme._flat(UiTheme.TEXT_GOLD, UiTheme.BORDER_BRIGHT, 1, 4, 7, 1, 0))
+	hint_key_badge.visible = false
+	hint_key_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hh.add_child(hint_key_badge)
+	hint = Label.new()
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hh.add_child(hint)
+
 	charge = ProgressBar.new(); charge.show_percentage = false
-	_place(charge, 0.5, 0.5, -60, 66, 120, 10)
+	_place(charge, 0.5, 0.5, -70, 68, 140, 10)
 	charge.max_value = 1.0; charge.visible = false
 	root.add_child(charge)
-	# stats
+
+	# --- M20 UI: dark-wood translucent stat card with vector icons
+	stat_panel = PanelContainer.new()
+	stat_panel.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.76))
+	stat_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(stat_panel, 0.0, 1.0, 16, -148, 250, 132)
+	stat_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(stat_panel)
 	var sb := VBoxContainer.new()
-	_place(sb, 0.0, 1.0, 20, -150, 240, 130)
-	root.add_child(sb)
-	for k in [["health", "Здоровье", Color(0.85, 0.2, 0.2)], ["food", "Сытость", Color(0.95, 0.6, 0.15)], ["water", "Вода", Color(0.25, 0.6, 1.0)], ["oxygen", "Воздух", Color(0.75, 0.95, 1.0)]]:
-		var row := HBoxContainer.new()
-		var l := Label.new(); l.text = k[1]; l.custom_minimum_size = Vector2(90, 0)
-		l.add_theme_font_size_override("font_size", 15)
-		l.add_theme_color_override("font_outline_color", Color.BLACK); l.add_theme_constant_override("outline_size", 4)
-		var pb := ProgressBar.new(); pb.custom_minimum_size = Vector2(130, 16); pb.show_percentage = false
-		var st := StyleBoxFlat.new(); st.bg_color = k[2]; st.set_corner_radius_all(3)
-		pb.add_theme_stylebox_override("fill", st)
-		var bg := StyleBoxFlat.new(); bg.bg_color = Color(0, 0, 0, 0.45); bg.set_corner_radius_all(3)
-		pb.add_theme_stylebox_override("background", bg)
-		row.add_child(l); row.add_child(pb)
+	sb.add_theme_constant_override("separation", 6)
+	sb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stat_panel.add_child(sb)
+	for k in [
+		["health", "Здоровье", Color(0.86, 0.24, 0.22)],
+		["food", "Сытость", Color(0.94, 0.60, 0.18)],
+		["water", "Вода", Color(0.24, 0.64, 0.96)],
+		["energy", "Бодрость", Color(0.95, 0.82, 0.30)],
+		["oxygen", "Воздух", Color(0.62, 0.92, 1.0)],
+		["warmth", "Тепло", Color(1.0, 0.54, 0.26)],
+	]:
+		var row := _m20_stat_row(k[0], k[1], k[2])
+		if k[0] == "oxygen" or k[0] == "warmth":
+			row.visible = false
 		sb.add_child(row)
-		bars[k[0]] = [row, pb]
-	# hotbar
+
+	# --- M20 UI: hotbar inside dark-wood tray
+	var hb_w := (SLOT + 5) * 9 + 12
+	hotbar_tray = PanelContainer.new()
+	hotbar_tray.add_theme_stylebox_override("panel", UiTheme._flat(Color(UiTheme.BG_DEEP.r, UiTheme.BG_DEEP.g, UiTheme.BG_DEEP.b, 0.80), UiTheme.BORDER_GOLD, 1, 9, 8, 6, 6))
+	hotbar_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(hotbar_tray, 0.5, 1.0, -hb_w / 2.0, -SLOT - 22, hb_w, SLOT + 12)
+	root.add_child(hotbar_tray)
 	hotbar = HBoxContainer.new()
-	_place(hotbar, 0.5, 1.0, -(SLOT + 4) * 9 / 2.0, -SLOT - 16, (SLOT + 4) * 9, SLOT)
-	hotbar.add_theme_constant_override("separation", 4)
-	root.add_child(hotbar)
+	hotbar.add_theme_constant_override("separation", 5)
+	hotbar.alignment = BoxContainer.ALIGNMENT_CENTER
+	hotbar_tray.add_child(hotbar)
 	for i in 9:
-		var p := _slot_panel(i, true)
+		var p := _slot_panel(i, true, "hotbar")
 		hotbar.add_child(p); hot_slots.append(p)
-	sel_label = _label("", 18, Control.PRESET_CENTER_BOTTOM)
-	_place(sel_label, 0.5, 1.0, -450, -SLOT - 46, 900, 24)
+
+	sel_label = _label("", 16, Control.PRESET_CENTER_BOTTOM)
+	_place(sel_label, 0.5, 1.0, -450, -SLOT - 48, 900, 24)
 	sel_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	build_info = _label("", 16, Control.PRESET_CENTER_BOTTOM)
-	_place(build_info, 0.5, 1.0, -400, -SLOT - 100, 800, 50)
+	sel_label.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
+
+	build_info_pill = PanelContainer.new()
+	build_info_pill.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.80))
+	build_info_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	build_info_pill.visible = false
+	_place(build_info_pill, 0.5, 1.0, -340, -SLOT - 106, 680, 50)
+	root.add_child(build_info_pill)
+	build_info = Label.new()
+	build_info.add_theme_font_size_override("font_size", 15)
 	build_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# notifications
+	build_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	build_info_pill.add_child(build_info)
+
+	# --- M20 UI: notification stack (children remain styled Labels for M18 autotests)
 	notes = VBoxContainer.new()
-	_place(notes, 1.0, 0.0, -420, 50, 400, 300)
+	notes.add_theme_constant_override("separation", 5)
+	_place(notes, 1.0, 0.0, -436, 52, 420, 320)
 	notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(notes)
-	compass = _label("", 18, Control.PRESET_CENTER_TOP)
-	_place(compass, 0.5, 0.0, -300, 12, 600, 30)
+
+	# --- M20 UI: top compass ribbon
+	compass_pill = PanelContainer.new()
+	compass_pill.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.76))
+	compass_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(compass_pill, 0.5, 0.0, -240, 10, 480, 34)
+	root.add_child(compass_pill)
+	compass = Label.new()
+	compass.add_theme_font_size_override("font_size", 16)
+	compass.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
 	compass.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_make_inventory(); _make_build_menu(); _make_chest(); _make_pause(); _make_death()
+	compass.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	compass_pill.add_child(compass)
+
+	# --- M20 UI: outside-window drop zone for dragging items out to drop them
+	drop_zone = M20DropZone.new()
+	drop_zone.hud_ref = self
+	drop_zone.set_anchors_preset(Control.PRESET_FULL_RECT)
+	drop_zone.visible = false
+	drop_zone.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(drop_zone)
+
+	_make_inventory(); _make_build_menu(); _make_chest(); _m20_make_station(); _make_pause(); _make_death()
 	_make_research(); _make_map(); _make_story_ui(); _make_chat()
 	sleep_rect = _rect(Color(0.0, 0.0, 0.05, 0.85)); sleep_rect.visible = false
-	var sl := Label.new(); sl.text = "Вы спите… Ночь пройдёт, когда уснут все игроки.\nE — встать"
+	var sl := Label.new(); sl.text = "Вы спите… Ночь пройдёт, когда уснут все игроки.\n%s — встать" % Game.key_name("interact")
 	sl.add_theme_font_size_override("font_size", 26)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_place(sl, 0.5, 0.5, -400, -40, 800, 90)
 	sleep_rect.add_child(sl)
-	_m17_make_status()   # --- M17 status effects: icons, energy / warmth bars, screen effects
+	_m17_make_status()   # --- M17 status effects: icons, screen effects
 	_m18_make_skills()   # --- M18 skills: the skills window (K)
+
+func _m20_stat_row(id: String, title: String, col: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := UiTheme.StatIcon.new()
+	ic.kind = id; ic.col = col
+	ic.custom_minimum_size = Vector2(20, 20)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(ic)
+	var pb := ProgressBar.new()
+	pb.custom_minimum_size = Vector2(158, 16)
+	pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pb.show_percentage = false
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new(); st.bg_color = col; st.set_corner_radius_all(4)
+	pb.add_theme_stylebox_override("fill", st)
+	var bg := StyleBoxFlat.new(); bg.bg_color = Color(0.04, 0.03, 0.02, 0.72); bg.set_corner_radius_all(4)
+	bg.border_color = Color(UiTheme.BORDER_DIM.r, UiTheme.BORDER_DIM.g, UiTheme.BORDER_DIM.b, 0.45); bg.set_border_width_all(1)
+	pb.add_theme_stylebox_override("background", bg)
+	row.add_child(pb)
+	var vl := Label.new()
+	vl.name = "Val"
+	vl.text = "100"
+	vl.custom_minimum_size = Vector2(32, 0)
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	vl.add_theme_font_size_override("font_size", 13)
+	vl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	vl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(vl)
+	row.tooltip_text = title
+	bars[id] = [row, pb, vl]
+	return row
 
 func _place(c: Control, ax: float, ay: float, ox: float, oy: float, w: float, h: float) -> void:
 	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay
@@ -123,53 +275,56 @@ func _label(t: String, size: int, preset: int) -> Label:
 	var l := Label.new(); l.text = t
 	l.set_anchors_preset(preset)
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	l.add_theme_constant_override("outline_size", 5)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.88))
+	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(l)
 	return l
 
-func _panel_style(alpha := 0.78) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.07, 0.11, 0.14, alpha)
-	s.border_color = Color(0.85, 0.75, 0.5, 0.6)
-	s.set_border_width_all(2); s.set_corner_radius_all(8)
-	s.set_content_margin_all(14)
-	return s
+func _panel_style(alpha := 0.92) -> StyleBoxFlat:
+	return UiTheme.make_window_style(alpha)
 
-func _slot_panel(i: int, hot: bool) -> Panel:
-	var p := Panel.new()
+func _slot_panel(i: int, hot: bool, kind := "inv") -> M20Slot:
+	var p := M20Slot.new()
+	p.hud_ref = self
+	p.slot_index = i
+	p.slot_kind = kind
+	p.is_hot = hot
 	p.custom_minimum_size = Vector2(SLOT, SLOT)
-	var st := StyleBoxFlat.new(); st.bg_color = Color(0.05, 0.08, 0.1, 0.65); st.set_corner_radius_all(6)
-	st.border_color = Color(1, 1, 1, 0.25); st.set_border_width_all(2)
-	p.add_theme_stylebox_override("panel", st)
-	var icon := TextureRect.new(); icon.name = "Icon"; icon.position = Vector2(3, 3); icon.size = Vector2(SLOT - 6, SLOT - 6)
+	p.add_theme_stylebox_override("panel", UiTheme.make_slot_style(false, false, hot))
+	var icon := TextureRect.new(); icon.name = "Icon"; icon.position = Vector2(4, 4); icon.size = Vector2(SLOT - 8, SLOT - 8)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(icon)
-	var ab := Label.new(); ab.name = "Abbr"; ab.position = Vector2(4, 12); ab.size = Vector2(SLOT - 8, 24)
+	var ab := Label.new(); ab.name = "Abbr"; ab.position = Vector2(4, 14); ab.size = Vector2(SLOT - 8, 24)
 	ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ab.add_theme_font_size_override("font_size", 13)
-	ab.add_theme_color_override("font_outline_color", Color.BLACK); ab.add_theme_constant_override("outline_size", 4)
+	ab.add_theme_font_size_override("font_size", 12)
+	ab.add_theme_color_override("font_outline_color", Color.BLACK); ab.add_theme_constant_override("outline_size", 3)
 	ab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(ab)
 	var n := Label.new(); n.name = "Num"; n.position = Vector2(0, SLOT - 22); n.size = Vector2(SLOT - 5, 20)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	n.add_theme_font_size_override("font_size", 14)
+	n.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
 	n.add_theme_color_override("font_outline_color", Color.BLACK); n.add_theme_constant_override("outline_size", 4)
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(n)
 	if hot:
-		var k := Label.new(); k.text = str(i + 1); k.position = Vector2(4, 1)
-		k.add_theme_font_size_override("font_size", 11); k.modulate = Color(1, 1, 1, 0.6)
+		var k := Label.new(); k.name = "KeyNum"; k.text = str(i + 1); k.position = Vector2(5, 2)
+		k.add_theme_font_size_override("font_size", 11)
+		k.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+		k.modulate = Color(1, 1, 1, 0.72)
 		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(k)
 	return p
 
-func _fill_slot(p: Control, s) -> void:
+func _fill_slot(p: Control, s, show_controls := false) -> void:
 	var icon: TextureRect = p.get_node("Icon")
 	var ab: Label = p.get_node("Abbr")
 	var n: Label = p.get_node("Num")
+	if p is M20Slot:
+		(p as M20Slot).item_id = "" if s == null else str(s["id"])
+		(p as M20Slot).item_n = 0 if s == null else int(s["n"])
 	if s == null:
 		icon.visible = false; ab.text = ""; n.text = ""
 		p.tooltip_text = ""
@@ -178,26 +333,33 @@ func _fill_slot(p: Control, s) -> void:
 	icon.texture = Items.icon(s["id"])
 	var nm: String = Items.item_name(s["id"])
 	ab.text = "" if icon.texture else nm.substr(0, 6)
-	n.text = str(s["n"]) if s["n"] > 1 else ""
-	var ds18: String = str(Items.ITEMS.get(s["id"], {}).get("desc", ""))   # --- M18 boats: what the item is for
-	p.tooltip_text = nm if ds18 == "" else nm + "\n" + ds18
+	n.text = str(s["n"]) if int(s["n"]) > 1 else ""
+	p.tooltip_text = UiTheme.item_tooltip(str(s["id"]), int(s["n"]), show_controls)
 
 # ------------------------------------------------------------------ updates
 func _process(dt: float) -> void:
 	_update_online(dt)
+	var vs := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1600, 900)
+	if vs != _m20_last_vp and vs.x > 100.0:
+		_m20_last_vp = vs
+		_m20_fit_open_window()
 	if fps_label:
 		fps_label.visible = Game.show_fps
 		if Game.show_fps: fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 	if player == null or not is_instance_valid(player): return
-	bars["health"][1].value = player.health
-	bars["food"][1].value = player.food
-	bars["water"][1].value = player.water
-	bars["oxygen"][1].value = player.oxygen
-	bars["oxygen"][0].visible = player.oxygen < 99.0
+	_m20_set_bar("health", player.health)
+	_m20_set_bar("food", player.food)
+	_m20_set_bar("water", player.water)
+	_m20_set_bar("energy", player.energy)
+	_m20_set_bar("oxygen", player.oxygen)
+	bars["oxygen"][0].visible = player.under or player.oxygen < 99.0   # --- M20 UI: oxygen appears only underwater
+	_m20_set_bar("warmth", player.warmth)
+	bars["warmth"][0].visible = player.warmth < 70.0
 	under_rect.visible = player.under
 	if quest_label:
 		var cq: Dictionary = player.current_quest()
-		quest_label.text = ("Задание: " + cq["title"] + "   (J — журнал)") if not cq.is_empty() else "Все задания выполнены (J — журнал)"
+		var jk := Game.key_name("journal")
+		quest_label.text = ("Задание: " + cq["title"] + "  (%s — журнал)" % jk) if not cq.is_empty() else "Все задания выполнены (%s — журнал)" % jk
 	damage_rect.color.a = maxf(damage_rect.color.a - dt * 1.5, 0.0)
 	var yaw: float = fposmod(-player.rotation.y, TAU)
 	var dirs := ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"]
@@ -205,24 +367,41 @@ func _process(dt: float) -> void:
 	var w: Vector2 = world.wind_dir()
 	var wa := fposmod(atan2(w.x, -w.y), TAU)
 	var wi := int(round(wa / (TAU / 8))) % 8
-	compass.text = "%s  •  ветер: %s  •  %s" % [dirs[di], dirs[wi], world.time_of_day_text()]
+	var day_n := maxi(1, int(floor(maxf(Game.now(), 0.0) / world.DAY_LENGTH)) + 1)
+	compass.text = "%s   •   ветер %s   •   День %d, %s" % [dirs[di], dirs[wi], day_n, world.time_of_day_text()]
 	for c in notes.get_children():
 		c.set_meta("t", c.get_meta("t") - dt)
 		if c.get_meta("t") < 1.0: c.modulate.a = maxf(c.get_meta("t"), 0.0)
 		if c.get_meta("t") <= 0.0: c.queue_free()
-	if player.held != "hammer": build_info.text = ""
+	if player.held != "hammer":
+		build_info.text = ""
+		build_info_pill.visible = false
+	if station_panel != null and station_panel.visible:
+		_m20_station_acc += dt
+		if _m20_station_acc >= 0.25:
+			_m20_station_acc = 0.0
+			_m20_refresh_station()
 	_m17_update_status(dt)   # --- M17 status effects
 	_m19s_hud(dt)   # --- M19 spyglass: the eyepiece mask, the charting arc and caption
+
+func _m20_set_bar(id: String, val: float) -> void:
+	if not bars.has(id): return
+	var arr: Array = bars[id]
+	(arr[1] as ProgressBar).value = val
+	if arr.size() > 2 and arr[2] is Label:
+		var vl: Label = arr[2]
+		vl.text = str(int(round(val)))
+		vl.add_theme_color_override("font_color", UiTheme.ERR_RED if val < 22.0 else UiTheme.TEXT_MUTED)
 
 func refresh_hotbar() -> void:
 	if player == null: return
 	for i in 9:
-		_fill_slot(hot_slots[i], player.inv[i])
-		var st: StyleBoxFlat = hot_slots[i].get_theme_stylebox("panel")
-		st.border_color = Color(1, 0.85, 0.4, 1) if i == player.sel else Color(1, 1, 1, 0.25)
+		_fill_slot(hot_slots[i], player.inv[i], false)
+		hot_slots[i].add_theme_stylebox_override("panel", UiTheme.make_slot_style(i == player.sel, false, true))
 	var s = player.inv[player.sel]
 	sel_label.text = Items.item_name(s["id"]) if s else ""
-	if s and s["id"] == "hammer": sel_label.text += "   (B — меню строительства, R — поворот, ПКМ — разобрать)"
+	if s and s["id"] == "hammer":
+		sel_label.text += "   (%s — строительство, %s — поворот, ПКМ — разобрать)" % [Game.key_name("build"), Game.key_name("rotate")]
 	if s and s["id"] == "hook": sel_label.text += "   (держите ЛКМ — бросок, ЛКМ — тянуть)"
 	if s and s["id"] == "spyglass": sel_label.text += "   (ПКМ — приблизить)"   # --- M19 spyglass
 	if player.m18_seat_sid != 0: sel_label.text = "Весло"   # --- M18 boats: both hands on the paddle
@@ -232,9 +411,69 @@ func refresh_inventory() -> void:
 	refresh_hotbar()
 	if inv_panel.visible: _refresh_inv_panel()
 	if chest_panel.visible: _refresh_chest()
+	if station_panel != null and station_panel.visible: _m20_refresh_station()
 
 func set_hint(t: String) -> void:
-	hint.text = t
+	if t == _m20_last_hint: return
+	_m20_last_hint = t
+	if t == "":
+		hint.text = ""
+		hint_pill.visible = false
+		return
+	var ek := Game.key_name("interact")
+	if t.begins_with("E — "):
+		hint_key_badge.text = ek
+		hint_key_badge.visible = true
+		hint.text = t.substr(4)
+	elif t.begins_with("ЛКМ — "):
+		hint_key_badge.text = "ЛКМ"
+		hint_key_badge.visible = true
+		hint.text = t.substr(6)
+	elif t.begins_with("ПКМ — "):
+		hint_key_badge.text = "ПКМ"
+		hint_key_badge.visible = true
+		hint.text = t.substr(6)
+	else:
+		hint_key_badge.visible = false
+		hint.text = t
+	hint_pill.visible = true
+	var w := clampf(hint_pill.get_combined_minimum_size().x + 12.0, 120.0, 760.0)
+	_place(hint_pill, 0.5, 0.5, -w * 0.5, 24.0, w, 34.0)
+
+# --- M20 UI: contextual crosshair & action icon based on player target
+func m20_set_target(tgt: Dictionary, hint_txt: String) -> void:
+	if crosshair == null: return
+	var tp: String = str(tgt.get("type", ""))
+	if tp == "":
+		crosshair.set_mode("idle")
+		hint_icon.set_kind("hand")
+		return
+	if tp == "creature":
+		crosshair.set_mode("attack" if hint_txt != "" else "idle")
+		hint_icon.set_kind("attack")
+		return
+	crosshair.set_mode("interact")
+	match tp:
+		"note": hint_icon.set_kind("note")
+		"lighthouse": hint_icon.set_kind("fire")
+		"debris", "m19_clam": hint_icon.set_kind("hand")
+		"res":
+			var rk: String = str(tgt.get("kind", ""))
+			if rk in ["palm", "rock", "ore", "obsidian", "mangrove"]: hint_icon.set_kind("tool")
+			elif rk in ["wreck_crate", "cave_crate"]: hint_icon.set_kind("chest")
+			else: hint_icon.set_kind("hand")
+		"piece":
+			var pk: String = str(tgt.get("kind", ""))
+			match pk:
+				"chest": hint_icon.set_kind("chest")
+				"helm": hint_icon.set_kind("helm")
+				"anchor": hint_icon.set_kind("anchor")
+				"bed": hint_icon.set_kind("bed")
+				"campfire", "spit_roast", "smoker", "smelter", "clay_pot": hint_icon.set_kind("fire")
+				"desalinator", "rain_catcher": hint_icon.set_kind("water")
+				_: hint_icon.set_kind("hand")
+		_:
+			hint_icon.set_kind("hand")
 
 func set_charge(v: float) -> void:
 	charge.visible = v >= 0.0
@@ -246,14 +485,20 @@ func set_build_info(kind: String, ok: bool, valid: bool) -> void:
 	if not valid: txt += "\nСюда нельзя поставить"
 	elif not ok: txt += "\nНе хватает материалов"
 	build_info.text = txt
-	build_info.modulate = Color(0.7, 1, 0.7) if ok else Color(1, 0.7, 0.6)
+	build_info.modulate = UiTheme.OK_GREEN if (ok and valid) else UiTheme.ERR_RED
+	build_info_pill.visible = txt != ""
 
 func notify(t: String) -> void:
 	var l := Label.new(); l.text = t
-	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_color_override("font_outline_color", Color.BLACK); l.add_theme_constant_override("outline_size", 5)
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
+	var accent := UiTheme.OK_GREEN if t.begins_with("+") else (UiTheme.TEXT_GOLD if ("Задание" in t or "Навык" in t or "Открыт" in t) else UiTheme.BORDER_GOLD)
+	l.add_theme_stylebox_override("normal", UiTheme.make_hud_pill(0.84, accent))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.set_meta("t", 4.0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_meta("t", 4.2)
 	notes.add_child(l)
 	if notes.get_child_count() > 7: notes.get_child(0).queue_free()
 	if not t.begins_with("+"): Game.sfx("notify", null, -14.0, 0.0)   # item gains have their own pickup sounds
@@ -269,161 +514,460 @@ func hide_death() -> void:
 	death_panel.visible = false
 
 # ------------------------------------------------------------------ menus
+func _m20_all_windows() -> Array:
+	var out: Array = [inv_panel, build_panel, chest_panel, pause_panel, research_panel, map_panel, journal_panel, note_panel, rescue_panel]
+	if station_panel != null: out.append(station_panel)
+	if skills_panel != null: out.append(skills_panel)
+	return out
+
 func is_menu_open() -> bool:
-	return (chat_edit != null and chat_edit.visible) or inv_panel.visible or build_panel.visible or chest_panel.visible or pause_panel.visible or research_panel.visible or map_panel.visible or journal_panel.visible or note_panel.visible or rescue_panel.visible \
-		or (skills_panel != null and skills_panel.visible)   # --- M18 skills
+	if chat_edit != null and chat_edit.visible: return true
+	for x in _m20_all_windows():
+		if x != null and (x as Control).visible: return true
+	return false
 
 func _set_menu(p: Control, v: bool) -> void:
 	if v and not p.visible: Game.sfx("menu_open", null, -14.0, 0.04)
-	for x in [inv_panel, build_panel, chest_panel, pause_panel, research_panel, map_panel, journal_panel, note_panel, rescue_panel, skills_panel]:   # --- M18 skills: + skills_panel
-		x.visible = false
+	for x in _m20_all_windows():
+		if x != null: (x as Control).visible = false
 	p.visible = v
+	if drop_zone != null:
+		drop_zone.visible = v and (p == inv_panel or p == chest_panel or p == station_panel)
+	if v:
+		_m20_fit_window(p)
+		UiTheme.fade_in(p)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if v else Input.MOUSE_MODE_CAPTURED
 	swap_from = -1
+
+func _m20_fit_open_window() -> void:
+	for x in _m20_all_windows():
+		if x != null and (x as Control).visible:
+			_m20_fit_window(x as Control)
+
+func _m20_fit_window(p: Control) -> void:
+	if p == null: return
+	if p == skills_panel:
+		m19_fit_skills()
+		return
+	if p == build_panel:
+		m17_fit_build_menu()
+		return
+	if p == map_panel:
+		var vs := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1600, 900)
+		var mw := clampf(vs.x - 80.0, 560.0, 980.0); var mh := clampf(vs.y - 170.0, 420.0, 860.0)
+		m19_fit_map(mw, mh)
+		return
+	var fr := m19_free_rect()
+	if fr.size.y < 240.0: return
+	var pref: Vector2 = p.get_meta("pref_size", Vector2(760, 540))
+	var w := minf(pref.x, fr.size.x - 32.0)
+	var h := minf(pref.y, fr.size.y - 8.0)
+	var top := fr.position.y + maxf((fr.size.y - h) * 0.5, 0.0)
+	_place(p, 0.5, 0.0, -w * 0.5, top, w, h)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo): return
 	if player == null: return
-	if (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER) and Game.mode != "single" and not is_menu_open():
+	if Game.matches_key("chat", e.keycode) and Game.mode != "single" and not is_menu_open():
 		open_chat()
 		get_viewport().set_input_as_handled()
 		return
-	match e.keycode:
-		KEY_TAB, KEY_I:
-			_set_menu(inv_panel, not inv_panel.visible)
-			if inv_panel.visible: _refresh_inv_panel()
+	if e.keycode == KEY_ESCAPE:
+		if is_menu_open() and not pause_panel.visible: _set_menu(pause_panel, false)
+		else: _set_menu(pause_panel, not pause_panel.visible)
+		get_viewport().set_input_as_handled()
+		return
+	if Game.matches_key("inventory", e.keycode):
+		_set_menu(inv_panel, not inv_panel.visible)
+		if inv_panel.visible: _refresh_inv_panel()
+		get_viewport().set_input_as_handled()
+	elif Game.matches_key("build", e.keycode):
+		if player.held == "hammer":
+			_refresh_build_menu()
+			_set_menu(build_panel, not build_panel.visible)
 			get_viewport().set_input_as_handled()
-		KEY_B:
-			if player.held == "hammer":
-				_refresh_build_menu()
-				_set_menu(build_panel, not build_panel.visible)
-				get_viewport().set_input_as_handled()
-		KEY_J:
-			if journal_panel.visible: _set_menu(journal_panel, false)
-			else: open_journal()
+	elif Game.matches_key("journal", e.keycode):
+		if journal_panel.visible: _set_menu(journal_panel, false)
+		else: open_journal()
+		get_viewport().set_input_as_handled()
+	elif Game.matches_key("map", e.keycode):
+		if map_panel.visible:
+			_set_menu(map_panel, false)
 			get_viewport().set_input_as_handled()
-		KEY_M:
-			if map_panel.visible:
-				_set_menu(map_panel, false)
-				get_viewport().set_input_as_handled()
-		KEY_K:   # --- M18 skills
-			m18_toggle_skills()
-			get_viewport().set_input_as_handled()
-		KEY_ESCAPE:
-			if is_menu_open() and not pause_panel.visible: _set_menu(pause_panel, false)
-			else: _set_menu(pause_panel, not pause_panel.visible)
-			get_viewport().set_input_as_handled()
+	elif Game.matches_key("skills", e.keycode):   # --- M18 skills
+		m18_toggle_skills()
+		get_viewport().set_input_as_handled()
 
 func _window(title: String, size: Vector2) -> PanelContainer:
 	var pc := PanelContainer.new()
 	pc.add_theme_stylebox_override("panel", _panel_style())
+	pc.set_meta("pref_size", size)
 	_place(pc, 0.5, 0.5, -size.x / 2, -size.y / 2, size.x, size.y)
 	pc.visible = false
 	root.add_child(pc)
 	var v := VBoxContainer.new(); v.name = "V"
+	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
-	var t := Label.new(); t.text = title
-	t.add_theme_font_size_override("font_size", 24)
-	t.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
-	v.add_child(t)
+	var hdr := HBoxContainer.new(); hdr.name = "Header"
+	v.add_child(hdr)
+	var t := Label.new(); t.name = "Title"; t.text = title
+	t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(t)
+	var xb := Button.new(); xb.text = "✕"; xb.custom_minimum_size = Vector2(32, 28)
+	xb.add_theme_font_size_override("font_size", 14)
+	xb.tooltip_text = "Закрыть (Esc)"
+	xb.pressed.connect(func(): _set_menu(pc, false))
+	hdr.add_child(xb)
+	var sep := HSeparator.new()
+	v.add_child(sep)
 	return pc
 
+# ------------------------------------------------------------------ M20 inventory & crafting
 func _make_inventory() -> void:
-	inv_panel = _window("Инвентарь и крафт", Vector2(1040, 600))
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20)
+	inv_panel = _window("Инвентарь и крафт", Vector2(1100, 610))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inv_panel.get_node("V").add_child(h)
+
+	# --- Left column: bag + hotbar grid
 	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8)
 	h.add_child(left)
-	var tip := Label.new(); tip.text = "Нажмите на ячейку, затем на другую, чтобы переложить. Верхний ряд — панель быстрого доступа."
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD; tip.custom_minimum_size = Vector2(500, 0)
-	tip.add_theme_font_size_override("font_size", 13)
+	var tip := Label.new()
+	tip.text = "Перетаскивайте предметы мышью · Shift+ЛКМ — перенос · СКМ/Ctrl+ЛКМ — разделить · ПКМ — использовать · За окно — выбросить"
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size = Vector2(548, 0)
+	tip.add_theme_font_size_override("font_size", 12)
+	tip.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	left.add_child(tip)
+
+	var hot_lbl := Label.new(); hot_lbl.text = "Панель быстрого доступа (1–9)"
+	hot_lbl.add_theme_font_size_override("font_size", 13)
+	hot_lbl.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	left.add_child(hot_lbl)
+
 	inv_grid = GridContainer.new(); inv_grid.columns = 9
-	inv_grid.add_theme_constant_override("h_separation", 4); inv_grid.add_theme_constant_override("v_separation", 4)
+	inv_grid.add_theme_constant_override("h_separation", 4); inv_grid.add_theme_constant_override("v_separation", 6)
 	left.add_child(inv_grid)
 	for i in 36:
-		var p := _slot_panel(i, i < 9)
+		var p := _slot_panel(i, i < 9, "inv")
 		p.mouse_filter = Control.MOUSE_FILTER_STOP
 		p.gui_input.connect(_on_inv_slot_input.bind(i))
 		inv_grid.add_child(p)
 		inv_buttons.append(p)
-	players_label = Label.new(); players_label.add_theme_font_size_override("font_size", 14)
+
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(sp)
+	players_label = Label.new()
+	players_label.add_theme_font_size_override("font_size", 13)
+	players_label.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	players_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(players_label)
-	var right := VBoxContainer.new(); right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	# --- Right column: categorized + searchable crafting
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 8)
 	h.add_child(right)
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(440, 500)
+
+	var top_bar := HBoxContainer.new(); top_bar.add_theme_constant_override("separation", 8)
+	right.add_child(top_bar)
+	var cr_lbl := Label.new(); cr_lbl.text = "Рецепты"
+	cr_lbl.add_theme_font_size_override("font_size", 17)
+	cr_lbl.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	top_bar.add_child(cr_lbl)
+	_m20_craft_search_edit = LineEdit.new()
+	_m20_craft_search_edit.placeholder_text = "Поиск рецепта или материала…"
+	_m20_craft_search_edit.clear_button_enabled = true
+	_m20_craft_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_m20_craft_search_edit.text_changed.connect(func(txt: String):
+		_m20_craft_search = txt.strip_edges().to_lower()
+		_refresh_inv_panel())
+	top_bar.add_child(_m20_craft_search_edit)
+
+	_m20_craft_cat_bar = HFlowContainer.new()
+	_m20_craft_cat_bar.add_theme_constant_override("h_separation", 4)
+	_m20_craft_cat_bar.add_theme_constant_override("v_separation", 4)
+	right.add_child(_m20_craft_cat_bar)
+	var cats := ["Все"]
+	for r in Items.RECIPES:
+		if not r["cat"] in cats: cats.append(r["cat"])
+	for c in cats:
+		var tb := Button.new(); tb.text = c
+		tb.add_theme_font_size_override("font_size", 12)
+		tb.pressed.connect(func():
+			_m20_craft_cat = c
+			_refresh_inv_panel())
+		_m20_craft_cat_bar.add_child(tb)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right.add_child(sc)
-	craft_list = VBoxContainer.new(); craft_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	craft_list = VBoxContainer.new()
+	craft_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	craft_list.add_theme_constant_override("separation", 6)
 	sc.add_child(craft_list)
 
 func _on_inv_slot_input(e: InputEvent, i: int) -> void:
 	if not (e is InputEventMouseButton and e.pressed): return
 	if e.button_index == MOUSE_BUTTON_RIGHT:
 		if chest_panel.visible: _put_in_chest(i)
+		else: m20_use_slot(i)
+		return
+	if e.button_index == MOUSE_BUTTON_MIDDLE:
+		m20_split_slot(i)
 		return
 	if e.button_index != MOUSE_BUTTON_LEFT: return
+	if e.ctrl_pressed:
+		m20_split_slot(i)
+		return
+	if e.shift_pressed:
+		m20_quick_move(i)
+		return
+	# fallback click-to-swap (in addition to full mouse drag-and-drop)
 	if swap_from < 0:
 		if player.inv[i] != null: swap_from = i
 	else:
-		var a = player.inv[swap_from]; var b = player.inv[i]
-		if a and b and a["id"] == b["id"] and swap_from != i:
-			var st := Items.stack_of(a["id"])
-			var mv := mini(a["n"], st - b["n"])
-			b["n"] += mv; a["n"] -= mv
-			if a["n"] <= 0: player.inv[swap_from] = null
-		else:
-			player.inv[swap_from] = b; player.inv[i] = a
+		m20_drag_slot(swap_from, i)
 		swap_from = -1
-		player._on_inv_changed()
 	_refresh_inv_panel()
+
+# --- M20 UI: drag-and-drop, quick-move, split, use and drop-outside operations (also called by autotests)
+func m20_drag_slot(from_i: int, to_i: int) -> bool:
+	if player == null or from_i < 0 or to_i < 0 or from_i >= player.inv.size() or to_i >= player.inv.size(): return false
+	if from_i == to_i: return false
+	var a = player.inv[from_i]; var b = player.inv[to_i]
+	if a == null: return false
+	if b != null and a["id"] == b["id"]:
+		var st := Items.stack_of(a["id"])
+		var mv := mini(int(a["n"]), st - int(b["n"]))
+		if mv > 0:
+			b["n"] = int(b["n"]) + mv
+			a["n"] = int(a["n"]) - mv
+			if int(a["n"]) <= 0: player.inv[from_i] = null
+		else:
+			player.inv[from_i] = b; player.inv[to_i] = a
+	else:
+		player.inv[from_i] = b; player.inv[to_i] = a
+	player._on_inv_changed()
+	refresh_inventory()
+	return true
+
+func m20_split_slot(i: int) -> bool:
+	if player == null or i < 0 or i >= player.inv.size(): return false
+	var s = player.inv[i]
+	if s == null or int(s["n"]) < 2: return false
+	var empty := -1
+	for j in player.inv.size():
+		if player.inv[j] == null: empty = j; break
+	if empty < 0:
+		notify("Нет свободной ячейки для разделения")
+		return false
+	var half := int(s["n"]) / 2
+	s["n"] = int(s["n"]) - half
+	player.inv[empty] = {"id": s["id"], "n": half}
+	player._on_inv_changed()
+	refresh_inventory()
+	return true
+
+func m20_quick_move(i: int) -> bool:
+	if player == null or i < 0 or i >= player.inv.size() or player.inv[i] == null: return false
+	if chest_panel.visible:
+		_put_in_chest(i)
+		return true
+	if station_panel != null and station_panel.visible:
+		return _m20_station_quick_put(i)
+	var lo: int = 9 if i < 9 else 0
+	var hi: int = int(player.inv.size()) if i < 9 else 9
+	var s: Dictionary = player.inv[i]
+	var id: String = str(s["id"])
+	var st := Items.stack_of(id)
+	# first merge into matching stacks in target range
+	for j in range(lo, hi):
+		if player.inv[j] != null and player.inv[j]["id"] == id and int(player.inv[j]["n"]) < st:
+			var mv := mini(int(s["n"]), st - int(player.inv[j]["n"]))
+			player.inv[j]["n"] = int(player.inv[j]["n"]) + mv
+			s["n"] = int(s["n"]) - mv
+			if int(s["n"]) <= 0:
+				player.inv[i] = null
+				player._on_inv_changed()
+				refresh_inventory()
+				return true
+	# then place in first empty slot in target range
+	for j in range(lo, hi):
+		if player.inv[j] == null:
+			player.inv[j] = s
+			player.inv[i] = null
+			player._on_inv_changed()
+			refresh_inventory()
+			return true
+	return false
+
+func m20_use_slot(i: int) -> bool:
+	if player == null: return false
+	var ok: bool = player.m20_use_inv_slot(i)
+	if ok: refresh_inventory()
+	return ok
+
+func m20_drop_outside(i: int) -> bool:
+	if player == null or i < 0 or i >= player.inv.size() or player.inv[i] == null: return false
+	var s: Dictionary = player.inv[i]
+	var nm := Items.item_name(str(s["id"]))
+	var cnt := int(s["n"])
+	player.inv[i] = null
+	player._on_inv_changed()
+	notify("Выброшено: %s ×%d" % [nm, cnt] if cnt > 1 else "Выброшено: %s" % nm)
+	refresh_inventory()
+	return true
+
+func m20_handle_drop(data: Dictionary, target_kind: String, target_idx: int) -> void:
+	var src: String = str(data.get("src", ""))
+	if src == "inv":
+		var fi := int(data.get("idx", -1))
+		if target_kind == "inv" or target_kind == "hotbar":
+			m20_drag_slot(fi, target_idx)
+		elif target_kind == "chest":
+			_put_in_chest(fi)
+		elif target_kind == "station_food" or target_kind == "station_fuel":
+			_m20_station_put_from_slot(fi, target_kind == "station_fuel")
+	elif src == "chest":
+		var cid: String = str(data.get("id", ""))
+		var cn := int(data.get("n", 0))
+		if cid != "" and cn > 0 and not chest_ref.is_empty():
+			world.rq_interact.rpc_id(1, chest_ref["sid"], chest_ref["key"], "chest_take", [cid, cn])
+
+func _m20_recipe_card(r: Dictionary) -> PanelContainer:
+	var station: String = r.get("station", "")
+	var rs: String = r.get("research", "")
+	var unlocked: bool = world.is_unlocked(rs)
+	var tool_ok: bool = not r.has("tool") or Items.has_tool(player, r["tool"])   # --- M18 boats
+	var st_ok: bool = station == "" or _near_station(station)
+	var mat_ok: bool = player.has_cost(r["cost"])
+	var can: bool = unlocked and tool_ok and st_ok and mat_ok
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiTheme.make_card_style(UiTheme.OK_GREEN if can else UiTheme.BORDER_DIM))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 10)
+	card.add_child(h)
+
+	var ic := TextureRect.new(); ic.texture = Items.icon(r["out"])
+	ic.custom_minimum_size = Vector2(44, 44)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.tooltip_text = UiTheme.item_tooltip(r["out"], int(r["n"]), false)
+	h.add_child(ic)
+
+	var mid := VBoxContainer.new(); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 3)
+	h.add_child(mid)
+
+	var title := Label.new()
+	title.text = "%s%s" % [Items.item_name(r["out"]), " ×%d" % int(r["n"]) if int(r["n"]) > 1 else ""]
+	title.add_theme_font_size_override("font_size", 15)
+	title.add_theme_color_override("font_color", UiTheme.TEXT_CREAM if can else Color(0.65, 0.62, 0.56))
+	mid.add_child(title)
+
+	# ingredients "have / need"
+	var ing_row := HFlowContainer.new()
+	ing_row.add_theme_constant_override("h_separation", 8); ing_row.add_theme_constant_override("v_separation", 2)
+	mid.add_child(ing_row)
+	var cost: Dictionary = r["cost"]
+	for k in cost:
+		var have: int = player.count(k)
+		var need: int = int(cost[k])
+		var il := Label.new()
+		il.text = "%s %d/%d" % [Items.item_name(k), have, need]
+		il.add_theme_font_size_override("font_size", 12)
+		il.add_theme_color_override("font_color", UiTheme.OK_GREEN if have >= need else UiTheme.ERR_RED)
+		ing_row.add_child(il)
+
+	# requirement / block reason line
+	var reasons := PackedStringArray()
+	if not unlocked: reasons.append("Нужно исследование: %s" % Items.research_name(rs))
+	if r.has("tool"):
+		reasons.append(("Инструмент: %s ✓" if tool_ok else "Нужен инструмент: %s") % Items.item_name(r["tool"]))
+	if station != "":
+		var st_names := {"campfire": "Костёр", "smelter": "Плавильня", "clay_pot": "Котелок"}
+		var sname: String = str(st_names.get(station, station))
+		reasons.append(("Станция: %s ✓" if st_ok else "Нужна станция рядом: %s") % sname)
+	elif not mat_ok and unlocked and tool_ok:
+		reasons.append("Не хватает материалов")
+	if reasons.size() > 0:
+		var rl := Label.new(); rl.text = " · ".join(reasons)
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.add_theme_font_size_override("font_size", 11)
+		rl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED if can else UiTheme.WARN_AMBER)
+		mid.add_child(rl)
+
+	# Craft & x5 buttons
+	var btns := VBoxContainer.new(); btns.add_theme_constant_override("separation", 4)
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(btns)
+	var b1 := Button.new(); b1.text = "Создать"; b1.disabled = not can
+	b1.custom_minimum_size = Vector2(92, 28)
+	b1.add_theme_font_size_override("font_size", 13)
+	if can: UiTheme.style_primary_btn(b1)
+	b1.pressed.connect(_craft.bind(r))
+	btns.add_child(b1)
+
+	var max_n := _m20_max_craftable(r)
+	var b5 := Button.new(); b5.text = "×5"; b5.disabled = (not can) or max_n < 2
+	b5.custom_minimum_size = Vector2(92, 24)
+	b5.add_theme_font_size_override("font_size", 12)
+	b5.tooltip_text = "Создать сразу до 5 шт."
+	b5.pressed.connect(_m20_craft_many.bind(r, 5))
+	btns.add_child(b5)
+
+	if not can:
+		card.modulate = Color(0.86, 0.84, 0.80, 0.82)
+	return card
+
+func _m20_max_craftable(r: Dictionary) -> int:
+	var cost: Dictionary = r["cost"]
+	var best := 999
+	for k in cost:
+		var need := int(cost[k])
+		if need > 0: best = mini(best, int(player.count(k)) / need)
+	return 0 if best == 999 else best
+
+func _m20_craft_many(r: Dictionary, times: int) -> void:
+	var made := 0
+	for _i in times:
+		if not player.has_cost(r["cost"]): break
+		if r.get("station", "") != "" and not _near_station(r["station"]): break
+		if r.has("tool") and not Items.has_tool(player, r["tool"]): break
+		if not world.is_unlocked(r.get("research", "")): break
+		_craft(r)
+		made += 1
+	if made > 1:
+		notify("Создано ×%d: %s" % [made * int(r["n"]), Items.item_name(r["out"])])
 
 func _refresh_inv_panel() -> void:
 	for i in 36:
-		_fill_slot(inv_buttons[i], player.inv[i])
-		var st: StyleBoxFlat = inv_buttons[i].get_theme_stylebox("panel")
-		st.border_color = Color(0.4, 1, 0.5) if i == swap_from else Color(1, 1, 1, 0.25)
-	for c in craft_list.get_children(): c.queue_free()
-	var near_fire: bool = _near_station("campfire")
-	var cat := ""
-	var cats := []
+		_fill_slot(inv_buttons[i], player.inv[i], true)
+		inv_buttons[i].add_theme_stylebox_override("panel", UiTheme.make_slot_style(i == swap_from, false, i < 9))
+	if _m20_craft_cat_bar:
+		for b in _m20_craft_cat_bar.get_children():
+			if b is Button: UiTheme.style_tab_btn(b as Button, (b as Button).text == _m20_craft_cat)
+	for c in craft_list.get_children():
+		craft_list.remove_child(c); c.queue_free()
+	var shown := 0
 	for r in Items.RECIPES:
-		if not r["cat"] in cats: cats.append(r["cat"])
-	var sorted_recipes := []
-	for c in cats:
-		for r in Items.RECIPES:
-			if r["cat"] == c: sorted_recipes.append(r)
-	for r in sorted_recipes:
-		if r["cat"] != cat:
-			cat = r["cat"]
-			var cl := Label.new(); cl.text = cat
-			cl.add_theme_font_size_override("font_size", 18); cl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55))
-			craft_list.add_child(cl)
-		var row := HBoxContainer.new()
-		var b := Button.new()
-		var station: String = r.get("station", "")
-		var rs: String = r.get("research", "")
-		var unlocked: bool = world.is_unlocked(rs)
-		var tool_ok: bool = not r.has("tool") or Items.has_tool(player, r["tool"])   # --- M18 boats: any axe of the family
-		var can: bool = unlocked and tool_ok and player.has_cost(r["cost"]) and (station == "" or _near_station(station))
-		b.text = "Создать"
-		b.disabled = not can
-		b.custom_minimum_size = Vector2(90, 0)
-		b.pressed.connect(_craft.bind(r))
-		var ic := TextureRect.new(); ic.texture = Items.icon(r["out"])
-		ic.custom_minimum_size = Vector2(34, 34); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		row.add_child(ic)
-		var l := Label.new()
-		l.text = "%s ×%d  ←  %s%s" % [Items.item_name(r["out"]), r["n"], Items.cost_text(r["cost"]), Items.station_text(station) + ("  [нужен: %s]" % Items.item_name(r["tool"]) if r.has("tool") else "") + ("" if unlocked else "  [нужно исследование: %s]" % Items.research_name(rs))]
-		var ds18: String = str(Items.ITEMS.get(r["out"], {}).get("desc", ""))   # --- M18 boats: what the item is for
-		if ds18 != "": l.text += "\n" + ds18
-		l.add_theme_font_size_override("font_size", 14)
-		l.modulate = Color.WHITE if can else Color(1, 1, 1, 0.55)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b); row.add_child(l)
-		craft_list.add_child(row)
+		if _m20_craft_cat != "Все" and str(r["cat"]) != _m20_craft_cat: continue
+		if _m20_craft_search != "":
+			var hay := Items.item_name(r["out"]).to_lower() + " " + str(r["cat"]).to_lower()
+			for k in r["cost"]: hay += " " + Items.item_name(k).to_lower()
+			if not hay.contains(_m20_craft_search): continue
+		craft_list.add_child(_m20_recipe_card(r))
+		shown += 1
+	if shown == 0:
+		var empty_l := Label.new(); empty_l.text = "Ничего не найдено"
+		empty_l.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+		craft_list.add_child(empty_l)
 	var names := []
 	for id in Game.players: names.append(Game.players[id]["name"])
 	players_label.text = "Игроки: " + ", ".join(names)
@@ -439,6 +983,7 @@ func _near_station(kind: String) -> bool:
 func _craft(r: Dictionary) -> void:
 	if r.get("station", "") != "" and not _near_station(r["station"]): return
 	if r.has("tool") and not Items.has_tool(player, r["tool"]): return   # --- M18 boats
+	if not world.is_unlocked(r.get("research", "")): return
 	if not player.pay(r["cost"]): return
 	Game.sfx("craft", null, -6.0)
 	var left: int = player.add_item(r["out"], r["n"])
@@ -448,40 +993,98 @@ func _craft(r: Dictionary) -> void:
 		player.add_item("cup", int(r["cost"]["cup_fresh"]))
 	notify("Создано: %s" % Items.item_name(r["out"]))
 	if left > 0: notify("Инвентарь полон!")
-	_refresh_inv_panel()
+	refresh_inventory()
+
+# ------------------------------------------------------------------ M20 build menu (categories + preview)
+const M20_BUILD_CATS := {
+	"Плот и корпус": ["foundation", "plank_hull", "hull_bow", "hull_stern", "outrigger", "sail", "big_sail", "helm", "anchor", "motor", "net"],
+	"Постройки": ["floor", "wall", "wall_window", "wall_door", "door", "railing", "stairs", "roof", "torch", "lantern", "bed", "trophy_mount"],
+	"Станции": ["campfire", "spit_roast", "smoker", "clay_pot", "drying_rack", "desalinator", "rain_catcher", "smelter", "research_table", "chest", "crop_plot", "fish_trap", "crab_trap"],
+	"Камень": ["stone_floor", "stone_wall", "stone_wall_window", "stone_wall_door"],
+}
 
 var build_buttons := {}
 func _refresh_build_menu() -> void:
+	if _m20_build_cat_bar:
+		for b in _m20_build_cat_bar.get_children():
+			if b is Button: UiTheme.style_tab_btn(b as Button, (b as Button).text == _m20_build_cat)
+	var allowed: Array = M20_BUILD_CATS.get(_m20_build_cat, [])
 	for kind in build_buttons:
 		var def: Dictionary = Items.PIECES[kind]
 		var rs: String = def.get("research", "")
 		var b: Button = build_buttons[kind]
+		var show_cat: bool = _m20_build_cat == "Все" or kind in allowed
+		b.visible = show_cat
 		var ok: bool = world.is_unlocked(rs)
+		var afford: bool = ok and player != null and player.has_cost(def["cost"])
 		b.disabled = not ok
-		b.text = "%s\n%s" % [def["name"], Items.cost_text(def["cost"]) if ok else "Нужно исследование: " + Items.research_name(rs)]
+		b.text = "%s\n%s" % [def["name"], Items.cost_text(def["cost"]) if ok else "Исследование: " + Items.research_name(rs)]
+		if not ok:
+			b.modulate = Color(0.7, 0.68, 0.65, 0.72)
+		elif afford:
+			b.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			b.add_theme_stylebox_override("normal", UiTheme._flat(Color(0.18, 0.24, 0.16, 0.92), UiTheme.OK_GREEN, 1, 7, 10, 6, 1))
+		else:
+			b.modulate = Color(0.92, 0.86, 0.80, 0.92)
+			b.remove_theme_stylebox_override("normal")
+	_m20_update_build_preview(_m20_build_hover if _m20_build_hover != "" else (player.build_kind if player else "foundation"))
 	m17_fit_build_menu()   # --- M17 review
 
-# --- M17 review: the build grid scrolls when the window is too short for it (no stretch mode: the UI is laid out in
-# pixels, and 10 rows of pieces + the help line need ~820 px), and the window is centred on its real height.
+func _m20_update_build_preview(kind: String) -> void:
+	if not Items.PIECES.has(kind) or _m20_build_preview_title == null: return
+	var def: Dictionary = Items.PIECES[kind]
+	_m20_build_preview_icon.texture = Items.icon("piece_" + kind)
+	var rs: String = def.get("research", "")
+	var ok: bool = world == null or world.is_unlocked(rs)
+	_m20_build_preview_title.text = "%s   (прочность %d)" % [def["name"], int(def.get("hp", 80))]
+	var parts := PackedStringArray()
+	var cost: Dictionary = def["cost"]
+	for k in cost:
+		var have: int = player.count(k) if player else 0
+		parts.append("%s %d/%d" % [Items.item_name(k), have, int(cost[k])])
+	var info := "Материалы: " + ", ".join(parts)
+	if not ok: info += "  •  Нужно исследование: " + Items.research_name(rs)
+	elif def.get("raft_only", false): info += "  •  Только на плоту"
+	elif def.get("free", false): info += "  •  Можно ставить на земле/дне"
+	_m20_build_preview_info.text = info
+
+# --- M17 review / M20 UI: the build grid scrolls on short windows while keeping preview & categories visible
 var _m17_build_scroll: ScrollContainer = null
 func m17_fit_build_menu(view_h := -1.0) -> void:
 	if _m17_build_scroll == null or _m17_build_scroll.get_child_count() == 0: return
 	var vh: float = view_h if view_h > 0.0 else get_viewport().get_visible_rect().size.y
+	var vw: float = get_viewport().get_visible_rect().size.x if root.is_inside_tree() else 1600.0
 	var g: Control = _m17_build_scroll.get_child(0)
 	var need: float = g.get_combined_minimum_size().y
-	_m17_build_scroll.custom_minimum_size = Vector2(0.0, clampf(vh - 150.0, minf(200.0, need), need))
+	var fr := m19_free_rect()
+	var max_scroll_h: float = (vh - 225.0) if view_h > 0.0 else (fr.size.y - 220.0)
+	_m17_build_scroll.custom_minimum_size = Vector2(0.0, clampf(max_scroll_h, minf(160.0, need), need))
 	var ms: Vector2 = build_panel.get_combined_minimum_size()
-	var w: float = maxf(ms.x, 1010.0)
-	_place(build_panel, 0.5, 0.5, -w / 2.0, -ms.y / 2.0, w, ms.y)
+	var w: float = minf(maxf(ms.x, 1020.0), vw - 32.0)
+	var h: float = minf(ms.y, fr.size.y if view_h <= 0.0 and fr.size.y >= 260.0 else vh - 20.0)
+	var top := clampf((vh - h) * 0.5, fr.position.y, maxf(fr.end.y - h, fr.position.y)) if view_h <= 0.0 and fr.size.y >= 260.0 else (vh - h) * 0.5
+	_place(build_panel, 0.5, 0.0, -w / 2.0, maxf(top, 8.0), w, h)
 
 func _make_build_menu() -> void:
-	build_panel = _window("Строительство (молоток)", Vector2(1010, 800))
-	var g := GridContainer.new(); g.columns = 4   # --- M17 cooking: 4 columns so the longer list (39 pieces) fits a 900 px screen
-	g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8)
-	_m17_build_scroll = ScrollContainer.new()   # --- M17 review: scrolls on short windows (m17_fit_build_menu)
+	build_panel = _window("Строительство (молоток)", Vector2(1040, 760))
+	var v: VBoxContainer = build_panel.get_node("V")
+	_m20_build_cat_bar = HFlowContainer.new()
+	_m20_build_cat_bar.add_theme_constant_override("h_separation", 6)
+	v.add_child(_m20_build_cat_bar)
+	for c in ["Все", "Плот и корпус", "Постройки", "Станции", "Камень"]:
+		var cb := Button.new(); cb.text = c
+		cb.add_theme_font_size_override("font_size", 13)
+		cb.pressed.connect(func():
+			_m20_build_cat = c
+			_refresh_build_menu())
+		_m20_build_cat_bar.add_child(cb)
+
+	_m20_build_grid = GridContainer.new(); _m20_build_grid.columns = 4
+	_m20_build_grid.add_theme_constant_override("h_separation", 8); _m20_build_grid.add_theme_constant_override("v_separation", 8)
+	_m17_build_scroll = ScrollContainer.new()
 	_m17_build_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_m17_build_scroll.add_child(g)
-	build_panel.get_node("V").add_child(_m17_build_scroll)
+	_m17_build_scroll.add_child(_m20_build_grid)
+	v.add_child(_m17_build_scroll)
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	for kind in Items.BUILD_ORDER:
 		var def: Dictionary = Items.PIECES[kind]
@@ -489,35 +1092,89 @@ func _make_build_menu() -> void:
 		b.text = "%s\n%s" % [def["name"], Items.cost_text(def["cost"])]
 		b.icon = Items.icon("piece_" + kind)
 		b.expand_icon = false
-		b.add_theme_constant_override("icon_max_width", 52)
+		b.add_theme_constant_override("icon_max_width", 46)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD
-		b.custom_minimum_size = Vector2(235, 64)
-		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(232, 60)
+		b.add_theme_font_size_override("font_size", 12)
 		build_buttons[kind] = b
+		b.mouse_entered.connect(func():
+			_m20_build_hover = kind
+			_m20_update_build_preview(kind))
 		b.pressed.connect(func():
 			player.build_kind = kind
 			_set_menu(build_panel, false))
-		g.add_child(b)
-	var t := Label.new()
-	t.text = "Основание ставится на воду рядом с плотом (или на землю — так начинается база на острове). Пол — над головой, стены — по краям клетки."
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD; t.custom_minimum_size = Vector2(940, 0)   # --- M17 cooking
-	t.add_theme_font_size_override("font_size", 13)
-	build_panel.get_node("V").add_child(t)
+		_m20_build_grid.add_child(b)
 
+	# --- M20 UI: preview footer card
+	var prev := PanelContainer.new()
+	prev.add_theme_stylebox_override("panel", UiTheme.make_card_style(UiTheme.BORDER_GOLD))
+	v.add_child(prev)
+	var ph := HBoxContainer.new(); ph.add_theme_constant_override("separation", 12)
+	prev.add_child(ph)
+	_m20_build_preview_icon = TextureRect.new()
+	_m20_build_preview_icon.custom_minimum_size = Vector2(48, 48)
+	_m20_build_preview_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_m20_build_preview_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ph.add_child(_m20_build_preview_icon)
+	var pv := VBoxContainer.new(); pv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ph.add_child(pv)
+	_m20_build_preview_title = Label.new()
+	_m20_build_preview_title.add_theme_font_size_override("font_size", 15)
+	_m20_build_preview_title.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	pv.add_child(_m20_build_preview_title)
+	_m20_build_preview_info = Label.new()
+	_m20_build_preview_info.add_theme_font_size_override("font_size", 12)
+	_m20_build_preview_info.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	_m20_build_preview_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pv.add_child(_m20_build_preview_info)
+
+# ------------------------------------------------------------------ M20 chest window (grid + drag & drop)
 func _make_chest() -> void:
-	chest_panel = _window("Сундук", Vector2(820, 520))
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20)
+	chest_panel = _window("Сундук", Vector2(940, 400))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 18)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	chest_panel.get_node("V").add_child(h)
-	var a := VBoxContainer.new(); a.custom_minimum_size = Vector2(380, 420)
-	var b := VBoxContainer.new(); b.custom_minimum_size = Vector2(380, 420)
+
+	var a := VBoxContainer.new(); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a.add_theme_constant_override("separation", 6)
+	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6)
 	h.add_child(a); h.add_child(b)
-	var la := Label.new(); la.text = "В сундуке (нажмите, чтобы взять)"; a.add_child(la)
-	var lb := Label.new(); lb.text = "У вас (нажмите, чтобы положить)"; b.add_child(lb)
-	var sa := ScrollContainer.new(); sa.size_flags_vertical = Control.SIZE_EXPAND_FILL; a.add_child(sa)
-	var sb := ScrollContainer.new(); sb.size_flags_vertical = Control.SIZE_EXPAND_FILL; b.add_child(sb)
-	chest_list = VBoxContainer.new(); sa.add_child(chest_list)
-	chest_inv = VBoxContainer.new(); sb.add_child(chest_inv)
+
+	var ah := HBoxContainer.new()
+	var la := Label.new(); la.text = "В сундуке (нажмите или перетащите)"; la.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	la.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	ah.add_child(la)
+	var take_all := Button.new(); take_all.text = "Забрать всё"; take_all.add_theme_font_size_override("font_size", 12)
+	UiTheme.style_primary_btn(take_all)
+	take_all.pressed.connect(_m20_chest_take_all)
+	ah.add_child(take_all)
+	a.add_child(ah)
+
+	var sa := ScrollContainer.new(); sa.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sa.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	a.add_child(sa)
+	_m20_chest_grid = GridContainer.new(); _m20_chest_grid.columns = 5
+	_m20_chest_grid.add_theme_constant_override("h_separation", 5); _m20_chest_grid.add_theme_constant_override("v_separation", 5)
+	sa.add_child(_m20_chest_grid)
+	chest_list = VBoxContainer.new(); chest_list.visible = false; a.add_child(chest_list)   # legacy ref kept
+
+	var lb := Label.new(); lb.text = "Ваш инвентарь (Shift+клик / ПКМ / перетащить)"
+	lb.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	b.add_child(lb)
+	_m20_chest_inv_grid = GridContainer.new(); _m20_chest_inv_grid.columns = 9
+	_m20_chest_inv_grid.add_theme_constant_override("h_separation", 4); _m20_chest_inv_grid.add_theme_constant_override("v_separation", 4)
+	b.add_child(_m20_chest_inv_grid)
+	for i in 36:
+		var sl := _slot_panel(i, i < 9, "inv")
+		sl.mouse_filter = Control.MOUSE_FILTER_STOP
+		sl.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed:
+				if ev.button_index == MOUSE_BUTTON_RIGHT or (ev.button_index == MOUSE_BUTTON_LEFT and ev.shift_pressed):
+					_put_in_chest(i))
+		_m20_chest_inv_grid.add_child(sl)
+		_m20_chest_inv_slots.append(sl)
+	chest_inv = VBoxContainer.new(); chest_inv.visible = false; b.add_child(chest_inv)
 
 func open_chest(sid: int, k: String) -> void:
 	chest_ref = {"sid": sid, "key": k}
@@ -529,22 +1186,39 @@ func _chest_items() -> Dictionary:
 	if s == null or not s.pieces.has(chest_ref["key"]): return {}
 	return s.pieces[chest_ref["key"]]["data"].get("items", {})
 
-func _refresh_chest() -> void:
-	for c in chest_list.get_children(): c.queue_free()
-	for c in chest_inv.get_children(): c.queue_free()
-	var items := _chest_items()
+func _m20_chest_take_all() -> void:
+	if chest_ref.is_empty(): return
+	var items := _chest_items().duplicate()
 	for id in items:
-		var b := Button.new(); b.text = "%s ×%d" % [Items.item_name(id), int(items[id])]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.pressed.connect(func(): world.rq_interact.rpc_id(1, chest_ref["sid"], chest_ref["key"], "chest_take", [id, int(items[id])]))
-		chest_list.add_child(b)
-	for i in player.inv.size():
-		var s = player.inv[i]
-		if s == null: continue
-		var b := Button.new(); b.text = "%s ×%d" % [Items.item_name(s["id"]), s["n"]]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.pressed.connect(_put_in_chest.bind(i))
-		chest_inv.add_child(b)
+		var cnt := int(items[id])
+		if cnt > 0: world.rq_interact.rpc_id(1, chest_ref["sid"], chest_ref["key"], "chest_take", [id, cnt])
+
+func _refresh_chest() -> void:
+	for c in _m20_chest_grid.get_children(): c.queue_free()
+	var items := _chest_items()
+	var idx := 0
+	for id in items:
+		var cnt := int(items[id])
+		if cnt <= 0: continue
+		var sl := _slot_panel(idx, false, "chest")
+		_fill_slot(sl, {"id": id, "n": cnt}, false)
+		sl.mouse_filter = Control.MOUSE_FILTER_STOP
+		var take_id := str(id)
+		sl.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and (ev.button_index == MOUSE_BUTTON_LEFT or ev.button_index == MOUSE_BUTTON_RIGHT):
+				world.rq_interact.rpc_id(1, chest_ref["sid"], chest_ref["key"], "chest_take", [take_id, cnt]))
+		_m20_chest_grid.add_child(sl)
+		idx += 1
+	# add empty drop-target slots so dragging from inventory into chest always has targets
+	var pad := maxi(15 - idx, 3)
+	for _k in pad:
+		var es := _slot_panel(idx, false, "chest")
+		_fill_slot(es, null, false)
+		es.mouse_filter = Control.MOUSE_FILTER_STOP
+		_m20_chest_grid.add_child(es)
+		idx += 1
+	for i in 36:
+		_fill_slot(_m20_chest_inv_slots[i], player.inv[i], true)
 
 func _put_in_chest(i: int) -> void:
 	var s = player.inv[i]
@@ -554,52 +1228,416 @@ func _put_in_chest(i: int) -> void:
 	player._on_inv_changed()
 	_refresh_chest()
 
+# ------------------------------------------------------------------ M20 station windows (campfire, spit, smoker, smelter, etc.)
+func _m20_make_station() -> void:
+	station_panel = _window("Станция", Vector2(760, 520))
+	station_title_lbl = station_panel.get_node("V/Header/Title")
+	station_body = VBoxContainer.new()
+	station_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	station_body.add_theme_constant_override("separation", 10)
+	station_panel.get_node("V").add_child(station_body)
+
+func m20_open_station(sid: int, k: String) -> void:
+	var s: Structure = world.structures.get(sid)
+	if s == null or not s.pieces.has(k): return
+	station_ref = {"sid": sid, "key": k}
+	var kind: String = str(s.pieces[k]["kind"])
+	station_title_lbl.text = str(Items.PIECES.get(kind, {}).get("name", kind))
+	_m20_station_acc = 0.0
+	_set_menu(station_panel, true)
+	_m20_refresh_station()
+
+func m20_on_piece_updated(sid: int, k: String) -> void:
+	if chest_panel != null and chest_panel.visible and int(chest_ref.get("sid", -1)) == sid and str(chest_ref.get("key", "")) == k:
+		var s: Structure = world.structures.get(sid)
+		if s == null or not s.pieces.has(k): _set_menu(chest_panel, false)
+		else: _refresh_chest()
+	if station_panel != null and station_panel.visible and int(station_ref.get("sid", -1)) == sid and str(station_ref.get("key", "")) == k:
+		var s2: Structure = world.structures.get(sid)
+		if s2 == null or not s2.pieces.has(k): _set_menu(station_panel, false)
+		else: _m20_refresh_station()
+
+func _m20_station_piece() -> Dictionary:
+	if station_ref.is_empty() or world == null: return {}
+	var s: Structure = world.structures.get(int(station_ref.get("sid", -1)))
+	if s == null or not s.pieces.has(str(station_ref.get("key", ""))): return {}
+	return s.pieces[str(station_ref["key"])]
+
+func _m20_station_quick_put(inv_i: int) -> bool:
+	var pc := _m20_station_piece()
+	if pc.is_empty(): return false
+	var kind: String = str(pc["kind"])
+	var s = player.inv[inv_i]
+	if s == null: return false
+	var id: String = str(s["id"])
+	if kind in ["spit_roast", "smoker"]:
+		if Structure.M17_FUEL.has(id): return _m20_station_put_from_slot(inv_i, true)
+		if Structure.m17_accepts(kind, id): return _m20_station_put_from_slot(inv_i, false)
+	elif kind == "drying_rack" and id in ["raw_meat", "raw_fish", "raw_shark"]:
+		return _m20_station_put_from_slot(inv_i, false)
+	elif kind == "desalinator" and id == "cup_salt":
+		return _m20_station_put_from_slot(inv_i, false)
+	elif kind == "motor" and id == "wood":
+		return _m20_station_put_from_slot(inv_i, true)
+	elif kind == "crop_plot" and id == "seeds":
+		return _m20_station_put_from_slot(inv_i, false)
+	return false
+
+func _m20_station_put_from_slot(inv_i: int, as_fuel: bool) -> bool:
+	var pc := _m20_station_piece()
+	if pc.is_empty() or inv_i < 0 or inv_i >= player.inv.size() or player.inv[inv_i] == null: return false
+	var kind: String = str(pc["kind"])
+	var sid := int(station_ref["sid"]); var k := str(station_ref["key"])
+	var id: String = str(player.inv[inv_i]["id"])
+	if kind in ["spit_roast", "smoker"]:
+		if as_fuel and Structure.M17_FUEL.has(id):
+			if Structure.m17_fuel_left(pc["data"], Game.now()) > Structure.M17_FUEL_MAX - 5.0:
+				notify("Огонь уже на максимуме"); return false
+			player.remove_item(id, 1)
+			world.rq_m17_cook.rpc_id(1, sid, k, "m17_fuel", id)
+			return true
+		if not as_fuel and Structure.m17_accepts(kind, id):
+			player.remove_item(id, 1)
+			world.rq_m17_cook.rpc_id(1, sid, k, "m17_put", id)
+			return true
+	elif kind == "drying_rack" and id in ["raw_meat", "raw_fish", "raw_shark"] and str(pc["data"].get("item", "")) == "":
+		player.remove_item(id, 1)
+		world.rq_interact.rpc_id(1, sid, k, "dry_put", id)
+		return true
+	elif kind == "desalinator" and id == "cup_salt" and float(pc["data"].get("t0", -1.0)) < 0.0:
+		player.remove_item(id, 1)
+		world.rq_interact.rpc_id(1, sid, k, "desal_put", null)
+		return true
+	elif kind == "motor" and id == "wood" and float(pc["data"].get("fuel", 0.0)) <= 860.0:
+		player.remove_item(id, 1)
+		world.rq_interact.rpc_id(1, sid, k, "fuel", null)
+		return true
+	elif kind == "crop_plot" and id == "seeds" and float(pc["data"].get("planted", -1.0)) < 0.0:
+		player.remove_item(id, 1)
+		world.rq_interact.rpc_id(1, sid, k, "plant", null)
+		return true
+	return false
+
+func _m20_refresh_station() -> void:
+	if station_body == null: return
+	for c in station_body.get_children(): c.queue_free()
+	var pc := _m20_station_piece()
+	if pc.is_empty():
+		_set_menu(station_panel, false)
+		return
+	var kind: String = str(pc["kind"])
+	var data: Dictionary = pc["data"]
+	var sid := int(station_ref["sid"]); var k := str(station_ref["key"])
+	var now_t := Game.now()
+
+	# Craft-based stations (campfire, smelter, clay_pot)
+	if kind in ["campfire", "smelter", "clay_pot"]:
+		var tip := Label.new()
+		tip.text = "Рецепты этой станции (ингредиенты берутся из вашего инвентаря):"
+		tip.add_theme_font_size_override("font_size", 13)
+		tip.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+		station_body.add_child(tip)
+		var sc := ScrollContainer.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		station_body.add_child(sc)
+		var lst := VBoxContainer.new(); lst.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lst.add_theme_constant_override("separation", 6)
+		sc.add_child(lst)
+		for r in Items.RECIPES:
+			if str(r.get("station", "")) == kind:
+				lst.add_child(_m20_recipe_card(r))
+		return
+
+	# Spit roast & Smoker: fuel gauge + slots + progress bars + drag targets
+	if kind in ["spit_roast", "smoker"]:
+		var fuel_left := Structure.m17_fuel_left(data, now_t)
+		var fcard := PanelContainer.new(); fcard.add_theme_stylebox_override("panel", UiTheme.make_card_style(Color(1.0, 0.56, 0.22)))
+		station_body.add_child(fcard)
+		var fv := VBoxContainer.new(); fv.add_theme_constant_override("separation", 6)
+		fcard.add_child(fv)
+		var fh := HBoxContainer.new()
+		var fl := Label.new()
+		fl.text = ("Огонь горит: %s" % Structure._m17_clock(fuel_left)) if fuel_left > 0.0 else "Огонь не горит — подбросьте топливо"
+		fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fl.add_theme_color_override("font_color", UiTheme.WARN_AMBER if fuel_left > 0.0 else UiTheme.TEXT_MUTED)
+		fh.add_child(fl)
+		for fid in Structure.M17_FUEL_ORDER:
+			var cnt: int = player.count(fid)
+			var fb := Button.new()
+			fb.text = "+ %s (%d)" % [Items.item_name(fid), cnt]
+			fb.add_theme_font_size_override("font_size", 12)
+			fb.disabled = cnt <= 0 or fuel_left > Structure.M17_FUEL_MAX - 5.0
+			var fitem := str(fid)
+			fb.pressed.connect(func():
+				if player.count(fitem) > 0:
+					player.remove_item(fitem, 1)
+					world.rq_m17_cook.rpc_id(1, sid, k, "m17_fuel", fitem))
+			fh.add_child(fb)
+		fv.add_child(fh)
+		var fpb := ProgressBar.new(); fpb.max_value = Structure.M17_FUEL_MAX; fpb.value = fuel_left; fpb.show_percentage = false
+		fpb.custom_minimum_size = Vector2(0, 12)
+		var fst := StyleBoxFlat.new(); fst.bg_color = Color(0.95, 0.48, 0.16); fst.set_corner_radius_all(4)
+		fpb.add_theme_stylebox_override("fill", fst)
+		fv.add_child(fpb)
+
+		var shdr := HBoxContainer.new()
+		var slbl := Label.new(); slbl.text = "Слоты готовки (перетащите сырую еду или нажмите кнопку)"; slbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slbl.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+		shdr.add_child(slbl)
+		var take_b := Button.new(); take_b.text = "Снять готовое"
+		UiTheme.style_primary_btn(take_b)
+		var ready_cnt := 0
+		var slots_arr: Array = Structure._m17_slots(data)
+		var nslots: int = int(Structure.M17_COOKERS[kind])
+		var slot_row := HBoxContainer.new(); slot_row.add_theme_constant_override("separation", 10)
+		for si in nslots:
+			var sl_data: Dictionary = slots_arr[si] if si < slots_arr.size() and slots_arr[si] is Dictionary else {}
+			var scard := PanelContainer.new(); scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scard.add_theme_stylebox_override("panel", UiTheme.make_card_style())
+			var sv := VBoxContainer.new(); sv.add_theme_constant_override("separation", 4); sv.alignment = BoxContainer.ALIGNMENT_CENTER
+			scard.add_child(sv)
+			var slot_box := _slot_panel(si, false, "station_food")
+			slot_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			slot_box.mouse_filter = Control.MOUSE_FILTER_STOP
+			if sl_data.is_empty():
+				_fill_slot(slot_box, null, false)
+				sv.add_child(slot_box)
+				var el := Label.new(); el.text = "Пусто"; el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				el.add_theme_font_size_override("font_size", 12); el.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+				sv.add_child(el)
+			else:
+				var it_id := str(sl_data.get("id", ""))
+				var pr := Structure.m17_progress(data, sl_data, now_t)
+				var st := Structure.m17_stage(kind, sl_data, pr)
+				var res := Structure.m17_result(kind, it_id, st) if st >= 1 else [it_id, 1]
+				_fill_slot(slot_box, {"id": str(res[0]), "n": int(res[1])}, false)
+				sv.add_child(slot_box)
+				var ck: Array = Structure.M17_COOK.get(it_id, ["", 30.0])
+				var need: float = Structure.M17_SMOKE_T if kind == "smoker" else float(ck[1])
+				var pb := ProgressBar.new(); pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 10)
+				pb.max_value = 1.0; pb.value = clampf(pr / maxf(need, 1.0), 0.0, 1.0)
+				var pbf := StyleBoxFlat.new(); pbf.set_corner_radius_all(3)
+				var st_lbl := Label.new(); st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; st_lbl.add_theme_font_size_override("font_size", 12)
+				if st == 2:
+					pbf.bg_color = UiTheme.ERR_RED; st_lbl.text = "Подгорело!"; st_lbl.add_theme_color_override("font_color", UiTheme.ERR_RED); ready_cnt += 1
+				elif st == 1:
+					pbf.bg_color = UiTheme.OK_GREEN; st_lbl.text = "Готово!"; st_lbl.add_theme_color_override("font_color", UiTheme.OK_GREEN); ready_cnt += 1
+				else:
+					pbf.bg_color = UiTheme.WARN_AMBER; st_lbl.text = "%d%%" % int(pb.value * 100.0); st_lbl.add_theme_color_override("font_color", UiTheme.TEXT_CREAM)
+				pb.add_theme_stylebox_override("fill", pbf)
+				sv.add_child(pb); sv.add_child(st_lbl)
+			slot_row.add_child(scard)
+		take_b.disabled = ready_cnt == 0
+		take_b.pressed.connect(func(): world.rq_m17_cook.rpc_id(1, sid, k, "m17_take", ""))
+		shdr.add_child(take_b)
+		station_body.add_child(shdr)
+		station_body.add_child(slot_row)
+
+		# Quick-add raw food buttons + compact inventory drag strip
+		var pool: Dictionary = Structure.M17_COOK if kind == "spit_roast" else Structure.M17_SMOKE
+		var add_row := HFlowContainer.new(); add_row.add_theme_constant_override("h_separation", 6)
+		for rid in pool:
+			var rcnt: int = player.count(rid)
+			if rcnt <= 0: continue
+			var ab := Button.new(); ab.text = "+ %s (%d)" % [Items.item_name(rid), rcnt]
+			ab.add_theme_font_size_override("font_size", 12)
+			var ritem := str(rid)
+			ab.pressed.connect(func():
+				if player.count(ritem) > 0:
+					player.remove_item(ritem, 1)
+					world.rq_m17_cook.rpc_id(1, sid, k, "m17_put", ritem))
+			add_row.add_child(ab)
+		if add_row.get_child_count() > 0: station_body.add_child(add_row)
+		_m20_add_station_inv_strip()
+		return
+
+	# Other single-progress stations (drying_rack, desalinator, rain_catcher, crop_plot, motor, traps)
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", UiTheme.make_card_style(UiTheme.BORDER_GOLD))
+	station_body.add_child(card)
+	var cv := VBoxContainer.new(); cv.add_theme_constant_override("separation", 10)
+	card.add_child(cv)
+	var pb := ProgressBar.new(); pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 16); pb.max_value = 1.0
+	var info_l := Label.new(); info_l.add_theme_font_size_override("font_size", 15)
+	var act_row := HBoxContainer.new(); act_row.add_theme_constant_override("separation", 10)
+	match kind:
+		"drying_rack":
+			var dk := str(data.get("item", ""))
+			if dk == "":
+				info_l.text = "Пусто — повесьте сырое мясо или рыбу"
+				pb.value = 0.0
+				for r in ["raw_meat", "raw_fish", "raw_shark"]:
+					if player.count(r) > 0:
+						var b := Button.new(); b.text = "Повесить: %s" % Items.item_name(r)
+						UiTheme.style_primary_btn(b)
+						var rid := str(r)
+						b.pressed.connect(func():
+							if player.count(rid) > 0:
+								player.remove_item(rid, 1)
+								world.rq_interact.rpc_id(1, sid, k, "dry_put", rid))
+						act_row.add_child(b)
+			else:
+				var p01 := clampf((now_t - float(data.get("t0", 0.0))) / 90.0, 0.0, 1.0)
+				pb.value = p01
+				info_l.text = ("%s: готово!" % Items.item_name(dk)) if p01 >= 1.0 else ("Вялится %s: %d%%" % [Items.item_name(dk), int(p01 * 100.0)])
+				var tb := Button.new(); tb.text = "Снять вяленое"; tb.disabled = p01 < 1.0
+				if p01 >= 1.0: UiTheme.style_primary_btn(tb)
+				tb.pressed.connect(func(): world.rq_interact.rpc_id(1, sid, k, "dry_take", null))
+				act_row.add_child(tb)
+		"desalinator":
+			var t0 := float(data.get("t0", -1.0))
+			if t0 < 0.0:
+				pb.value = 0.0; info_l.text = "Пусто — залейте кружку солёной воды (есть: %d)" % player.count("cup_salt")
+				var b := Button.new(); b.text = "Залить солёную воду"; b.disabled = player.count("cup_salt") <= 0
+				if not b.disabled: UiTheme.style_primary_btn(b)
+				b.pressed.connect(func():
+					if player.count("cup_salt") > 0:
+						player.remove_item("cup_salt", 1)
+						world.rq_interact.rpc_id(1, sid, k, "desal_put", null))
+				act_row.add_child(b)
+			else:
+				var p01 := clampf((now_t - t0) / 25.0, 0.0, 1.0)
+				pb.value = p01
+				info_l.text = "Пресная вода готова!" if p01 >= 1.0 else ("Опресняется… %d%%" % int(p01 * 100.0))
+				var tb := Button.new(); tb.text = "Забрать пресную воду"; tb.disabled = p01 < 1.0
+				if p01 >= 1.0: UiTheme.style_primary_btn(tb)
+				tb.pressed.connect(func(): world.rq_interact.rpc_id(1, sid, k, "desal_take", null))
+				act_row.add_child(tb)
+		"rain_catcher":
+			var wl := float(data.get("water", 0.0))
+			pb.value = clampf(wl / 4.0, 0.0, 1.0)
+			info_l.text = "Собрано дождевой воды: %d / 4 порций" % int(wl)
+			var tb := Button.new(); tb.text = "Набрать в кружку (есть кружек: %d)" % player.count("cup")
+			tb.disabled = wl < 1.0 or player.count("cup") <= 0
+			if not tb.disabled: UiTheme.style_primary_btn(tb)
+			tb.pressed.connect(func():
+				if player.count("cup") > 0:
+					player.remove_item("cup", 1)
+					world.rq_interact.rpc_id(1, sid, k, "rain_take", null))
+			act_row.add_child(tb)
+		"crop_plot":
+			var pl := float(data.get("planted", -1.0))
+			if pl < 0.0:
+				pb.value = 0.0; info_l.text = "Грядка пуста — посадите семена (есть: %d)" % player.count("seeds")
+				var b := Button.new(); b.text = "Посадить семена"; b.disabled = player.count("seeds") <= 0
+				if not b.disabled: UiTheme.style_primary_btn(b)
+				b.pressed.connect(func():
+					if player.count("seeds") > 0:
+						player.remove_item("seeds", 1)
+						world.rq_interact.rpc_id(1, sid, k, "plant", null))
+				act_row.add_child(b)
+			else:
+				var p01 := clampf(Structure.crop_progress(data), 0.0, 1.0)
+				pb.value = p01
+				info_l.text = "Урожай созрел!" if p01 >= 1.0 else ("Растёт… %d%%" % int(p01 * 100.0))
+				var tb := Button.new(); tb.text = "Собрать урожай"; tb.disabled = p01 < 1.0
+				if p01 >= 1.0: UiTheme.style_primary_btn(tb)
+				tb.pressed.connect(func(): world.rq_interact.rpc_id(1, sid, k, "harvest", null))
+				act_row.add_child(tb)
+		"motor":
+			var fl := float(data.get("fuel", 0.0))
+			pb.value = clampf(fl / 900.0, 0.0, 1.0)
+			info_l.text = "Топливо мотора: %d / 900 с" % int(fl)
+			var b := Button.new(); b.text = "Заправить (+1 доска, есть: %d)" % player.count("wood")
+			b.disabled = fl > 860.0 or player.count("wood") <= 0
+			if not b.disabled: UiTheme.style_primary_btn(b)
+			b.pressed.connect(func():
+				if player.count("wood") > 0:
+					player.remove_item("wood", 1)
+					world.rq_interact.rpc_id(1, sid, k, "fuel", null))
+			act_row.add_child(b)
+		"fish_trap", "crab_trap":
+			var n := int(data.get("n", 0))
+			var bait := int(data.get("bait", 0))
+			pb.value = clampf(float(n) / float(Structure.M17_TRAP_MAX), 0.0, 1.0)
+			info_l.text = "Улов: %d / %d  •  Приманка: %d / %d" % [n, Structure.M17_TRAP_MAX, bait, Structure.M17_BAIT_MAX]
+			var tb := Button.new(); tb.text = "Забрать улов"; tb.disabled = n <= 0
+			if not tb.disabled: UiTheme.style_primary_btn(tb)
+			tb.pressed.connect(func(): world.rq_m17_cook.rpc_id(1, sid, k, "m17_collect", ""))
+			act_row.add_child(tb)
+			for bid in Structure.M17_BAIT:
+				if player.count(bid) > 0 and bait < Structure.M17_BAIT_MAX:
+					var bb := Button.new(); bb.text = "+ %s" % Items.item_name(bid)
+					var bitem := str(bid)
+					bb.pressed.connect(func():
+						if player.count(bitem) > 0:
+							player.remove_item(bitem, 1)
+							world.rq_m17_cook.rpc_id(1, sid, k, "m17_bait", bitem))
+					act_row.add_child(bb)
+	cv.add_child(info_l); cv.add_child(pb); cv.add_child(act_row)
+
+func _m20_add_station_inv_strip() -> void:
+	var lbl := Label.new(); lbl.text = "Быстрый доступ (перетащите или Shift+клик в станцию)"
+	lbl.add_theme_font_size_override("font_size", 12); lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	station_body.add_child(lbl)
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 5)
+	station_body.add_child(row)
+	for i in 9:
+		var sl := _slot_panel(i, true, "inv")
+		_fill_slot(sl, player.inv[i], true)
+		sl.mouse_filter = Control.MOUSE_FILTER_STOP
+		sl.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and ev.shift_pressed:
+				_m20_station_quick_put(i))
+		row.add_child(sl)
+
+# ------------------------------------------------------------------ M20 pause & tabbed settings
 func _make_pause() -> void:
-	pause_panel = _window("Пауза", Vector2(560, 640))
+	pause_panel = _window("Пауза", Vector2(640, 610))
 	var v: VBoxContainer = pause_panel.get_node("V")
 	v.add_theme_constant_override("separation", 8)
-	var b1 := Button.new(); b1.text = "Продолжить"; b1.pressed.connect(func(): _set_menu(pause_panel, false)); v.add_child(b1)
-	var b2 := Button.new(); b2.text = "Сохранить"; v.add_child(b2)
+	var top_btns := HBoxContainer.new(); top_btns.add_theme_constant_override("separation", 10)
+	v.add_child(top_btns)
+	var b1 := Button.new(); b1.text = "Продолжить"; b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_primary_btn(b1)
+	b1.pressed.connect(func(): _set_menu(pause_panel, false)); top_btns.add_child(b1)
+	var b2 := Button.new(); b2.text = "Сохранить"; b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_btns.add_child(b2)
 	b2.pressed.connect(func():
 		if Game.is_server(): world.save_world()
 		else: player.save_character()
 		notify("Сохранено"))
-	var hd := Label.new(); hd.text = "Настройки"; hd.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6)); v.add_child(hd)
-	var g := GridContainer.new(); g.columns = 2
-	g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 6)
-	v.add_child(g)
-	var q := OptionButton.new(); q.name = "Quality"
-	for t in ["Низкое (слабый ПК)", "Среднее", "Высокое", "Ультра"]: q.add_item(t)
-	q.selected = Game.quality
-	q.item_selected.connect(func(i): Game.quality = i; Game.save_settings(); Game.apply_system_settings())
-	_setting_row(g, "Качество графики", q)
-	_setting_row(g, "Дальность прорисовки", _setting_slider(0.5, 1.6, 0.05, Game.view_dist, func(x): Game.view_dist = x))
-	_setting_row(g, "Поле зрения (FOV)", _setting_slider(60.0, 100.0, 1.0, Game.fov, func(x): Game.fov = x))
-	_setting_row(g, "Громкость", _setting_slider(0.0, 1.0, 0.05, Game.volume, func(x): Game.volume = x))
-	_setting_row(g, "Чувствительность мыши", _setting_slider(0.0005, 0.008, 0.0001, Game.mouse_sens, func(x): Game.mouse_sens = x))
-	var fs := CheckBox.new(); fs.text = "вкл."; fs.button_pressed = Game.fullscreen
-	fs.toggled.connect(func(on): Game.fullscreen = on; Game.save_settings(); Game.apply_system_settings())
-	_setting_row(g, "Полный экран", fs)
-	var fp := CheckBox.new(); fp.text = "вкл."; fp.button_pressed = Game.show_fps
-	fp.toggled.connect(func(on): Game.show_fps = on; Game.save_settings(); Game.apply_system_settings())
-	_setting_row(g, "Показывать FPS", fp)
-	var help := Label.new()
-	help.text = "WASD — ходьба, Shift — бег, Пробел — прыжок/всплыть, Ctrl — нырнуть\nE — действие, Tab — инвентарь, 1–9 — предметы, Q — выбросить\nJ — журнал, K — навыки, M — карта, B — строительство (молоток)\nПКМ с подзорной трубой — приблизить"   # --- M18 skills: + K (--- M19 spyglass: + the spyglass)
-	help.add_theme_font_size_override("font_size", 13)
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(help)
+	var b3 := Button.new(); b3.text = "В главное меню"; b3.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.style_danger_btn(b3)
+	b3.pressed.connect(func(): get_tree().root.get_node("Main").quit_to_menu())
+	top_btns.add_child(b3)
+
+	_m20_pause_tabs = UiTheme.build_settings_tabs(Game, _m20_on_keys_changed)
+	_m20_pause_tabs.custom_minimum_size = Vector2(0, 240)
+	v.add_child(_m20_pause_tabs)
+
+	_m20_pause_help = Label.new()
+	_m20_pause_help.add_theme_font_size_override("font_size", 12)
+	_m20_pause_help.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
+	_m20_pause_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_m20_pause_help)
+	_m20_update_pause_help()
+
 	online_label = Label.new(); online_label.add_theme_font_size_override("font_size", 13)
 	online_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
 	online_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(online_label)
-	var b3 := Button.new(); b3.text = "Выйти в главное меню"; v.add_child(b3)
-	b3.pressed.connect(func(): get_tree().root.get_node("Main").quit_to_menu())
+
 	fps_label = Label.new()
-	_place(fps_label, 1.0, 0.0, -130, 8, 120, 24)
+	_place(fps_label, 1.0, 0.0, -130, 10, 114, 24)
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	fps_label.add_theme_color_override("font_color", Color(0.8, 1.0, 0.7))
+	fps_label.add_theme_font_size_override("font_size", 14)
+	fps_label.add_theme_color_override("font_color", UiTheme.OK_GREEN)
+	fps_label.add_theme_stylebox_override("normal", UiTheme.make_hud_pill(0.70))
 	fps_label.visible = Game.show_fps
 	root.add_child(fps_label)
+
+func _m20_update_pause_help() -> void:
+	if _m20_pause_help == null: return
+	_m20_pause_help.text = "%s/%s/%s/%s — ходьба, %s — бег, %s — прыжок/всплыть, %s — нырнуть\n%s — действие, %s — окно станции, %s — инвентарь, %s — выбросить\n%s — журнал, %s — навыки, %s — карта, %s — строительство\nПКМ с подзорной трубой — приблизить" % [
+		Game.key_name("move_fwd"), Game.key_name("move_left"), Game.key_name("move_back"), Game.key_name("move_right"),
+		Game.key_name("sprint"), Game.key_name("jump"), Game.key_name("dive"),
+		Game.key_name("interact"), Game.key_name("station"), Game.key_name("inventory"), Game.key_name("drop"),
+		Game.key_name("journal"), Game.key_name("skills"), Game.key_name("map"), Game.key_name("build")]
+
+func _m20_on_keys_changed() -> void:
+	_m20_update_pause_help()
+	refresh_hotbar()
 
 var fps_label: Label
 
@@ -611,11 +1649,6 @@ func _setting_row(g: GridContainer, title: String, c: Control) -> void:
 func _setting_slider(lo: float, hi: float, st: float, val: float, setter: Callable) -> HSlider:
 	var sl := HSlider.new(); sl.min_value = lo; sl.max_value = hi; sl.step = st; sl.value = val
 	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var tr := StyleBoxFlat.new(); tr.bg_color = Color(0.35, 0.4, 0.45, 0.9)
-	tr.content_margin_top = 3; tr.content_margin_bottom = 3; tr.set_corner_radius_all(3)
-	sl.add_theme_stylebox_override("slider", tr)
-	var fill := StyleBoxFlat.new(); fill.bg_color = Color(0.95, 0.8, 0.45); fill.content_margin_top = 3; fill.content_margin_bottom = 3; fill.set_corner_radius_all(3)
-	sl.add_theme_stylebox_override("grabber_area", fill); sl.add_theme_stylebox_override("grabber_area_highlight", fill)
 	sl.value_changed.connect(func(x):
 		setter.call(x)
 		Game.save_settings()
@@ -624,7 +1657,7 @@ func _setting_slider(lo: float, hi: float, st: float, val: float, setter: Callab
 
 func _make_death() -> void:
 	death_panel = ColorRect.new()
-	(death_panel as ColorRect).color = Color(0.1, 0, 0, 0.6)
+	(death_panel as ColorRect).color = Color(0.1, 0, 0, 0.65)
 	death_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	death_panel.visible = false
 	root.add_child(death_panel)
@@ -633,6 +1666,57 @@ func _make_death() -> void:
 	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	death_label.add_theme_font_size_override("font_size", 32)
 	death_panel.add_child(death_label)
+
+# --- M20 UI: interactive drag-and-drop slot and outside-window drop catcher
+class M20Slot extends Panel:
+	var hud_ref: Node
+	var slot_kind := "inv"
+	var slot_index := -1
+	var item_id := ""
+	var item_n := 0
+	var is_hot := false
+
+	func _ready() -> void:
+		mouse_entered.connect(_on_hover.bind(true))
+		mouse_exited.connect(_on_hover.bind(false))
+
+	func _on_hover(on: bool) -> void:
+		if slot_kind == "hotbar": return
+		var sel: bool = hud_ref != null and slot_kind == "inv" and int(hud_ref.swap_from) == slot_index
+		add_theme_stylebox_override("panel", UiTheme.make_slot_style(sel, on, is_hot))
+
+	func _get_drag_data(_at: Vector2) -> Variant:
+		if slot_kind == "hotbar" or item_id == "" or item_n <= 0: return null
+		var prev := TextureRect.new()
+		prev.texture = Items.icon(item_id)
+		prev.custom_minimum_size = Vector2(52, 52)
+		prev.size = Vector2(52, 52)
+		prev.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		prev.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		set_drag_preview(prev)
+		return {"src": slot_kind, "idx": slot_index, "id": item_id, "n": item_n}
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		if not (data is Dictionary): return false
+		var src := str((data as Dictionary).get("src", ""))
+		if slot_kind == "inv" or slot_kind == "hotbar": return src == "inv" or src == "chest"
+		if slot_kind == "chest" or slot_kind == "station_food" or slot_kind == "station_fuel": return src == "inv"
+		return false
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		if hud_ref != null and data is Dictionary:
+			hud_ref.m20_handle_drop(data as Dictionary, slot_kind, slot_index)
+
+class M20DropZone extends Control:
+	var hud_ref: Node
+
+	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+		return data is Dictionary and str((data as Dictionary).get("src", "")) == "inv"
+
+	func _drop_data(_at: Vector2, data: Variant) -> void:
+		if hud_ref != null and data is Dictionary:
+			hud_ref.m20_drop_outside(int((data as Dictionary).get("idx", -1)))
+# --- end M20 UI
 
 
 # ------------------------------------------------------------------ research
@@ -731,41 +1815,65 @@ func _update_online(dt: float) -> void:
 		online_label.text = t
 
 func _make_story_ui() -> void:
-	journal_panel = _window("Журнал (J)", Vector2(900, 580))
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 24)
+	journal_panel = _window("Журнал (J)", Vector2(900, 560))
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20)
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	journal_panel.get_node("V").add_child(h)
-	var lq := VBoxContainer.new(); lq.custom_minimum_size = Vector2(420, 500)
-	var t1 := Label.new(); t1.text = "Задания"; t1.add_theme_font_size_override("font_size", 18)
+	var lq := VBoxContainer.new(); lq.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lq.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var t1 := Label.new(); t1.text = "Задания"; t1.add_theme_font_size_override("font_size", 17)
+	t1.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
 	lq.add_child(t1)
-	journal_quests = VBoxContainer.new(); lq.add_child(journal_quests)
+	var sq := ScrollContainer.new(); sq.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sq.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	journal_quests = VBoxContainer.new(); journal_quests.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sq.add_child(journal_quests); lq.add_child(sq)
 	h.add_child(lq)
-	var ln := VBoxContainer.new(); ln.custom_minimum_size = Vector2(420, 500)
-	var t2 := Label.new(); t2.text = "Записки экспедиции «Альбатрос»"; t2.add_theme_font_size_override("font_size", 18)
+	var ln := VBoxContainer.new(); ln.size_flags_horizontal = Control.SIZE_EXPAND_FILL; ln.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var t2 := Label.new(); t2.text = "Записки экспедиции «Альбатрос»"; t2.add_theme_font_size_override("font_size", 17)
+	t2.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
 	ln.add_child(t2)
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(420, 460)
-	journal_notes = VBoxContainer.new(); sc.add_child(journal_notes)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	journal_notes = VBoxContainer.new(); journal_notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_notes.add_theme_constant_override("separation", 4)
+	sc.add_child(journal_notes)
 	ln.add_child(sc)
 	h.add_child(ln)
-	note_panel = _window("Записка", Vector2(720, 420))
+	note_panel = _window("Записка", Vector2(720, 440))
 	note_title = Label.new(); note_title.add_theme_font_size_override("font_size", 18)
-	note_title.add_theme_color_override("font_color", Color(0.95, 0.9, 0.75))
+	note_title.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
 	note_panel.get_node("V").add_child(note_title)
-	note_text = Label.new(); note_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	note_text.custom_minimum_size = Vector2(680, 300); note_text.add_theme_font_size_override("font_size", 16)
-	note_panel.get_node("V").add_child(note_text)
+	var nsc := ScrollContainer.new(); nsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	note_text = Label.new(); note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note_text.add_theme_font_size_override("font_size", 16)
+	nsc.add_child(note_text)
+	note_panel.get_node("V").add_child(nsc)
 	var close := Button.new(); close.text = "Закрыть"
+	UiTheme.style_primary_btn(close)
 	close.pressed.connect(func(): _set_menu(note_panel, false))
 	note_panel.get_node("V").add_child(close)
-	rescue_panel = _window("Спасение!", Vector2(700, 340))
-	rescue_text = Label.new(); rescue_text.autowrap_mode = TextServer.AUTOWRAP_WORD
-	rescue_text.custom_minimum_size = Vector2(660, 220); rescue_text.add_theme_font_size_override("font_size", 18)
+	rescue_panel = _window("Спасение!", Vector2(700, 360))
+	rescue_text = Label.new(); rescue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rescue_text.size_flags_vertical = Control.SIZE_EXPAND_FILL; rescue_text.add_theme_font_size_override("font_size", 17)
 	rescue_panel.get_node("V").add_child(rescue_text)
 	var cont := Button.new(); cont.text = "Продолжить игру"
+	UiTheme.style_primary_btn(cont)
 	cont.pressed.connect(func(): _set_menu(rescue_panel, false))
 	rescue_panel.get_node("V").add_child(cont)
-	quest_label = _label("", 15, Control.PRESET_TOP_LEFT)
-	_place(quest_label, 0.0, 0.0, 20, 20, 520, 50)
-	quest_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
+	# --- M20 UI: compact quest card top-left
+	quest_card = PanelContainer.new()
+	quest_card.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.76, UiTheme.TEXT_GOLD))
+	quest_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(quest_card, 0.0, 0.0, 16, 10, 440, 34)
+	quest_card.grow_horizontal = Control.GROW_DIRECTION_END
+	root.add_child(quest_card)
+	quest_label = Label.new()
+	quest_label.add_theme_font_size_override("font_size", 14)
+	quest_label.add_theme_color_override("font_color", UiTheme.TEXT_GOLD)
+	quest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_card.add_child(quest_label)
 
 func open_journal() -> void:
 	_set_menu(journal_panel, true)
@@ -798,15 +1906,18 @@ func show_rescue(who: String) -> void:
 	_set_menu(rescue_panel, true)
 
 func _make_research() -> void:
-	research_panel = _window("Стол исследований", Vector2(760, 560))
+	research_panel = _window("Стол исследований", Vector2(780, 560))
 	var t := Label.new()
 	t.text = "Изучайте предметы, чтобы открывать новые постройки и рецепты. Изученный предмет расходуется. Прогресс общий для всех игроков."
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD; t.custom_minimum_size = Vector2(720, 0)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.add_theme_font_size_override("font_size", 13)
+	t.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	research_panel.get_node("V").add_child(t)
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(720, 450)
+	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	research_panel.get_node("V").add_child(sc)
-	research_list = VBoxContainer.new(); research_list.add_theme_constant_override("separation", 8)
+	research_list = VBoxContainer.new(); research_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	research_list.add_theme_constant_override("separation", 8)
 	sc.add_child(research_list)
 
 func open_research() -> void:
@@ -1326,27 +2437,12 @@ var _m19_kj := 0.0            # --- M19 hazards: smoothed jellyfish burn tint (+
 var _m19_sting_n := 0
 
 func _m17_make_status() -> void:
-	var sb: Control = bars["health"][0].get_parent()
-	sb.grow_vertical = Control.GROW_DIRECTION_BEGIN   # extra rows push the column up, not off screen
-	for k in [["energy", "Бодрость", Color(0.95, 0.82, 0.3)], ["warmth", "Тепло", Color(1.0, 0.55, 0.3)]]:
-		var row := HBoxContainer.new()
-		var l := Label.new(); l.text = k[1]; l.custom_minimum_size = Vector2(90, 0)
-		l.add_theme_font_size_override("font_size", 15)
-		l.add_theme_color_override("font_outline_color", Color.BLACK); l.add_theme_constant_override("outline_size", 4)
-		var pb := ProgressBar.new(); pb.custom_minimum_size = Vector2(130, 16); pb.show_percentage = false
-		var st := StyleBoxFlat.new(); st.bg_color = k[2]; st.set_corner_radius_all(3)
-		pb.add_theme_stylebox_override("fill", st)
-		var bg := StyleBoxFlat.new(); bg.bg_color = Color(0, 0, 0, 0.45); bg.set_corner_radius_all(3)
-		pb.add_theme_stylebox_override("background", bg)
-		row.add_child(l); row.add_child(pb)
-		row.visible = false
-		sb.add_child(row)
-		bars[k[0]] = [row, pb]
+	# --- M20 UI: energy and warmth bars are already inside stat_panel; here we build status effect badges + screen FX
 	_m17_box = HFlowContainer.new()
-	_m17_box.add_theme_constant_override("h_separation", 10)
-	_m17_box.add_theme_constant_override("v_separation", 4)
+	_m17_box.add_theme_constant_override("h_separation", 8)
+	_m17_box.add_theme_constant_override("v_separation", 5)
 	_m17_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_m17_box, 0.0, 1.0, 20, -180, 320, 26)
+	_place(_m17_box, 0.0, 1.0, 16, -188, 340, 30)
 	_m17_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	root.add_child(_m17_box)
 	# the post effect is the first child of the HUD root: every HUD element draws on top of it
@@ -1362,24 +2458,28 @@ func _m17_make_status() -> void:
 
 func _m17_item(id: String) -> Control:
 	var info: Array = M17_FX_INFO.get(id, [id, "", Color.WHITE])
+	var col: Color = info[2]
+	var pill := PanelContainer.new()
+	pill.add_theme_stylebox_override("panel", UiTheme.make_hud_pill(0.84, col))
+	pill.tooltip_text = "%s\n%s" % [info[0], info[1]]
+	pill.mouse_filter = Control.MOUSE_FILTER_PASS
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 4)
-	h.tooltip_text = "%s. %s" % [info[0], info[1]]
-	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_theme_constant_override("separation", 5)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(h)
 	var ic := M17Icon.new()
 	ic.kind = id
-	ic.col = info[2]
-	ic.custom_minimum_size = Vector2(24, 24)
+	ic.col = col
+	ic.custom_minimum_size = Vector2(20, 20)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(ic)
 	var l := Label.new(); l.text = info[0]
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 14)
-	l.add_theme_color_override("font_color", (info[2] as Color).lerp(Color.WHITE, 0.35))
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_color", col.lerp(UiTheme.TEXT_CREAM, 0.45))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(l)
-	return h
+	return pill
 
 func m17_has_icon(id: String) -> bool:
 	return _m17_items.has(id)
@@ -1401,16 +2501,12 @@ func _m17_update_status(dt: float) -> void:
 				_m17_box.add_child(_m17_items[id])
 			_m17_box.move_child(_m17_items[id], i)
 	_m17_t += dt
-	if _m17_items.has("bleed"): _m17_items["bleed"].modulate.a = 0.65 + 0.35 * sin(_m17_t * 4.4)
-	bars["energy"][1].value = player.energy
-	bars["energy"][0].visible = player.energy < 50.0
-	bars["warmth"][1].value = player.warmth
-	bars["warmth"][0].visible = player.warmth < 70.0
-	# keep the icons just above the stat column (it grows upward when more bars show)
-	var sb: Control = bars["health"][0].get_parent()
-	var top: float = minf(sb.offset_top, sb.offset_bottom - sb.get_combined_minimum_size().y)
-	_m17_box.offset_bottom = top - 6.0
-	_m17_box.offset_top = _m17_box.offset_bottom - 26.0
+	if _m17_items.has("bleed"): _m17_items["bleed"].modulate.a = 0.68 + 0.32 * sin(_m17_t * 4.4)
+	# --- M20 UI: keep status badges neatly above stat_panel as it grows upward
+	if stat_panel != null:
+		var top: float = minf(stat_panel.offset_top, stat_panel.offset_bottom - stat_panel.get_combined_minimum_size().y)
+		_m17_box.offset_bottom = top - 6.0
+		_m17_box.offset_top = _m17_box.offset_bottom - 30.0
 	# screen effects, eased in and out
 	var k := minf(dt * 1.5, 1.0)
 	_m17_kb = lerpf(_m17_kb, 1.0 if player.fx_bleed > 0.0 else 0.0, k)
@@ -1569,9 +2665,7 @@ func _m18_make_skills() -> void:
 	tm.timeout.connect(_m18_skills_timer)
 	skills_panel.add_child(tm)
 	# the way in from the journal and the inventory
-	var lq: Control = journal_quests.get_parent()
-	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lq.add_child(sp)
+	var lq: Control = journal_quests.get_parent().get_parent()
 	lq.add_child(_m18_skills_button())
 	players_label.get_parent().add_child(_m18_skills_button())
 
@@ -1845,8 +2939,7 @@ func _m19s_make() -> void:
 	_m19s_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_m19s_cap.add_theme_color_override("font_color", Color(0.96, 0.9, 0.74))
 	_m19s_cap.visible = false
-	for c in root.get_children():
-		if c is ColorRect and (c as ColorRect).size == Vector2(4, 4): _m19s_cross = c
+	_m19s_cross = crosshair   # --- M20 UI: hide the new contextual crosshair while looking through the spyglass
 
 ## Per frame (from _process).
 func _m19s_hud(_dt: float) -> void:
@@ -1924,14 +3017,14 @@ func m19_hotbar_top() -> float:
 func _m19_skills_layout(compact: bool) -> void:
 	m19_skills_compact = compact
 	var v: VBoxContainer = skills_panel.get_node("V")
-	if v.get_child_count() > 1: v.get_child(1).visible = not compact   # the tip line
-	v.add_theme_constant_override("separation", 6 if compact else 10)
+	if v.get_child_count() > 2: v.get_child(2).visible = not compact   # the tip line (after Header + HSeparator)
+	v.add_theme_constant_override("separation", 5 if compact else 8)
 	for id in _m18_rows:
 		var card: Control = _m18_rows[id]["card"]
 		var cv: Node = card.get_child(0).get_child(1)
 		var src: Label = cv.get_child(cv.get_child_count() - 1) as Label
 		if src: src.visible = not compact
-		card.custom_minimum_size.y = 92.0 if compact else 116.0
+		card.custom_minimum_size.y = 84.0 if compact else 112.0
 
 ## Compact cards: the experience sources stay one hover away (refreshes rewrite the tooltip, so this follows them).
 func _m19_skills_tips() -> void:

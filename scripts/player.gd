@@ -370,20 +370,22 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode >= KEY_1 and e.keycode <= KEY_9:
 			_select(e.keycode - KEY_1)
-		elif e.keycode == KEY_E:
+		elif Game.matches_key("interact", e.keycode):   # --- M20 UI: rebindable controls
 			_interact()
-		elif e.keycode == KEY_R and held == "hammer":
+		elif Game.matches_key("station", e.keycode):   # --- M20 UI: open station window directly
+			_m20_open_target_station()
+		elif Game.matches_key("rotate", e.keycode) and held == "hammer":
 			build_rot = (build_rot + 1) % 4
-		elif e.keycode == KEY_Q:
+		elif Game.matches_key("drop", e.keycode):
 			_drop_selected()
-		elif e.keycode == KEY_M:
+		elif Game.matches_key("map", e.keycode):
 			if count("map") > 0:
 				if hud: hud.toggle_map()
 			elif hud: hud.notify("Нужна карта (исследование «Картография»)")
 		elif helm_sid != 0:
-			if e.keycode == KEY_W: _throttle = mini(_throttle + 1, 3); _helm_send = 1.0
-			elif e.keycode == KEY_S: _throttle = maxi(_throttle - 1, -1); _helm_send = 1.0
-			elif e.keycode == KEY_SPACE: _release_helm()
+			if Game.matches_key("move_fwd", e.keycode): _throttle = mini(_throttle + 1, 3); _helm_send = 1.0
+			elif Game.matches_key("move_back", e.keycode): _throttle = maxi(_throttle - 1, -1); _helm_send = 1.0
+			elif Game.matches_key("jump", e.keycode): _release_helm()
 
 func _select(i: int) -> void:
 	sel = i
@@ -421,7 +423,7 @@ func _physics_process(dt: float) -> void:
 	var input := Vector2.ZERO
 	if not menu and helm_sid == 0:
 		input = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-		var k := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+		var k := Vector2(float(Game.is_action_down("move_right")) - float(Game.is_action_down("move_left")), float(Game.is_action_down("move_back")) - float(Game.is_action_down("move_fwd")))   # --- M20 UI
 		if k != Vector2.ZERO: input = k.normalized()
 	var basis_y := Basis(Vector3.UP, rotation.y)
 	var dir := basis_y * Vector3(input.x, 0, input.y)
@@ -430,23 +432,23 @@ func _physics_process(dt: float) -> void:
 		var v := look * SWIM * (1.45 if count("flippers") > 0 else 1.0)
 		v *= m17_swim_mul()   # --- M17 status: a broken leg swims slower
 		v *= Skills.swim_mul(skill_level("swimming"))   # --- M18 skills: a trained swimmer is faster
-		if Input.is_key_pressed(KEY_SPACE) and not menu: v.y += 3.0
-		if Input.is_key_pressed(KEY_CTRL) and not menu: v.y -= 3.0
+		if Game.is_action_down("jump") and not menu: v.y += 3.0
+		if Game.is_action_down("dive") and not menu: v.y -= 3.0
 		# buoyancy: float with head just above surface
 		var target_y := surf - 1.25
-		if not Input.is_key_pressed(KEY_CTRL) and look.y > -0.3:
+		if not Game.is_action_down("dive") and look.y > -0.3:
 			v.y += clampf((target_y - feet) * 3.0, -2.0, 3.0)
 		velocity = velocity.lerp(v, 1.0 - exp(-dt * 4.0))
-		if Input.is_key_pressed(KEY_SPACE) and is_on_wall() and not menu:
+		if Game.is_action_down("jump") and is_on_wall() and not menu:
 			velocity.y = 7.0
 	else:
-		var spd := m18_ground_speed(Input.is_key_pressed(KEY_SHIFT))   # --- M17 status: fracture / fatigue limit speed (--- M18 skills: + fitness)
+		var spd := m18_ground_speed(Game.is_action_down("sprint"))   # --- M17 status: fracture / fatigue limit speed (--- M18 skills: + fitness)
 		var hv := dir * spd
 		var acc := 12.0 if is_on_floor() else 3.0
 		velocity.x = lerpf(velocity.x, hv.x, 1.0 - exp(-dt * acc))
 		velocity.z = lerpf(velocity.z, hv.z, 1.0 - exp(-dt * acc))
 		velocity.y -= GRAV * dt
-		if is_on_floor() and Input.is_key_pressed(KEY_SPACE) and not menu and m17_can_jump():   # --- M17 status
+		if is_on_floor() and Game.is_action_down("jump") and not menu and m17_can_jump():   # --- M17 status
 			velocity.y = JUMP
 	if feet < Game.SEA_FLOOR + 0.5: velocity.y = maxf(velocity.y, 0.0)
 	move_and_slide()
@@ -462,7 +464,7 @@ func _physics_process(dt: float) -> void:
 		var s: Structure = world.structures.get(helm_sid)
 		if s == null: helm_sid = 0
 		else:
-			var st := float(Input.is_key_pressed(KEY_A)) - float(Input.is_key_pressed(KEY_D))
+			var st := float(Game.is_action_down("move_left")) - float(Game.is_action_down("move_right"))   # --- M20 UI
 			if st != _steer: _steer = st; _helm_send = 1.0
 			_helm_send += dt
 			if _helm_send >= 0.25:
@@ -628,7 +630,7 @@ func _respawn() -> void:
 		else: global_position = Vector3(0, 3, 0)
 	if hud: hud.hide_death()
 
-func eat(id: String) -> void:
+func eat(id: String, slot_idx := -1) -> void:
 	var it: Dictionary = Items.ITEMS[id]
 	_fp_action("drink" if it.get("kind", "") == "drink" else "eat", 0.8)
 	if it.get("kind", "") == "drink": get_tree().create_timer(0.27).timeout.connect(Game.sfx.bind("drink_gulp", null, -10.0, 0.04))
@@ -644,11 +646,13 @@ func eat(id: String) -> void:
 	_m18_meal_bonus(id, it)   # --- M18 skills: a practised cook's food restores more
 	_m17_on_eat(id, it)   # --- M17 status: raw food may poison, herbal tea cures
 	_m19_on_eat(it)   # --- M19 hazards: herbal tea cures lionfish venom
-	var s = inv[sel]
-	s["n"] -= 1
-	if s["n"] <= 0: inv[sel] = null
+	var idx: int = sel if slot_idx < 0 else slot_idx
+	var s = inv[idx]
+	if s != null:
+		s["n"] -= 1
+		if s["n"] <= 0: inv[idx] = null
 	if it.has("returns"):
-		if inv[sel] == null: inv[sel] = {"id": it["returns"], "n": 1}
+		if inv[idx] == null: inv[idx] = {"id": it["returns"], "n": 1}
 		else: add_item(it["returns"], 1)
 	_on_inv_changed()
 
@@ -738,26 +742,26 @@ func _update_target() -> void:
 					"anchor": _hint("E — " + ("поднять якорь" if pc["data"].get("down", false) else "бросить якорь"))
 					"chest": _hint("E — открыть сундук")
 					"bed": _hint("E — лечь спать (пропустить ночь)" if world.is_night() else ("E — отдохнуть (вы устали)" if energy < M17_NAP_BELOW else "E — сделать точкой возрождения"))   # --- M17 status: daytime rest
-					"campfire": _hint("Костёр: готовьте еду и кипятите воду в меню крафта (Tab)")
+					"campfire": _hint("E — открыть костёр (готовка и кипячение)")
 					"research_table": _hint("E — открыть стол исследований")
-					"motor": _hint("E — заправить мотор доской (топливо: %d с)" % int(pc["data"].get("fuel", 0.0)))
-					"smelter": _hint("Плавильня: переплавка металлолома в слитки в меню крафта (Tab)")
+					"motor": _hint("E — заправить мотор доской (топливо: %d с) · %s — окно" % [int(pc["data"].get("fuel", 0.0)), Game.key_name("station")])
+					"smelter": _hint("E — открыть плавильню (слитки и гвозди)")
 					"net":
 						var n := 0
 						for x in pc["data"].get("items", {}).values(): n += int(x)
 						_hint("E — забрать улов из сети (%d)" % n if n > 0 else "Сеть пуста: она ловит проплывающий мусор")
 					"desalinator":
 						var t0: float = pc["data"].get("t0", -1.0)
-						if t0 < 0.0: _hint("E — залить солёную воду (есть: %d)" % count("cup_salt"))
-						elif Game.now() - t0 >= 25.0: _hint("E — забрать пресную воду")
-						else: _hint("Опресняется… %d%%" % int((Game.now() - t0) / 25.0 * 100))
-					"clay_pot": _hint("Котелок: супы и отвары в меню крафта (Tab)")
-					"spit_roast", "smoker", "fish_trap", "crab_trap": _hint(Structure.m17_hint(self, pc["kind"], pc["data"]))   # --- M17 cooking
+						if t0 < 0.0: _hint("E — залить солёную воду (есть: %d) · %s — окно" % [count("cup_salt"), Game.key_name("station")])
+						elif Game.now() - t0 >= 25.0: _hint("E — забрать пресную воду · %s — окно" % Game.key_name("station"))
+						else: _hint("Опресняется… %d%% · %s — окно" % [int((Game.now() - t0) / 25.0 * 100), Game.key_name("station")])
+					"clay_pot": _hint("E — открыть котелок (супы и отвары)")
+					"spit_roast", "smoker", "fish_trap", "crab_trap": _hint(Structure.m17_hint(self, pc["kind"], pc["data"]) + " · %s — окно" % Game.key_name("station"))   # --- M17 cooking / M20 UI
 					"drying_rack":
 						var dk: String = pc["data"].get("item", "")
-						if dk == "": _hint("E — повесить сырое мясо или рыбу (в руке)")
-						elif Game.now() - float(pc["data"].get("t0", 0.0)) >= 90.0: _hint("E — снять вяленое")
-						else: _hint("Вялится… %d%%" % int((Game.now() - float(pc["data"].get("t0", 0.0))) / 90.0 * 100))
+						if dk == "": _hint("E — повесить сырое мясо или рыбу · %s — окно" % Game.key_name("station"))
+						elif Game.now() - float(pc["data"].get("t0", 0.0)) >= 90.0: _hint("E — снять вяленое · %s — окно" % Game.key_name("station"))
+						else: _hint("Вялится… %d%% · %s — окно" % [int((Game.now() - float(pc["data"].get("t0", 0.0))) / 90.0 * 100), Game.key_name("station")])
 					"door": _hint("E — " + ("закрыть дверь" if pc["data"].get("open", false) else "открыть дверь"))
 					"trophy_mount": _hint(world.m17_trophy_hint(self, pc))   # --- M17 apex
 					"canoe": _hint(_m18_canoe_hint(s))   # --- M18 boats
@@ -785,7 +789,9 @@ func _update_target() -> void:
 	_m19_update_target()   # --- M19 hazards: urchins, clams, lionfish, jellyfish; the cures in hand
 
 func _hint(t: String) -> void:
-	if hud: hud.set_hint(t)
+	if hud:
+		hud.set_hint(t)
+		if hud.has_method("m20_set_target"): hud.m20_set_target(_target, t)   # --- M20 UI: contextual crosshair & action icon
 
 func _water_in_reach() -> bool:
 	if swimming: return true
@@ -863,6 +869,7 @@ func _interact() -> void:
 					elif Game.now() - t0 >= 25.0:
 						world.rq_interact.rpc_id(1, s.sid, k, "desal_take", null)
 				"chest": if hud: hud.open_chest(s.sid, k)
+				"campfire", "smelter", "clay_pot": if hud and hud.has_method("m20_open_station"): hud.m20_open_station(s.sid, k)   # --- M20 UI: station window
 				"door": world.rq_interact.rpc_id(1, s.sid, k, "door", null)
 				"trophy_mount": world.m17_trophy_use(self, s, k, pc)   # --- M17 apex: hang / take down a trophy
 				"canoe": _m18_canoe_e(s)   # --- M18 boats: tap E to sit down, hold E to take it out of the water
@@ -907,6 +914,32 @@ func _interact() -> void:
 						elif hud: hud.notify("Нет семян")
 					elif Structure.crop_progress(d) >= 1.0:
 						world.rq_interact.rpc_id(1, s.sid, k, "harvest", null)
+
+func _m20_open_target_station() -> void:   # --- M20 UI: open a station's UI window with F
+	if hud == null or _target.get("type", "") != "piece": return
+	var s: Structure = _target["s"]; var k: String = _target["key"]
+	var kind: String = str(s.pieces.get(k, {}).get("kind", ""))
+	if kind == "chest":
+		hud.open_chest(s.sid, k)
+	elif kind == "research_table":
+		hud.open_research()
+	elif kind in ["campfire", "smelter", "clay_pot", "spit_roast", "smoker", "drying_rack", "desalinator", "rain_catcher", "crop_plot", "motor", "fish_trap", "crab_trap"]:
+		if hud.has_method("m20_open_station"): hud.m20_open_station(s.sid, k)
+
+func m20_use_inv_slot(i: int) -> bool:   # --- M20 UI: RMB in inventory uses/eats/drinks/heals
+	if i < 0 or i >= inv.size() or inv[i] == null: return false
+	var id: String = str(inv[i]["id"])
+	var it: Dictionary = Items.ITEMS.get(id, {})
+	var kind: String = str(it.get("kind", ""))
+	if kind == "food" or kind == "drink":
+		eat(id, i)
+		return true
+	if kind == "heal":
+		return use_heal(id, i)
+	if id == "map" and hud:
+		hud.toggle_map()
+		return true
+	return false
 
 func on_helm(sid: int, mine: bool) -> void:
 	if mine:
@@ -2139,7 +2172,7 @@ func _m17_land(h: float) -> void:
 
 # ------------------------------------------------------------------ cures
 ## Use a healing item (bandage, splint, ...). Returns false, and uses nothing up, when it would do nothing.
-func use_heal(id: String) -> bool:
+func use_heal(id: String, slot_idx := -1) -> bool:
 	var it: Dictionary = Items.ITEMS.get(id, {})
 	if it.get("treats", "") == "fracture":
 		if fx_fracture <= 0.0:
@@ -2155,10 +2188,11 @@ func use_heal(id: String) -> bool:
 		fx_bleed = 0.0
 		_m19_bandaged()   # --- M19 hazards: a bandage stops lionfish venom too
 	_fp_action("use", 0.8)
-	var s = inv[sel]
+	var idx: int = sel if slot_idx < 0 else slot_idx
+	var s = inv[idx]
 	if s != null and s["id"] == id:
 		s["n"] -= 1
-		if s["n"] <= 0: inv[sel] = null
+		if s["n"] <= 0: inv[idx] = null
 		_on_inv_changed()
 	else:
 		remove_item(id, 1)
@@ -2549,8 +2583,8 @@ func _m18_seated_tick(dt: float) -> void:
 	var inp := Vector2.ZERO
 	if m18_force_input is Vector2: inp = m18_force_input
 	elif not menu:
-		inp.x = float(Input.is_key_pressed(KEY_W) or Input.is_action_pressed("ui_up")) - float(Input.is_key_pressed(KEY_S) or Input.is_action_pressed("ui_down"))
-		inp.y = float(Input.is_key_pressed(KEY_A) or Input.is_action_pressed("ui_left")) - float(Input.is_key_pressed(KEY_D) or Input.is_action_pressed("ui_right"))
+		inp.x = float(Game.is_action_down("move_fwd") or Input.is_action_pressed("ui_up")) - float(Game.is_action_down("move_back") or Input.is_action_pressed("ui_down"))   # --- M20 UI
+		inp.y = float(Game.is_action_down("move_left") or Input.is_action_pressed("ui_left")) - float(Game.is_action_down("move_right") or Input.is_action_pressed("ui_right"))
 	if s.controller != peer_id: inp.y = 0.0   # the one who sat down first steers, the other paddles along
 	if m19s_s > 0.0: inp = Vector2.ZERO   # --- M19 spyglass: both hands on the spyglass, the paddle rests
 	_m18_send += dt
@@ -2651,7 +2685,7 @@ func _m18_update_target() -> void:
 		if hs == null or not hs.m18_is_canoe():
 			_m18_hold = -1.0
 			if hud: hud.set_charge(-1.0)
-		elif Input.is_key_pressed(KEY_E):
+		elif Game.is_action_down("interact"):   # --- M20 UI
 			_m18_hold += get_physics_process_delta_time()
 			if hud: hud.set_charge(clampf(_m18_hold / M18_HOLD_E, 0.0, 1.0))
 			if _m18_hold >= M18_HOLD_E:
