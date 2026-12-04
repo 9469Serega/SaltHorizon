@@ -1,0 +1,181 @@
+// Salt Horizon — player inventory: 36 slots, the first 9 are the hotbar.
+// Server-authoritative. Slots replicate to the owner only; the selected item
+// replicates to everyone (what the character holds in hand).
+// Item data (MaxStack etc.) comes from the Items DataTable (rows FSHItemRow, see Data/README.md).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Items/SHItemTypes.h"
+#include "Templates/Function.h"
+#include "SHInventoryComponent.generated.h"
+
+class UDataTable;
+
+/** Max stack size of an item (pure slot logic takes it as a function so tests need no DataTable). */
+using FSHMaxStackFn = TFunctionRef<int32(FName)>;
+
+USTRUCT(BlueprintType)
+struct SALTHORIZON_API FSHItemStack
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	FName Item;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	int32 Count = 0;
+
+	FSHItemStack() = default;
+	FSHItemStack(FName InItem, int32 InCount) : Item(InItem), Count(InCount) {}
+
+	bool IsEmpty() const { return Item.IsNone() || Count <= 0; }
+	void Reset() { Item = NAME_None; Count = 0; }
+
+	bool operator==(const FSHItemStack& Other) const { return Item == Other.Item && Count == Other.Count; }
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSHOnInventoryChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnSelectedSlotChanged, int32, SlotIndex);
+
+UCLASS(ClassGroup = (SaltHorizon), meta = (BlueprintSpawnableComponent))
+class SALTHORIZON_API USHInventoryComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	USHInventoryComponent();
+
+	/** Item rows (FSHItemRow), DT_Items. Without it every item stacks to 1. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	TObjectPtr<UDataTable> ItemTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory", meta = (ClampMin = "1"))
+	int32 SlotCount = 36;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory", meta = (ClampMin = "1"))
+	int32 HotbarSize = 9;
+
+	/** Given on spawn (server), e.g. a knife and a coconut for testing. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory")
+	TArray<FSHItemStack> StartingItems;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FSHOnInventoryChanged OnInventoryChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FSHOnSelectedSlotChanged OnSelectedSlotChanged;
+
+	// ---- reading (anywhere)
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	TArray<FSHItemStack> GetSlots() const { return Slots; }
+
+	const TArray<FSHItemStack>& GetSlotsRef() const { return Slots; }
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	FSHItemStack GetSlot(int32 Index) const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetSelectedSlot() const { return SelectedSlot; }
+
+	/** The item in hand (selected hotbar slot); None if empty. Valid on every client. */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	FName GetHeldItem() const { return HeldItem; }
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 CountItem(FName Item) const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool HasItems(const TMap<FName, int32>& Cost) const;
+
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	int32 GetMaxStack(FName Item) const;
+
+	/** Item row from ItemTable; false if unknown. */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool GetItemData(FName Item, FSHItemRow& OutRow) const;
+
+	const FSHItemRow* FindItemRow(FName Item) const;
+
+	// ---- changing (server)
+
+	/** Adds as many as fit; returns how many did not fit. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	int32 AddItem(FName Item, int32 Count);
+
+	/** Removes Count of Item only if there are that many; true on success. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	bool RemoveItem(FName Item, int32 Count);
+
+	/** Removes a whole recipe cost only if all of it is there. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	bool RemoveItems(const TMap<FName, int32>& Cost);
+
+	/** Removes Count from one slot; returns how many were removed. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	int32 RemoveFromSlot(int32 Index, int32 Count);
+
+	/** Server: replace everything (loading a save). */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
+	void SetSlots(const TArray<FSHItemStack>& NewSlots);
+
+	// ---- player requests (owning client; run on the server)
+
+	/** Drag and drop: move, merge into the same item, or swap. */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
+	void ServerMoveSlot(int32 From, int32 To);
+
+	/** Split half of a stack into the first empty slot. */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
+	void ServerSplitSlot(int32 Index);
+
+	/** Select a hotbar slot (0..HotbarSize-1). Applied locally at once, then confirmed by the server. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void SelectHotbarSlot(int32 Index);
+
+	/** Mouse wheel: +1 next, -1 previous, wraps around. */
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void CycleHotbar(int32 Direction);
+
+	// ---- pure slot logic (unit-tested)
+
+	/** Fills existing stacks of Item first, then empty slots. Returns the leftover. */
+	static int32 AddToSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count, FSHMaxStackFn MaxStack);
+
+	/** Removes up to Count of Item, last slots first. Returns how many were removed. */
+	static int32 RemoveFromSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count);
+
+	static int32 CountInSlots(const TArray<FSHItemStack>& InSlots, FName Item);
+
+	/** Move/merge/swap From onto To. Returns false if nothing changed. */
+	static bool MoveInSlots(TArray<FSHItemStack>& InSlots, int32 From, int32 To, FSHMaxStackFn MaxStack);
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UFUNCTION(Server, Reliable)
+	void ServerSelectSlot(int32 Index);
+
+	void ApplySelectedSlot(int32 Index);
+	void Changed();
+	void UpdateHeldItem();
+
+	UFUNCTION()
+	void OnRep_Slots();
+
+	UFUNCTION()
+	void OnRep_SelectedSlot();
+
+	UPROPERTY(ReplicatedUsing = OnRep_Slots, VisibleInstanceOnly, Category = "Inventory")
+	TArray<FSHItemStack> Slots;
+
+	UPROPERTY(ReplicatedUsing = OnRep_SelectedSlot, VisibleInstanceOnly, Category = "Inventory")
+	int32 SelectedSlot = 0;
+
+	UPROPERTY(Replicated, VisibleInstanceOnly, Category = "Inventory")
+	FName HeldItem;
+};

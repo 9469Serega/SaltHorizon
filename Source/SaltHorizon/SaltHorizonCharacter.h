@@ -50,7 +50,7 @@ protected:
 	class UInputAction* MouseLookAction;
 	
 public:
-	ASaltHorizonCharacter();
+	ASaltHorizonCharacter(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 protected:
 
