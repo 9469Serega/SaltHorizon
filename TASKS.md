@@ -4,7 +4,7 @@
 
 Метки: `claude` — модели (максимальный реализм); `cx` — Codex: весь C++ и `Data/`; `ag` — редактор Unreal, уровни, материалы, Blueprint, UI-вёрстка, сборка и проверка на Windows.
 Статусы: `ожидает` → `можно брать` → `в работе` → `на проверке` → `готово`. Задачи `ожидает` не берём, пока Серхий не скажет.
-Следующий свободный id: **T25**
+Следующий свободный id: **T32**
 
 ## Задачи
 
@@ -38,8 +38,8 @@
 | T26 | U2 | Подводный мир и эффекты океана: подводный `PostProcessVolume` (бирюзовый подводный туман/градиент при нырянии ниже Z=0, лучи света в лагуне), трос `CableComponent` и всплеск на `BP_Hook` и `BP_Debris` | ag | Antigravity | готово | 416c945 |
 | T27 | U2 | Звуки U2 и эффекты действий: процедурные звуки броска крюка, всплеска, стройки/скрипа плота, взмаха инструмента, раскола кокоса, поимки рыбы (`SoundCue`) и привязка к `BP_Hook`/`BP_Debris`/`BP_Fish`/`BP_FirstPersonCharacter` | ag | Antigravity | готово | 76bbdfe |
 | T28 | U3 | Интерфейс U3 (UMG, дерево и парусина): `WBP_Inventory` (сетка 36 слотов + список крафта по `DT_Recipes`) и `WBP_PauseMenu` (продолжить, графика/звук/FOV, выход) + контракт для `cx` | ag | Antigravity | готово | 384084a |
-| T29 | U4 | Главное меню и мультиплеер: `WBP_MainMenu` (Одиночная игра, Создать сервер, Подключиться по IP + имя игрока, Настройки, Выход) + уровень-фон `L_MainMenu` с живой камерой над тропической лагуной и контрактом для `cx` | ag | Antigravity | в работе | ag/T29-main-menu |
-| T30 | U3 | Эффекты станций выживания: материалы пламени/углей/дыма (`M_CampfireFlame`, `M_CampfireSmoke`), префаб `BP_CampfireFX` с тёплым мерцанием, звуки `SFX_Campfire_Loop` и `SFX_Cook_Sizzle_Loop` | ag | | можно брать | — |
+| T29 | U4 | Главное меню и мультиплеер: `WBP_MainMenu` (Одиночная игра, Создать сервер, Подключиться по IP + имя игрока, Настройки, Выход) + уровень-фон `L_MainMenu` с живой камерой над тропической лагуной и контрактом для `cx` | ag | Antigravity | готово | 4913ecd |
+| T30 | U3 | Эффекты станций выживания: материалы пламени/углей/дыма (`M_CampfireFlame`, `M_CampfireSmoke`), префаб `BP_CampfireFX` с тёплым мерцанием, звуки `SFX_Campfire_Loop` и `SFX_Cook_Sizzle_Loop` | ag | Antigravity | в работе | ag/T30-campfire-station-fx |
 | T31 | U6 | Погода и тропический шторм: пресеты погоды (`clear`/`rain`/`storm`), материалы дождя и молнии (`M_RainSheet`, `M_LightningBolt`), звуки `SFX_Rain_Loop`, `SFX_Thunder_01..02`, `SFX_Storm_Wind_Loop` | ag | | можно брать | — |
 
 ## Входящие (баги и идеи без решения)
@@ -86,3 +86,4 @@
 - 2026-12-04 ag — T26 готово (`416c945`): подводный `PostProcessVolume_Underwater` (`M_PP_Underwater`, активируется по `CameraPositionWS.Z < -2 см` по всему бесконечному океану: плавный бирюзово-сапфировый `SceneDepth`-туман без резкой линии горизонта + мягкие диагональные солнечные лучи сверху, 0 влияния над водой), 44 подводных луча света `M_UnderwaterGodRay` в лагуне, материалы `M_RopeHemp` (плетёный канат крюка) и `M_WaterSplashRing` (кольцо всплеска); проверены скриншоты под водой и над водой (`shots/t26_underwater_reef_rays.png`, `shots/t26_above_water_check.png`). Беру T27 (`ag/T27-u2-audio`).
 - 2026-12-04 ag — T27 готово (`76bbdfe`): сгенерированы и импортированы 13 процедурных 48 кГц звуков U2 без DC-смещения (`SFX_Hook_Throw`, `SFX_Water_Splash_01..03`, `SFX_Raft_Build_01..02`, `SFX_Raft_Break`, `SFX_Raft_Creak_Loop`, `SFX_Tool_Swing_01..02`, `SFX_Coconut_Crack`, `SFX_Fish_Catch`, `SFX_Debris_Pickup`), 2 затухания (`SA_GameplayAction`, `SA_RaftCreak`), 8 рандомизированных `SoundCue` (`SC_Water_Splash`, `SC_Raft_Build`, `SC_Tool_Swing`, `SC_Hook_Throw`, `SC_Raft_Break`, `SC_Coconut_Crack`, `SC_Fish_Catch`, `SC_Debris_Pickup`) и справочник `Docs/AUDIO_MAP.md` для `cx`/BP. Беру T28 (`ag/T28-ui-menus`).
 - 2026-12-04 ag — T28 готово (`384084a`): свёрстаны `WBP_Inventory` (сетка 4×9 на 36 слотов с выделением, карточкой предмета и правой панелью крафта с категориями и скроллом рецептов) и `WBP_PauseMenu` (продолжить, сохранить, 4 пресета графики, слайдеры громкости и FOV, главное меню, выход) в едином стиле «дерево и парусина», проверены живыми скриншотами в PIE (`shots/t28_inventory_preview.png`, `shots/t28_pause_preview.png`), описан контракт `Docs/UI_MENUS_CONTRACT.md` для `cx`. Завёл T29–T31, беру T29 (`ag/T29-main-menu`).
+- 2026-12-04 ag — T29 готово (`4913ecd`): свёрстано главное меню `WBP_MainMenu` (Одиночная игра, Создать сервер, блок сетевой игры с именем выжившего и `IP:порт`, Настройки, Выход, статус и версия) в стиле «дерево и парусина» и создана живая закатная бухта `L_MainMenu` с камерой `MenuCamera`; проверено живым скриншотом в PIE (`shots/t29_main_menu_preview.png`), описан контракт `Docs/UI_MAINMENU_CONTRACT.md` для `cx`. Беру T30 (`ag/T30-campfire-station-fx`).
