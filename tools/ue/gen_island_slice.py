@@ -346,10 +346,10 @@ def generate_layout(json_path: str):
                 return False
         return True
 
-    # 1. Lush Tropical Coconut Palms (85 palms covering treeline AND inland tropical canopy!)
+    # 1. Lush Tropical Coconut Palms (150 palms covering treeline AND dense inland tropical canopy up to hilltop!)
     palm_variants = ["PalmCoconut_A", "PalmCoconut_B", "PalmCoconut_C"]
-    for _ in range(1800):
-        if len(layout["palms"]) >= 85:
+    for _ in range(4000):
+        if len(layout["palms"]) >= 150:
             break
         xm = rng.uniform(-140.0, 140.0)
         ym = rng.uniform(-140.0, 140.0)
@@ -357,28 +357,30 @@ def generate_layout(json_path: str):
             continue
         h = island_height_m(xm, ym)
         nx, ny, nz = island_normal(xm, ym)
-        if not (1.05 <= h <= 14.0 and nz > 0.80):
+        if not (1.05 <= h <= 22.0 and nz > 0.78):
             continue
-        if not far_from_list(xm, ym, layout["palms"], 7.5):
+        if not far_from_list(xm, ym, layout["palms"], 6.2):
             continue
         yaw = rng.uniform(0.0, 360.0)
-        lean_pitch = rng.uniform(-7.0, 7.0)
-        lean_roll = rng.uniform(-7.0, 7.0)
-        sc = rng.uniform(0.84, 1.22)
+        lean_pitch = rng.uniform(-6.0, 6.0)
+        lean_roll = rng.uniform(-6.0, 6.0)
+        sc = rng.uniform(0.84, 1.24)
+        # Embed root firmly into sloped terrain so zero trunk bottom ever floats
+        sink = 0.45 + (1.0 - nz) * 1.6
         layout["palms"].append({
             "variant": rng.choice(palm_variants),
             "x": xm * 100.0,
             "y": ym * 100.0,
-            "z": (h - 0.22) * 100.0,
+            "z": (h - sink) * 100.0,
             "pitch": lean_pitch,
             "yaw": yaw,
             "roll": lean_roll,
             "scale": sc,
         })
 
-    # 2. Lush Coastal & Jungle Bushes (110 walk-through bushes filling the interior canopy floor!)
-    for _ in range(1800):
-        if len(layout["bushes"]) >= 110:
+    # 2. Lush Coastal & Jungle Bushes (220 walk-through bushes blanketing the palm grove & interior!)
+    for _ in range(4500):
+        if len(layout["bushes"]) >= 220:
             break
         xm = rng.uniform(-138.0, 138.0)
         ym = rng.uniform(-138.0, 138.0)
@@ -386,22 +388,23 @@ def generate_layout(json_path: str):
             continue
         h = island_height_m(xm, ym)
         nx, ny, nz = island_normal(xm, ym)
-        if not (1.55 <= h <= 14.5 and nz > 0.78):
+        if not (1.60 <= h <= 22.0 and nz > 0.76):
             continue
-        if not far_from_list(xm, ym, layout["bushes"], 4.4):
+        if not far_from_list(xm, ym, layout["bushes"], 3.6):
             continue
+        sink = 0.25 + (1.0 - nz) * 1.1
         layout["bushes"].append({
             "x": xm * 100.0,
             "y": ym * 100.0,
-            "z": (h - 0.14) * 100.0,
+            "z": (h - sink) * 100.0,
             "yaw": rng.uniform(0.0, 360.0),
-            "scale": rng.uniform(0.85, 1.45),
+            "scale": rng.uniform(0.88, 1.55),
         })
 
-    # 3. Coastal Rocks (54 rocks along headlands, coves, and half-submerged turquoise reef outcrops!)
+    # 3. Coastal Rocks (62 rocks firmly embedded in beaches, headlands, and shallow lagoon reefs!)
     rock_variants = ["RockCoastal_A", "RockCoastal_B", "RockCoastal_C", "RockCoastal_D"]
-    for _ in range(1200):
-        if len(layout["rocks"]) >= 54:
+    for _ in range(1800):
+        if len(layout["rocks"]) >= 62:
             break
         xm = rng.uniform(-165.0, 165.0)
         ym = rng.uniform(-165.0, 165.0)
@@ -409,23 +412,25 @@ def generate_layout(json_path: str):
             continue
         h = island_height_m(xm, ym)
         nx, ny, nz = island_normal(xm, ym)
-        if not ((-1.0 <= h <= 1.8) or (h > 1.8 and nz < 0.89)):
+        if not ((-0.9 <= h <= 1.8) or (h > 1.8 and nz < 0.89)):
             continue
-        if not far_from_list(xm, ym, layout["rocks"], 7.5):
+        if not far_from_list(xm, ym, layout["rocks"], 7.2):
             continue
-        sc = rng.uniform(0.75, 1.60)
+        sc = rng.uniform(0.75, 1.55)
+        # Embed boulders deeply into beach/slope so zero underside gap ever shows!
+        sink = 0.52 * sc + (1.0 - nz) * 1.8
         layout["rocks"].append({
             "variant": rng.choice(rock_variants),
             "x": xm * 100.0,
             "y": ym * 100.0,
-            "z": (h - 0.28 * sc) * 100.0,
-            "pitch": rng.uniform(-10.0, 10.0),
+            "z": (h - sink) * 100.0,
+            "pitch": rng.uniform(-6.0, 6.0),
             "yaw": rng.uniform(0.0, 360.0),
-            "roll": rng.uniform(-10.0, 10.0),
+            "roll": rng.uniform(-6.0, 6.0),
             "scale": sc,
         })
 
-    # 4. Bleached Driftwood along the white sandy beach (16 logs)
+    # 4. Bleached Driftwood along the white sandy beach (16 logs, embedded cleanly)
     for _ in range(600):
         if len(layout["driftwood"]) >= 16:
             break
@@ -435,14 +440,14 @@ def generate_layout(json_path: str):
             continue
         h = island_height_m(xm, ym)
         nx, ny, nz = island_normal(xm, ym)
-        if not (0.25 <= h <= 1.65 and nz > 0.91):
+        if not (0.25 <= h <= 1.65 and nz > 0.93):
             continue
         if not far_from_list(xm, ym, layout["driftwood"], 12.0):
             continue
         layout["driftwood"].append({
             "x": xm * 100.0,
             "y": ym * 100.0,
-            "z": (h - 0.10) * 100.0,
+            "z": (h - 0.16) * 100.0,
             "yaw": rng.uniform(0.0, 360.0),
             "scale": rng.uniform(0.85, 1.25),
         })
@@ -457,7 +462,7 @@ def generate_layout(json_path: str):
         ch = island_height_m(cx, cy)
         layout["pickups"].append({
             "item": "coconut", "count": 1,
-            "x": cx * 100.0, "y": cy * 100.0, "z": (ch + 0.25) * 100.0,
+            "x": cx * 100.0, "y": cy * 100.0, "z": (ch + 0.06) * 100.0,
         })
 
     for _ in range(300):
@@ -469,7 +474,7 @@ def generate_layout(json_path: str):
         if -2.3 <= h <= -0.9:
             layout["pickups"].append({
                 "item": "coconut", "count": 1,
-                "x": xm * 100.0, "y": ym * 100.0, "z": 15.0,
+                "x": xm * 100.0, "y": ym * 100.0, "z": -2.0,
             })
 
     for item_name in ("stick", "rock"):
@@ -483,7 +488,7 @@ def generate_layout(json_path: str):
             if 0.35 <= h <= 2.2:
                 layout["pickups"].append({
                     "item": item_name, "count": 1,
-                    "x": xm * 100.0, "y": ym * 100.0, "z": (h + 0.22) * 100.0,
+                    "x": xm * 100.0, "y": ym * 100.0, "z": (h + 0.06) * 100.0,
                 })
                 added += 1
 
