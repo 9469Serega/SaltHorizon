@@ -539,11 +539,76 @@ def build_bush(out, tex):
                               "коллизии: сквозь него проходят. Двусторонний.")
 
 
+# ---------------------------------------------------------------- beach grass
+
+
+def build_grass(out, tex):
+    """Tuft of tough coastal grass ~0.6 m: folded tapering blades, dry tips and dead blades, seed spikes."""
+    reset_scene()
+    rng = np.random.default_rng(99)
+    mats = [vcol_material("grass", micro=0.00008, micro_scale=3000)]
+    acc = Acc()
+    for k in range(110):
+        a = rng.uniform(0, 2 * math.pi)
+        r0 = 0.045 * math.sqrt(rng.random())
+        base = np.array([math.cos(a) * r0, math.sin(a) * r0, 0.0])
+        dead = rng.random() < 0.18
+        tilt = rng.uniform(0.1, 0.55) + (0.4 if dead else 0)
+        d0 = np.array([math.cos(a) * tilt, math.sin(a) * tilt, 1.0])
+        L = rng.uniform(0.3, 0.65) * (0.7 if dead else 1)
+        C = curve(base, d0, L, rng.uniform(0.6, 2.2) * (1.8 if dead else 1), 28)
+        T, _, _ = frames(C)
+        side = np.cross(T, UP)
+        side[np.linalg.norm(side, axis=1) < 1e-4] = [1, 0, 0]
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        # slight twist along the blade
+        tw = np.linspace(0, rng.normal(0, 0.8), len(C))[:, None]
+        nrm = np.cross(side, T)
+        side, nrm = side * np.cos(tw) + nrm * np.sin(tw), nrm * np.cos(tw) - side * np.sin(tw)
+        s = np.linspace(0, 1, len(C))
+        w = rng.uniform(0.0035, 0.006) * (1 - s ** 1.6) + 0.0002
+        U = np.array([-1.0, -0.5, 0.0, 0.5, 1.0])
+        fold = rng.uniform(0.35, 0.7)
+        P = C[:, None, :] + side[:, None, :] * (w[:, None] * U[None, :])[..., None] + nrm[:, None, :] * (np.abs(U)[None, :] * w[:, None] * fold)[..., None]
+        green = mix((0.42, 0.52, 0.24), (0.32, 0.44, 0.18), rng.random())
+        dry_c = (0.70, 0.62, 0.42)
+        col = np.broadcast_to(np.asarray(green), P.shape).copy()
+        tipdry = smooth(rng.uniform(0.55, 0.85), 1.0, s)[:, None] * np.ones((1, 5))
+        col = mix(col, dry_c, 1.0 if dead else tipdry)
+        col = mix(col, (0.30, 0.24, 0.16), smooth(0.08, 0.0, s)[:, None] * np.ones((1, 5)) * 0.6)   # dark base
+        col = mix(col, (0.58, 0.66, 0.38), (np.abs(U) < 0.1)[None, :] * 0.25)                      # midrib
+        acc.grid(P, col, np.full(P.shape[:2], 0.55), 0)
+    # flowering culms with spikelets
+    for k in range(6):
+        a = rng.uniform(0, 2 * math.pi)
+        base = np.array([math.cos(a), math.sin(a), 0]) * 0.02
+        C = curve(base, (math.cos(a) * 0.2, math.sin(a) * 0.2, 1.0), rng.uniform(0.6, 0.8), 0.4, 30)
+        acc.tube(C, np.full(len(C), 0.0012), lambda P_, s_: mix((0.45, 0.50, 0.28), (0.66, 0.58, 0.40), s_), 0.6, 0, sides=5)
+        T, N, B = frames(C)
+        for j in range(18, 30):
+            for side_ in (-1, 1):
+                d = T[j] * 0.8 + (N[j] * side_) * 0.6
+                sp = C[j] + np.outer(np.linspace(0, 0.014, 6), d / np.linalg.norm(d))
+                rr = 0.0022 * np.sin(np.pi * np.linspace(0.05, 0.95, 6))
+                acc.tube(sp, rr, lambda P_, s_: np.tile([0.62, 0.55, 0.38], (len(P_), 1)), 0.6, 0, sides=5)
+    o = acc.build("grass", mats)
+    from reef_real import set_verts as _sv, verts_of as _vo
+    vv = _vo(o)
+    vv[:, 2] = np.maximum(vv[:, 2], 0.002)                       # drooping dead blades lie on the sand
+    _sv(o, vv)
+    smart_uv(o, 66, 0.002)
+    return export_asset("GrassBeach_A", "Nature", out_root=out, tex=tex, two_sided=True, foliage=True, collision="none",
+                        material="M_Foliage", nanite=True, ao_distance=0.05, uv="keep",
+                        notes="Пучок жёсткой приморской травы ~0,6 м: 110 сложенных вдоль, сужающихся травинок с сухими "
+                              "кончиками, сухие травинки, 6 колосков. Двусторонний, ветер по высоте. Для PCG по краю пляжа.")
+
+
 BUILDERS = {
     "Banana_A": build_banana,
     "LeafLitter_A": build_litter,
     "Fern_A": build_fern,
     "BushBeach_A": build_bush,
+    "GrassBeach_A": build_grass,
 }
 
 
