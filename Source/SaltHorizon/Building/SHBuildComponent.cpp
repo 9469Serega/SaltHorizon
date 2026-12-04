@@ -1,4 +1,6 @@
 #include "Building/SHBuildComponent.h"
+#include "Inventory/SHCraftingComponent.h"
+#include "Inventory/SHCraftingRules.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Items/SHItemVisuals.h"
 #include "World/SHWaterSubsystem.h"
@@ -150,6 +152,9 @@ void USHBuildComponent::UpdateGhost()
 		return;
 	}
 	const bool bHull = R->Flags.Contains(HullFlag);
+	const USHCraftingComponent* Crafting = GetOwner()->FindComponentByClass<USHCraftingComponent>();
+	const bool bResearchUnlocked = SHCraftingRules::IsUnsetName(R->Research)
+		|| (Crafting && Crafting->IsResearchUnlocked(R->Research));
 
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(SHBuild), false, GetOwner());
@@ -208,7 +213,11 @@ void USHBuildComponent::UpdateGhost()
 	// Inventory cost.
 	if (const USHInventoryComponent* Inv = GetOwner()->FindComponentByClass<USHInventoryComponent>())
 	{
-		bValid = bValid && Inv->HasItems(R->Cost);
+		bValid = bValid && Inv->HasItems(R->Cost) && bResearchUnlocked;
+	}
+	else
+	{
+		bValid = false;
 	}
 
 	UStaticMesh* Mesh = Visuals ? Visuals->LoadMesh(PieceName) : nullptr;
@@ -245,8 +254,11 @@ void USHBuildComponent::TryPlace()
 void USHBuildComponent::ServerPlace_Implementation(ASHRaft* Raft, FSHRaftPiece Piece, FVector InNewRaftLocation, float InNewRaftYaw)
 {
 	const FSHBuildPieceRow* R = Row(Piece.Piece);
-	USHInventoryComponent* Inv = GetOwner()->FindComponentByClass<USHInventoryComponent>();
-	if (!R || !Inv || !Inv->HasItems(R->Cost))
+	AActor* OwnerActor = GetOwner();
+	USHInventoryComponent* Inv = OwnerActor ? OwnerActor->FindComponentByClass<USHInventoryComponent>() : nullptr;
+	USHCraftingComponent* Crafting = OwnerActor ? OwnerActor->FindComponentByClass<USHCraftingComponent>() : nullptr;
+	if (!R || !Inv || !Inv->HasItems(R->Cost)
+		|| (!SHCraftingRules::IsUnsetName(R->Research) && (!Crafting || !Crafting->IsResearchUnlocked(R->Research))))
 	{
 		return;
 	}

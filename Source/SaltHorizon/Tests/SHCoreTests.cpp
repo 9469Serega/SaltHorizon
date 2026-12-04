@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
+#include "Inventory/SHCraftingRules.h"
 #include "World/SHBuoyancyComponent.h"
 #include "Fauna/SHFishActor.h"
 #include "Building/SHRaft.h"
@@ -352,6 +353,39 @@ bool FSHRaftRulesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("level 1"), ASHRaft::CellAt(FVector(0.f, 0.f, 310.f)).Z == 1);
 	TestEqual(TEXT("nearest side +Y"), (int32)ASHRaft::NearestSide(FVector(10.f, 90.f, 0.f), FIntVector(0, 0, 0)), 1);
 	TestEqual(TEXT("nearest side -X"), (int32)ASHRaft::NearestSide(FVector(-95.f, 20.f, 0.f), FIntVector(0, 0, 0)), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHCraftingRulesTest, "SaltHorizon.Crafting.Rules", SHTests::Flags)
+bool FSHCraftingRulesTest::RunTest(const FString& Parameters)
+{
+	TMap<FName, int32> BaseCost;
+	BaseCost.Add(TEXT("wood"), 2);
+	BaseCost.Add(TEXT("rope"), 1);
+	TMap<FName, int32> ScaledCost;
+	TestTrue(TEXT("valid batch cost scales"), SHCraftingRules::ScaleCost(BaseCost, 3, ScaledCost));
+	TestEqual(TEXT("wood cost scales"), ScaledCost.FindRef(TEXT("wood")), 6);
+	TestEqual(TEXT("rope cost scales"), ScaledCost.FindRef(TEXT("rope")), 3);
+	TestFalse(TEXT("zero batch rejected"), SHCraftingRules::ScaleCost(BaseCost, 0, ScaledCost));
+	TestFalse(TEXT("batch limit enforced"), SHCraftingRules::ScaleCost(BaseCost, SHCraftingRules::MaxBatchCount + 1, ScaledCost));
+
+	TMap<FName, int32> BadCost;
+	BadCost.Add(TEXT("wood"), -1);
+	TestFalse(TEXT("negative ingredient rejected"), SHCraftingRules::ScaleCost(BadCost, 1, ScaledCost));
+	BadCost.Reset();
+	BadCost.Add(TEXT("wood"), MAX_int32);
+	TestFalse(TEXT("cost overflow rejected"), SHCraftingRules::ScaleCost(BadCost, 2, ScaledCost));
+
+	const TArray<FName> NeedsItems = { TEXT("scrap"), TEXT("stone"), TEXT("scrap"), NAME_None, TEXT("None") };
+	const TMap<FName, int32> ResearchCost = SHCraftingRules::ResearchCost(NeedsItems);
+	TestEqual(TEXT("duplicate research items counted"), ResearchCost.FindRef(TEXT("scrap")), 2);
+	TestEqual(TEXT("each distinct research item costs one"), ResearchCost.FindRef(TEXT("stone")), 1);
+	TestEqual(TEXT("empty research items ignored"), ResearchCost.Num(), 2);
+	TestTrue(TEXT("None data sentinel recognized"), SHCraftingRules::IsUnsetName(TEXT("None")));
+
+	TestTrue(TEXT("batch duration scales with count"), FMath::IsNearlyEqual(SHCraftingRules::CraftDuration(2.5f, 3), 7.5f));
+	TestTrue(TEXT("zero duration remains schedulable"), FMath::IsNearlyEqual(SHCraftingRules::CraftDuration(0.f, 1), 0.05f));
+	TestTrue(TEXT("invalid duration rejected"), FMath::IsNearlyZero(SHCraftingRules::CraftDuration(-1.f, 1)));
 	return true;
 }
 
