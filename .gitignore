@@ -1,11 +1,32 @@
-.godot/
-build/
-logs/
+# Unreal Engine
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Windows/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+*.sln
+*.suo
+*.sdf
+*.VC.db
+*.opensdf
+.vs/
+.vscode/
+.idea/
+# Сборки и логи
 release/
+logs/
+shots/
+# Python / Blender
 __pycache__/
 *.pyc
+*.blend1
+*.blend2
 .share.lock
-assets/models/.tmp/
+SourceArt/**/.tmp/
+# ОС
+Thumbs.db
+.DS_Store
 SaltHorizon_v*.zip
 antigravity_prompt.md
-
