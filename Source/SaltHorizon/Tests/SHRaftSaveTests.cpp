@@ -37,9 +37,9 @@ bool FSHRaftSaveRulesTest::RunTest(const FString& Parameters)
 	SavedPiece.bDoorOpen = true;
 	const FSHRaftPiece SafeDoor = FSHRaftSaveRules::NormalizePiece(SavedPiece, 80.f, true);
 	TestEqual(TEXT("piece health is capped to MaxHealth"), SafeDoor.Health, 80.f);
-	TestEqual(TEXT("piece X offset is bounded"), SafeDoor.Offset.X, 100.f);
-	TestEqual(TEXT("non-finite piece offset resets to zero"), SafeDoor.Offset.Y, 0.f);
-	TestEqual(TEXT("piece Z offset is bounded"), SafeDoor.Offset.Z, -100.f);
+	TestEqual(TEXT("piece X offset is bounded"), SafeDoor.Offset.X, 100.0);
+	TestEqual(TEXT("non-finite piece offset resets to zero"), SafeDoor.Offset.Y, 0.0);
+	TestEqual(TEXT("piece Z offset is bounded"), SafeDoor.Offset.Z, -100.0);
 	TestTrue(TEXT("door state is retained on a door row"), SafeDoor.bDoorOpen);
 	TestTrue(TEXT("piece yaw is normalized"), SafeDoor.Yaw >= -180.f && SafeDoor.Yaw <= 180.f);
 
@@ -48,9 +48,9 @@ bool FSHRaftSaveRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("invalid health uses the row default"), FSHRaftSaveRules::NormalizePiece(SavedPiece, NaN, true).Health, 100.f);
 
 	const FVector SafeDrift = FSHRaftSaveRules::NormalizeDrift(FVector(NaN, 5000.f, -5000.f));
-	TestEqual(TEXT("non-finite drift resets to zero"), SafeDrift.X, 0.f);
-	TestEqual(TEXT("drift speed is bounded"), SafeDrift.Y, FSHRaftSaveRules::MaxDriftSpeedCmPerSecond);
-	TestEqual(TEXT("negative drift speed is bounded"), SafeDrift.Z, -FSHRaftSaveRules::MaxDriftSpeedCmPerSecond);
+	TestEqual(TEXT("non-finite drift resets to zero"), SafeDrift.X, 0.0);
+	TestEqual(TEXT("drift speed is bounded"), SafeDrift.Y, static_cast<double>(FSHRaftSaveRules::MaxDriftSpeedCmPerSecond));
+	TestEqual(TEXT("negative drift speed is bounded"), SafeDrift.Z, -static_cast<double>(FSHRaftSaveRules::MaxDriftSpeedCmPerSecond));
 	TestEqual(TEXT("non-finite deck height uses the safe default"), FSHRaftSaveRules::NormalizeDeckAboveWater(NaN), 18.f);
 	TestEqual(TEXT("deck height is bounded"), FSHRaftSaveRules::NormalizeDeckAboveWater(500.f), 300.f);
 

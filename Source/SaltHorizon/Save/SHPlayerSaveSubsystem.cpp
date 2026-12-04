@@ -324,7 +324,7 @@ bool USHPlayerSaveSubsystem::LoadRafts(APlayerController* AuthorityController, c
 			break;
 		}
 
-		UClass* RaftClass = Record.RaftClass.TryLoadClass();
+		UClass* RaftClass = Record.RaftClass.TryLoadClass<ASHRaft>();
 		if (!RaftClass || !RaftClass->IsChildOf(ASHRaft::StaticClass()) || RaftClass->HasAnyClassFlags(CLASS_Abstract))
 		{
 			bRestoreComplete = false;
