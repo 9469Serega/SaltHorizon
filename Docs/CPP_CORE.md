@@ -62,14 +62,22 @@
 | `USHItemVisuals` | `Items/SHItemVisuals.h` | Data Asset `DA_ItemVisuals`: меш предмета + `HandOffset` от сокета руки. Один на пикапы и руки |
 | `ASHCharacter` | +`HeldItemFP`, `HeldItemTP`, `ServerUseTool`, `BP_OnToolSwing` | Предмет в руке виден: себе — от первого лица (сокет `HandGrip_R` рук), другим — на теле. ЛКМ с инструментом: нож + кокос в сумке = открыть кокос (`coconut_open`), иначе удар вперёд на `ReachCm` с уроном `Damage` (нож 2,2 м/12, копьё 3,2 м/35) |
 | `ASHFishActor` | `Fauna/SHFishActor.h` | Рыба: бродит в радиусе 6 м от места, держится на глубине 0,6–4 м, удирает от игрока ближе 2,5 м, от удара умирает и оставляет `raw_fish` (всплывает) |
+| `ASHFishSchoolSpawner` | `Fauna/SHFishSchoolSpawner.h` | Серверный таймер поддерживает заданную популяцию рыб в радиусе школы и глубине; актёры реплицируют движение, спавн ограничен порцией на проверку |
 | `USHInventoryComponent` | +`OnHeldItemChanged` | Предмет в руке сменился — на всех машинах |
 
 Настройка (Antigravity):
 1. `DA_ItemVisuals` (класс `SHItemVisuals`): `knife` → `SM_Knife_Stone_A`, `spear` → `SM_Spear_A`, `coconut` → `SM_Coconut_A`, `raw_fish` → `SM_Fish_Snapper_A` (масштаб 0,7), `stick`/`rock` — свои или Fallback. Подобрать `HandOffset` в PIE (модели: хват у начала координат, остриё по +X; сокеты `Grip` в `asset.json`).
 2. В BP персонажа `Item Visuals = DA_ItemVisuals`; в `BP_Pickup` тоже `Visuals`.
-3. `BP_Fish_Snapper/Parrot/Mackerel` от `SHFishActor` с мешами из T11 и WPO-покачиванием, 10–20 рыб у рифа. `Pickup Class = BP_Pickup`.
+3. `BP_Fish_Snapper/Parrot/Mackerel` от `SHFishActor` с мешами из T11 и WPO-покачиванием; настройку стаи см. в T46. `Pickup Class = BP_Pickup`.
 4. `On Tool Swing` — анимация удара рук, звук, всплеск при попадании в воду.
-5. В `StartingItems` для проверки: `knife`, `spear`, `coconut ×3`. Тесты: + `SaltHorizon.Fauna.FishSteer` (всего 8).
+5. В `StartingItems` для проверки: `knife`, `spear`, `coconut ×3`. Тест T16: `SaltHorizon.Fauna.FishSteer`.
+
+## T46: серверная популяция рифовых рыб
+
+1. Создай `BP_FishSchoolSpawner` от `ASHFishSchoolSpawner`, назначь `Fish Classes = BP_Fish_Snapper`, `BP_Fish_Parrot`, `BP_Fish_Mackerel`; замени им текущих отдельно расставленных рыб у рифа, чтобы популяция осталась заданного размера.
+2. Оставь `Desired Population = 18`, `School Radius = 1500 см`, глубины `60–400 см`, `Population Check Interval = 2 с`, `Spawn Budget Per Check = 3`; актёр заполняет стаю на сервере порциями и пополняет её после добычи.
+3. Рыбы наследуют `Pickup Class` и `Drop Item` из BP-класса; проверь добычу ножом/копьём в listen server, репликацию положения и возврат популяции без повторного загрузочного всплеска.
+4. Автотест чистых ограничений и положения — `SaltHorizon.Fauna.FishSpawnerRules`.
 
 ## T23: крафт, очередь и исследования
 
