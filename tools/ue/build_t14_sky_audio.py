@@ -262,7 +262,10 @@ smc = stars_actor.static_mesh_component
 smc.set_static_mesh(sm_sphere)
 smc.set_material(0, mat)
 smc.set_editor_property("cast_shadow", False)
+smc.set_collision_profile_name("NoCollision")
 smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+smc.set_editor_property("generate_overlap_events", False)
+stars_actor.set_actor_enable_collision(False)
 stars_actor.set_actor_scale3d(unreal.Vector(80000.0, 80000.0, 80000.0))
 print("ADDED NightSkyStars dome (40km radius, behind volumetric clouds)")
 
