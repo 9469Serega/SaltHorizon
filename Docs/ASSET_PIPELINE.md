@@ -4,6 +4,14 @@
 
 Скрипты `tools/blender/` (Python + `bpy`, без интерфейса Blender) строят модели процедурно, запекают текстуры и экспортируют в `SourceArt/`.
 
+**Экспортёр** `tools/blender/ue/ue_export.py` (Python 3.13 + `pip install bpy`):
+- в своём скрипте модели: `from ue_export import export_asset` → `export_asset("PalmCoconut_A", "Nature", foliage=True, alpha=True, collision="bands:trunk:3")`;
+- перевести старую модель из Godot-версии: `python tools/blender/ue/ue_export.py convert <model.glb> <Категория> <Имя> [--alpha --foliage --collision hull|none|bands:<материал>:<n> --tex 2048]`.
+
+Он склеивает объекты, раскладывает новую UV-развёртку, запекает все материалы в один набор 2K (BC, DirectX-нормали, ORM: AO + шероховатость + металл), строит коллизию `UCX_`, проверяет размер FBX повторным импортом, рендерит превью и пишет `asset.json`.
+
+`SourceArt/Models/Test/Legacy*` — старые модели Godot-версии, прогнанные через экспортёр. Они только для проверки импорта и настройки мастер-материалов, в игру не идут.
+
 **Структура папки ассета** `SourceArt/Models/<Категория>/<Имя>/`:
 
 | Файл | Что это |

@@ -1,0 +1,26 @@
+{
+  "name": "LegacyDriftlog",
+  "type": "static",
+  "category": "Test",
+  "size_cm": [
+    62.3,
+    253.7,
+    64.5
+  ],
+  "triangles": 1303,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_LegacyDriftlog_BC.png (sRGB)",
+    "N": "T_LegacyDriftlog_N.png (Normalmap, DirectX)",
+    "ORM": "T_LegacyDriftlog_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Godot asset driftlog.glb (branch godot), rebaked",
+  "notes": "Тест конвейера: старая модель из Godot-версии, перезапечённая в 2K PBR. Для настройки мастер-материалов и проверки импорта (T9)."
+}
