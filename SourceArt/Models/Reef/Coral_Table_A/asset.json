@@ -1,0 +1,26 @@
+{
+  "name": "Coral_Table_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    134.2,
+    111.5,
+    52.7
+  ],
+  "triangles": 9698,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_Coral_Table_A_BC.png (sRGB)",
+    "N": "T_Coral_Table_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Coral_Table_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Столовый коралл ~1,2 м: плоская шляпка на ножке, под ней тень и рыбы."
+}

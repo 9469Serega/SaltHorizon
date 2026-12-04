@@ -1,0 +1,26 @@
+{
+  "name": "Sponge_Barrel_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    48.7,
+    48.5,
+    54.0
+  ],
+  "triangles": 952,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_Sponge_Barrel_A_BC.png (sRGB)",
+    "N": "T_Sponge_Barrel_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Sponge_Barrel_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Бочкообразная губка ~0,55 м, полая внутри."
+}

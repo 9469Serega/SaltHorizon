@@ -1,0 +1,26 @@
+{
+  "name": "Banana_A",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    354.3,
+    345.0,
+    226.6
+  ],
+  "triangles": 4792,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Foliage",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_Banana_A_BC.png (sRGB)",
+    "N": "T_Banana_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Banana_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Дикий банан ~3 м: ложный ствол и 8 рваных листьев. Опушка джунглей."
+}
