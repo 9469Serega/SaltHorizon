@@ -11,7 +11,7 @@
 | id | Этап | Задача | Метка | Исполнитель | Статус | Ветка / коммит |
 |---|---|---|---|---|---|---|
 | T1 | U0 | Репозиторий, правила синхронизации, Godot (веха 24) в ветку `godot` | claude | Claude | готово | master |
-| T2 | U0 | Установить UE 5.8, Visual Studio, Git LFS (раздел 4 AGENTS.md). Записать в журнал версии и железо ПК (CPU, GPU, RAM, свободно на SSD) | ag | | можно брать | — |
+| T2 | U0 | Установить UE 5.8, Visual Studio, Git LFS (раздел 4 AGENTS.md). Записать в журнал версии и железо ПК (CPU, GPU, RAM, свободно на SSD) | ag | Antigravity | в работе | master |
 | T3 | U0 | Создать C++ проект `SaltHorizon` (шаблон First Person, UE 5.8) во временной папке (например `C:\UETemp\SaltHorizon`), закрыть редактор и скопировать `SaltHorizon.uproject`, `Config\`, `Source\`, `Content\` в корень клона `C:\SaltHorizon`, затем открыть `.uproject` оттуда; включить плагины Water, Water Extras, PCG, Enhanced Input; Lumen + Nanite + VSM + TSR; собрать через `Build.bat`; закоммитить `SaltHorizon.uproject`, `Config/`, `Source/` (из шаблона), `Content/` | ag | | можно брать | — |
 | T4 | U0 | Тестовый уровень `L_AssetTest`: ровная площадка, человек-ростомер 180 см, небо и солнце с переключением день/закат, кусок воды | ag | | можно брать | — |
 | T5 | U0 | Конвейер Blender → FBX для UE (`tools/blender/ue_export.py`): см, Forward X / Up Z, DirectX-нормали, ORM-упаковка, UCX, превью, `asset.json` по `Docs/ASSET_PIPELINE.md` | claude | Claude | в работе | claude/T5-ue-export |
