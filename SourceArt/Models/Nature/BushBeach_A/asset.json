@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    207.9,
-    231.1,
-    132.6
+    210.5,
+    226.7,
+    133.1
   ],
-  "triangles": 9048,
+  "triangles": 14094,
   "nanite": true,
   "foliage": true,
   "two_sided": true,

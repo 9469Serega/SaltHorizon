@@ -326,6 +326,13 @@ def build_rock(variant, out, tex):
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1.0)
     o = bpy.context.active_object
     o.name = f"rock{variant}"
+    # Unwrap the smooth sphere: a few large islands. After displacement smart UV would cut
+    # the noisy surface into thousands of slivers (dark spots, seams).
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(70), island_margin=0.004, area_weight=0.0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.data.uv_layers[0].name = "UVMap"
     sx, sy, sz = [(1.6, 1.15, 0.75), (1.0, 0.9, 0.95), (2.3, 1.2, 0.6), (0.7, 0.6, 0.55)][variant]
     seed = Vector((variant * 7.3, variant * 3.1, 11.0))
     vs = o.data.vertices
@@ -353,7 +360,7 @@ def build_rock(variant, out, tex):
         poly.use_smooth = True
     o.data.materials.append(mat_rock(variant))
     name = f"RockCoastal_{'ABCD'[variant]}"
-    return export_asset(name, "Nature", out_root=out, tex=tex, collision="hull", material="M_Prop",
+    return export_asset(name, "Nature", out_root=out, tex=tex, collision="hull", material="M_Prop", uv="keep",
                         notes="Прибрежный камень: тёмная мокрая полоса снизу, усоногие, лишайник сверху. "
                               "Ставить с утоплением 10–20 см в песок. Nanite.")
 
@@ -383,7 +390,7 @@ def mat_stem():
     return nm.out(c, 0.85, height=n, bump=0.5, bump_dist=0.003)
 
 
-def _leaf_disc(mb, c, nrm, fwd, size, mat, rng, segs=10):
+def _leaf_disc(mb, c, nrm, fwd, size, mat, rng, segs=18):
     nrm = nrm / np.linalg.norm(nrm)
     fwd = fwd - nrm * np.dot(fwd, nrm)
     fwd /= np.linalg.norm(fwd) + 1e-9
@@ -488,9 +495,20 @@ def build_driftwood(out, tex):
         d /= np.linalg.norm(d)
         base = P[i]
         bp = [base + d * radii[i] * 0.6 * j for j in range(2)]
-        for j in range(8):
-            bp.append(bp[-1] + d * 0.05)
-        tube(mb, np.array(bp), np.linspace(radii[i] * 0.45, radii[i] * 0.25, len(bp)), 0, sides=12, cap_end=True)
+        nb = 8 + k * 2
+        for j in range(nb):
+            bend = np.array([0.0, 0.0, 0.004 * j * (1 if k % 2 else -1)])
+            bp.append(bp[-1] + d * 0.05 + bend)
+        br = np.linspace(radii[i] * 0.45, radii[i] * 0.22, len(bp))
+        nbp = len(bp)
+
+        def jag(ii, a, k=k, nbp=nbp):
+            # Splintered break: the last rings get ragged, the very tip collapses unevenly.
+            tip = max(0.0, (ii - (nbp - 3)) / 2.0)
+            q = Vector((math.cos(a) * 4 + k * 5, math.sin(a) * 4, ii * 0.7))
+            rag = 1.0 - tip * (0.35 + 0.5 * abs(noise.noise(q * 2.0)))
+            return max(0.15, rag + 0.05 * noise.noise(q * 6.0))
+        tube(mb, np.array(bp), br, 0, sides=16, radial_fn=jag, cap_end=True)
     o = mb.build("driftwood", [m])
     weld(o)
     return export_asset("Driftwood_A", "Nature", out_root=out, tex=tex, collision="hull", material="M_Prop",
