@@ -12,6 +12,7 @@
 class UStaticMeshComponent;
 class UStaticMesh;
 class USHBuoyancyComponent;
+class USHItemVisuals;
 
 UCLASS(Blueprintable)
 class SALTHORIZON_API ASHPickupActor : public AActor, public ISHInteractable
@@ -27,6 +28,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "Pickup", meta = (ClampMin = "1"))
 	int32 Count = 1;
+
+	/** Shared item meshes (DA_ItemVisuals). Used first; MeshByItem below is the older per-BP map. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
+	TObjectPtr<USHItemVisuals> Visuals;
 
 	/** Mesh per item; set in the Blueprint (BP_Pickup). Missing items use FallbackMesh. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")

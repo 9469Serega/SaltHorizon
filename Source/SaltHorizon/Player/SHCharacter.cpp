@@ -3,12 +3,18 @@
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Interaction/SHInteractionComponent.h"
+#include "Items/SHItemVisuals.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/DamageEvents.h"
+#include "CollisionQueryParams.h"
 
 ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USHCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -18,6 +24,19 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	Survival = CreateDefaultSubobject<USHSurvivalComponent>(TEXT("Survival"));
 	Inventory = CreateDefaultSubobject<USHInventoryComponent>(TEXT("Inventory"));
 	Interaction = CreateDefaultSubobject<USHInteractionComponent>(TEXT("Interaction"));
+
+	HeldItemFP = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Held Item FP"));
+	HeldItemFP->SetupAttachment(GetFirstPersonMesh(), FirstPersonHandSocket);
+	HeldItemFP->SetCollisionProfileName(FName("NoCollision"));
+	HeldItemFP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+	HeldItemFP->SetOnlyOwnerSee(true);
+	HeldItemFP->SetCastShadow(false);
+
+	HeldItemTP = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Held Item TP"));
+	HeldItemTP->SetupAttachment(GetMesh(), ThirdPersonHandSocket);
+	HeldItemTP->SetCollisionProfileName(FName("NoCollision"));
+	HeldItemTP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
+	HeldItemTP->SetOwnerNoSee(true);
 }
 
 USHCharacterMovementComponent* ASHCharacter::GetSHMovement() const
@@ -32,6 +51,14 @@ void ASHCharacter::BeginPlay()
 	{
 		Survival->OnDied.AddDynamic(this, &ASHCharacter::HandleDied);
 		Survival->OnRevived.AddDynamic(this, &ASHCharacter::HandleRevived);
+	}
+	// Sockets may be changed in the Blueprint after construction.
+	HeldItemFP->AttachToComponent(GetFirstPersonMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FirstPersonHandSocket);
+	HeldItemTP->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, ThirdPersonHandSocket);
+	if (Inventory)
+	{
+		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
+		HandleHeldItemChanged(Inventory->GetHeldItem());
 	}
 }
 
@@ -192,10 +219,75 @@ void ASHCharacter::InteractStarted()
 
 void ASHCharacter::UseStarted()
 {
-	if (Inventory && Survival && !Survival->IsDead() && Inventory->IsSlotConsumable(Inventory->GetSelectedSlot()))
+	if (!Inventory || !Survival || Survival->IsDead())
+	{
+		return;
+	}
+	if (Inventory->IsSlotConsumable(Inventory->GetSelectedSlot()))
 	{
 		Inventory->ServerUseSelected();
+		return;
 	}
+	FSHItemRow Row;
+	if (Inventory->GetItemData(Inventory->GetHeldItem(), Row) && Row.Kind == ESHItemKind::Tool)
+	{
+		ServerUseTool();
+	}
+}
+
+void ASHCharacter::ServerUseTool_Implementation()
+{
+	if (!Inventory || !Survival || Survival->IsDead())
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastToolTime < ToolCooldown)
+	{
+		return;
+	}
+	const FName Item = Inventory->GetHeldItem();
+	const FSHItemRow* Row = Inventory->FindItemRow(Item);
+	if (!Row || Row->Kind != ESHItemKind::Tool)
+	{
+		return;
+	}
+	LastToolTime = Now;
+
+	// Knife + coconut in the bag: crack it open (drink coconut_open with LMB afterwards).
+	static const FName Knife(TEXT("knife"));
+	static const FName Coconut(TEXT("coconut"));
+	static const FName CoconutOpen(TEXT("coconut_open"));
+	if (Item == Knife && Inventory->CountItem(Coconut) > 0 && Inventory->RemoveItem(Coconut, 1))
+	{
+		const int32 Left = Inventory->AddItem(CoconutOpen, 1);
+		if (Left > 0)
+		{
+			Inventory->SpawnPickup(CoconutOpen, Left);
+		}
+		MulticastToolSwing(Item, false, GetActorLocation());
+		return;
+	}
+
+	// Swing: hit what is in front of the eyes.
+	FVector Eyes;
+	FRotator Rot;
+	GetActorEyesViewPoint(Eyes, Rot);
+	const float Reach = Row->ReachCm > 0.f ? Row->ReachCm : 180.f;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(SHToolSwing), false, this);
+	const bool bHit = GetWorld()->SweepSingleByChannel(Hit, Eyes, Eyes + Rot.Vector() * Reach, FQuat::Identity,
+		ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params);
+	if (bHit && Hit.GetActor() && Row->Damage > 0.f)
+	{
+		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Row->Damage, Rot.Vector(), Hit, GetController(), this, nullptr);
+	}
+	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach);
+}
+
+void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation)
+{
+	BP_OnToolSwing(Item, bHit, HitLocation);
 }
 
 void ASHCharacter::DropStarted()
@@ -257,6 +349,22 @@ void ASHCharacter::Respawn()
 		PC->ClientSetRotation(Rotation);
 	}
 	Survival->Revive(); // -> HandleRevived on server and clients
+}
+
+void ASHCharacter::HandleHeldItemChanged(FName Item)
+{
+	const FSHItemVisual* Visual = ItemVisuals ? ItemVisuals->Find(Item) : nullptr;
+	UStaticMesh* Mesh = (Visual && !Visual->bHideInHand) ? Visual->Mesh.LoadSynchronous() : nullptr;
+	const FTransform Offset = Visual ? Visual->HandOffset : FTransform::Identity;
+	for (UStaticMeshComponent* Held : { HeldItemFP.Get(), HeldItemTP.Get() })
+	{
+		if (Held)
+		{
+			Held->SetStaticMesh(Mesh);
+			Held->SetRelativeTransform(Offset);
+			Held->SetVisibility(Mesh != nullptr);
+		}
+	}
 }
 
 void ASHCharacter::HandleRevived()

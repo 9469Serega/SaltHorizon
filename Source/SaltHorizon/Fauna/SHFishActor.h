@@ -1,0 +1,77 @@
+// Salt Horizon — a reef fish: wanders around its home under the surface, darts away from
+// swimmers, dies from a spear or knife and leaves its meat (a pickup) floating up.
+// Server-driven; clients follow replicated movement. Body sway is in the material (WPO).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "SHFishActor.generated.h"
+
+class UStaticMeshComponent;
+class ASHPickupActor;
+
+UCLASS(Blueprintable)
+class SALTHORIZON_API ASHFishActor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ASHFishActor();
+
+	/** Wander this far (cm) from where it was placed / spawned. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float HomeRadius = 600.f;
+
+	/** Keep between these depths (cm below the sea surface). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float MinDepth = 60.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float MaxDepth = 400.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float CruiseSpeed = 70.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float FleeSpeed = 320.f;
+
+	/** A pawn closer than this (cm) scares it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float FearRadius = 250.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	float Health = 20.f;
+
+	/** What it leaves behind. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	FName DropItem = FName("raw_fish");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
+	TSubclassOf<ASHPickupActor> PickupClass;
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
+
+	/** Pure steering step (unit-tested): new velocity toward Target, turning at most TurnRate rad/s. */
+	static FVector SteerToward(const FVector& Velocity, const FVector& From, const FVector& Target, float Speed, float TurnRate, float DeltaSeconds);
+
+protected:
+	virtual void BeginPlay() override;
+
+	void PickNewTarget();
+	FVector ClampToWater(const FVector& P) const;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Fish", meta = (DisplayName = "On Caught"))
+	void BP_OnCaught();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	FVector Home = FVector::ZeroVector;
+	FVector Target = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	float RetargetTime = 0.f;
+	float FleeUntil = 0.f;
+	bool bDead = false;
+};

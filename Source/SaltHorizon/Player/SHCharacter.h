@@ -13,6 +13,8 @@ class USHCharacterMovementComponent;
 class USHSurvivalComponent;
 class USHInventoryComponent;
 class USHInteractionComponent;
+class USHItemVisuals;
+class UStaticMeshComponent;
 class UInputAction;
 struct FInputActionValue;
 
@@ -39,6 +41,25 @@ public:
 	/** At the surface, looking down steeper than this (degrees) dives when swimming forward. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Swim")
 	float SurfaceDivePitch = 30.f;
+
+	/** Shared item meshes (DA_ItemVisuals): what is shown in the hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Items")
+	TObjectPtr<USHItemVisuals> ItemVisuals;
+
+	/** Hand sockets on the first-person arms and on the body. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Items")
+	FName FirstPersonHandSocket = FName("HandGrip_R");
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Items")
+	FName ThirdPersonHandSocket = FName("HandGrip_R");
+
+	/** Seconds between tool swings. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Items")
+	float ToolCooldown = 0.6f;
+
+	/** Swing / use effects in Blueprint (arm animation, whoosh, hit sound). Runs on everyone. */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Salt Horizon|Items", meta = (DisplayName = "On Tool Swing"))
+	void BP_OnToolSwing(FName Item, bool bHit, FVector HitLocation);
 
 	/** Seconds from death to respawn at a player start. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Death")
@@ -76,6 +97,23 @@ protected:
 
 	UFUNCTION()
 	void HandleRevived();
+
+	UFUNCTION()
+	void HandleHeldItemChanged(FName Item);
+
+	/** Use the tool in hand: knife opens a coconut from the inventory; any tool hits what is in front. */
+	UFUNCTION(Server, Reliable)
+	void ServerUseTool();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastToolSwing(FName Item, bool bHit, FVector_NetQuantize HitLocation);
+
+	/** Item in hand: the owner sees the first-person one, everyone else the body one. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HeldItemFP;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HeldItemTP;
 
 	/** Death in Blueprint: death screen, ragdoll, sound. Runs on server and clients. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Salt Horizon", meta = (DisplayName = "On Died"))
@@ -120,6 +158,7 @@ protected:
 
 private:
 	FTimerHandle RespawnTimer;
+	float LastToolTime = -100.f;
 	bool bSwimUpHeld = false;
 	bool bSwimDownHeld = false;
 };

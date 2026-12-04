@@ -6,6 +6,7 @@
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "World/SHBuoyancyComponent.h"
+#include "Fauna/SHFishActor.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -204,6 +205,19 @@ bool FSHBuoyancyFractionTest::RunTest(const FString& Parameters)
 	TestNearlyEqual(TEXT("half under"), USHBuoyancyComponent::SubmergedFraction(0.f, 10.f), 0.5f, 0.001f);
 	TestNearlyEqual(TEXT("deep under"), USHBuoyancyComponent::SubmergedFraction(30.f, 10.f), 1.f, 0.001f);
 	TestNearlyEqual(TEXT("quarter"), USHBuoyancyComponent::SubmergedFraction(-5.f, 10.f), 0.25f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHFishSteerTest, "SaltHorizon.Fauna.FishSteer", SHTests::Flags)
+bool FSHFishSteerTest::RunTest(const FString& Parameters)
+{
+	// Heading +X, target straight +Y: a 1.5 rad/s turn over 0.1 s turns 0.15 rad, speed kept.
+	const FVector V = ASHFishActor::SteerToward(FVector(100, 0, 0), FVector::ZeroVector, FVector(0, 1000, 0), 70.f, 1.5f, 0.1f);
+	TestNearlyEqual(TEXT("speed"), (float)V.Size(), 70.f, 0.01f);
+	TestNearlyEqual(TEXT("turned 0.15 rad"), (float)FMath::Atan2(V.Y, V.X), 0.15f, 0.001f);
+	// Fast turn reaches the target direction exactly.
+	const FVector W = ASHFishActor::SteerToward(FVector(100, 0, 0), FVector::ZeroVector, FVector(0, 1000, 0), 70.f, 100.f, 0.1f);
+	TestNearlyEqual(TEXT("faces target"), (float)W.GetSafeNormal().Y, 1.f, 0.001f);
 	return true;
 }
 

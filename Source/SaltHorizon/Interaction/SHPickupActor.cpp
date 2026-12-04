@@ -1,6 +1,7 @@
 #include "Interaction/SHPickupActor.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "World/SHBuoyancyComponent.h"
+#include "Items/SHItemVisuals.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
@@ -61,6 +62,17 @@ void ASHPickupActor::OnRep_Item()
 
 void ASHPickupActor::UpdateMesh()
 {
+	if (Visuals && Visuals->Find(Item))
+	{
+		if (UStaticMesh* FromVisuals = Visuals->LoadMesh(Item))
+		{
+			if (Mesh->GetStaticMesh() != FromVisuals)
+			{
+				Mesh->SetStaticMesh(FromVisuals);
+			}
+			return;
+		}
+	}
 	const TSoftObjectPtr<UStaticMesh>* Found = MeshByItem.Find(Item);
 	const TSoftObjectPtr<UStaticMesh>& Soft = Found ? *Found : FallbackMesh;
 	if (UStaticMesh* Loaded = Soft.LoadSynchronous())

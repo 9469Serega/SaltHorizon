@@ -53,3 +53,19 @@
 ## Что дальше
 
 Инструменты и удары (нож, копьё), открывание кокоса ножом, рыбалка и рыбы (U1/T11 модели), плавучесть по волнам Water plugin (заменить `USHWaterSubsystem::GetWaterSurfaceZ`), возрождение у кровати/плота.
+
+## T16: предмет в руке, инструменты, рыба
+
+| Класс | Файл | Что делает |
+|---|---|---|
+| `USHItemVisuals` | `Items/SHItemVisuals.h` | Data Asset `DA_ItemVisuals`: меш предмета + `HandOffset` от сокета руки. Один на пикапы и руки |
+| `ASHCharacter` | +`HeldItemFP`, `HeldItemTP`, `ServerUseTool`, `BP_OnToolSwing` | Предмет в руке виден: себе — от первого лица (сокет `HandGrip_R` рук), другим — на теле. ЛКМ с инструментом: нож + кокос в сумке = открыть кокос (`coconut_open`), иначе удар вперёд на `ReachCm` с уроном `Damage` (нож 2,2 м/12, копьё 3,2 м/35) |
+| `ASHFishActor` | `Fauna/SHFishActor.h` | Рыба: бродит в радиусе 6 м от места, держится на глубине 0,6–4 м, удирает от игрока ближе 2,5 м, от удара умирает и оставляет `raw_fish` (всплывает) |
+| `USHInventoryComponent` | +`OnHeldItemChanged` | Предмет в руке сменился — на всех машинах |
+
+Настройка (Antigravity):
+1. `DA_ItemVisuals` (класс `SHItemVisuals`): `knife` → `SM_Knife_Stone_A`, `spear` → `SM_Spear_A`, `coconut` → `SM_Coconut_A`, `raw_fish` → `SM_Fish_Snapper_A` (масштаб 0,7), `stick`/`rock` — свои или Fallback. Подобрать `HandOffset` в PIE (модели: хват у начала координат, остриё по +X; сокеты `Grip` в `asset.json`).
+2. В BP персонажа `Item Visuals = DA_ItemVisuals`; в `BP_Pickup` тоже `Visuals`.
+3. `BP_Fish_Snapper/Parrot/Mackerel` от `SHFishActor` с мешами из T11 и WPO-покачиванием, 10–20 рыб у рифа. `Pickup Class = BP_Pickup`.
+4. `On Tool Swing` — анимация удара рук, звук, всплеск при попадании в воду.
+5. В `StartingItems` для проверки: `knife`, `spear`, `coconut ×3`. Тесты: + `SaltHorizon.Fauna.FishSteer` (всего 8).

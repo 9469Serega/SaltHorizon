@@ -40,6 +40,7 @@ struct SALTHORIZON_API FSHItemStack
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSHOnInventoryChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnSelectedSlotChanged, int32, SlotIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnItemUsed, FName, Item);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnHeldItemChanged, FName, Item);
 
 UCLASS(ClassGroup = (SaltHorizon), meta = (BlueprintSpawnableComponent))
 class SALTHORIZON_API USHInventoryComponent : public UActorComponent
@@ -72,6 +73,10 @@ public:
 	/** An item was eaten/drunk/used: on the server and on the owning client (eat animation, sound). */
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FSHOnItemUsed OnItemUsed;
+
+	/** The item in hand changed (on the server and every client): show its mesh. */
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FSHOnHeldItemChanged OnHeldItemChanged;
 
 	/** What dropped items become (BP_Pickup with meshes per item). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Inventory")
@@ -199,12 +204,15 @@ protected:
 	UFUNCTION()
 	void OnRep_SelectedSlot();
 
+	UFUNCTION()
+	void OnRep_HeldItem();
+
 	UPROPERTY(ReplicatedUsing = OnRep_Slots, VisibleInstanceOnly, Category = "Inventory")
 	TArray<FSHItemStack> Slots;
 
 	UPROPERTY(ReplicatedUsing = OnRep_SelectedSlot, VisibleInstanceOnly, Category = "Inventory")
 	int32 SelectedSlot = 0;
 
-	UPROPERTY(Replicated, VisibleInstanceOnly, Category = "Inventory")
+	UPROPERTY(ReplicatedUsing = OnRep_HeldItem, VisibleInstanceOnly, Category = "Inventory")
 	FName HeldItem;
 };
