@@ -1,0 +1,26 @@
+{
+  "name": "Starfish_A",
+  "type": "static",
+  "category": "Beach",
+  "size_cm": [
+    16.4,
+    17.2,
+    1.5
+  ],
+  "triangles": 23321,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 512,
+  "textures": {
+    "BC": "T_Starfish_A_BC.png (sRGB)",
+    "N": "T_Starfish_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Starfish_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Морская звезда ~18 см, на песке и на мелководье."
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Pebbles_A",
+  "type": "static",
+  "category": "Beach",
+  "size_cm": [
+    24.6,
+    24.9,
+    3.3
+  ],
+  "triangles": 11520,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "textures": {
+    "BC": "T_Pebbles_A_BC.png (sRGB)",
+    "N": "T_Pebbles_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Pebbles_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Россыпь гальки ~30 см, без коллизии. Для PCG-раскидки."
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Knife_Stone_A",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    25.3,
+    4.1,
+    4.0
+  ],
+  "triangles": 8664,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "textures": {
+    "BC": "T_Knife_Stone_A_BC.png (sRGB)",
+    "N": "T_Knife_Stone_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Knife_Stone_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": {
+    "Grip": [
+      0.06,
+      0,
+      0
+    ]
+  },
+  "source": "",
+  "notes": "Каменный нож: рукоять из ветки, кремнёвое лезвие, обмотка лианой. Начало координат — у торца рукояти, лезвие вдоль +X (в UE — вперёд). Хват руки примерно в 6 см от торца."
+}
