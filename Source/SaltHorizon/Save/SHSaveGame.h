@@ -1,4 +1,4 @@
-// Salt Horizon — versioned save records for persistent player and raft state.
+// Salt Horizon — versioned save records for persistent player and world state.
 
 #pragma once
 
@@ -49,6 +49,27 @@ struct SALTHORIZON_API FSHSavedRaftRecord
 	TArray<FSHRaftPiece> Pieces;
 };
 
+USTRUCT(BlueprintType)
+struct SALTHORIZON_API FSHSavedBuildableRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FSoftClassPath BuildableClass;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FName Piece;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FTransform Transform = FTransform::Identity;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float Health = 100.f;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	bool bDoorOpen = false;
+};
+
 UCLASS(BlueprintType)
 class SALTHORIZON_API USHSaveGame : public USaveGame
 {
@@ -56,7 +77,7 @@ class SALTHORIZON_API USHSaveGame : public USaveGame
 
 public:
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
-	int32 SaveVersion = 2;
+	int32 SaveVersion = 3;
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedPlayerRecord> Players;
@@ -66,4 +87,10 @@ public:
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedRaftRecord> Rafts;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	bool bHasBuildableData = false;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	TArray<FSHSavedBuildableRecord> Buildables;
 };

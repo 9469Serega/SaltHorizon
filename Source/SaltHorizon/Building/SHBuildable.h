@@ -25,6 +25,7 @@ public:
 	ASHBuildable();
 
 	void InitialiseBuildable(FName InPiece, UDataTable* InPieceTable, USHItemVisuals* InVisuals);
+	bool RestoreSavedState(FName InPiece, float SavedHealth, bool bSavedDoorOpen, UDataTable* InPieceTable, USHItemVisuals* InVisuals);
 
 	UFUNCTION(BlueprintPure, Category = "Build")
 	FName GetPieceName() const { return Piece; }

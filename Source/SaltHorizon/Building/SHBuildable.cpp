@@ -1,5 +1,6 @@
 #include "Building/SHBuildable.h"
 #include "Building/SHBuildRules.h"
+#include "Save/SHBuildableSaveRules.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -14,6 +15,7 @@
 namespace
 {
 	const FName BuildableDoorFlag(TEXT("door"));
+	const FName BuildableFreeFlag(TEXT("free"));
 	const FName BuildableNoCollideFlag(TEXT("no_collide"));
 }
 
@@ -53,6 +55,31 @@ void ASHBuildable::InitialiseBuildable(FName InPiece, UDataTable* InPieceTable, 
 	Health = SHBuildRules::InitialHealth(Row ? Row->MaxHealth : 100.f);
 	RefreshBuildable();
 	ForceNetUpdate();
+}
+
+bool ASHBuildable::RestoreSavedState(FName InPiece, float SavedHealth, bool bSavedDoorOpen, UDataTable* InPieceTable, USHItemVisuals* InVisuals)
+{
+	if (!HasAuthority() || InPiece.IsNone() || !InPieceTable)
+	{
+		return false;
+	}
+
+	const FSHBuildPieceRow* Row = InPieceTable->FindRow<FSHBuildPieceRow>(InPiece, TEXT("SHBuildableSave"), false);
+	float NormalizedHealth = 0.f;
+	if (!Row || !Row->Flags.Contains(BuildableFreeFlag)
+		|| !FSHBuildableSaveRules::NormalizeHealth(SavedHealth, Row->MaxHealth, NormalizedHealth))
+	{
+		return false;
+	}
+
+	Piece = InPiece;
+	PieceTable = InPieceTable;
+	Visuals = InVisuals;
+	Health = NormalizedHealth;
+	bDoorOpen = FSHBuildableSaveRules::NormalizeDoorState(bSavedDoorOpen, Row->Flags.Contains(BuildableDoorFlag));
+	RefreshBuildable();
+	ForceNetUpdate();
+	return true;
 }
 
 const FSHBuildPieceRow* ASHBuildable::GetPieceRow() const
