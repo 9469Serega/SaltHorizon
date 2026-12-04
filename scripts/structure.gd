@@ -102,6 +102,9 @@ func _build_nodes(k: String) -> void:
 	if kind == "fish_trap": xf = _m17_trap_xf(k, xf)   # --- M17 cooking: hangs over the raft edge into the water
 	mi.transform = xf
 	mi.set_meta("piece_key", k)
+	var paint_i: int = int(pc["data"].get("paint", 0))   # --- M24 base comfort: painted tint
+	if paint_i > 0 and not Game.dedicated:
+		_m24_apply_paint(mi, paint_i)
 	add_child(mi)
 	list.append(mi)
 	for sh in shapes_for(kind):
@@ -166,6 +169,12 @@ func _build_nodes(k: String) -> void:
 			l.light_color = Color(1.0, 0.82, 0.55); l.light_energy = 2.2; l.omni_range = 12.0
 			l.position = xf.origin + xf.basis * Vector3(0, 1.3, -0.38)
 			add_child(l); list.append(l)
+		"wall_lamp":   # --- M24 base comfort: toggleable warm oil lamp
+			if not Game.dedicated and bool(pc["data"].get("lit", true)):
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.78, 0.42); l.light_energy = 2.4; l.omni_range = 11.0
+				l.position = xf.origin + xf.basis * Vector3(0.24, 1.06, 0.0)
+				add_child(l); list.append(l)
 		"rain_catcher":
 			var w: float = float(pc["data"].get("water", 0.0))
 			if w >= 1.0:
@@ -201,6 +210,34 @@ static func crop_progress(data: Dictionary) -> float:
 
 static func m22_crop_watered(data: Dictionary) -> bool:
 	return float(data.get("water", 0.0)) > 1.0
+
+# --- M24 base comfort: paint palette & shark net query
+const M24_PAINTS := [
+	Color(1.0, 1.0, 1.0),
+	Color(0.46, 0.90, 0.90),   # 1: turquoise
+	Color(0.98, 0.58, 0.48),   # 2: coral
+	Color(0.98, 0.84, 0.48),   # 3: warm ochre
+	Color(0.48, 0.68, 0.96),   # 4: sea blue
+	Color(0.52, 0.86, 0.54),   # 5: palm emerald
+]
+const M24_PAINT_NAMES := ["Натуральный", "Бирюзовый", "Коралловый", "Охра", "Морской синий", "Изумрудный"]
+
+static func _m24_apply_paint(mi: MeshInstance3D, idx: int) -> void:
+	if mi == null or mi.mesh == null or idx <= 0: return
+	var tint: Color = M24_PAINTS[idx % M24_PAINTS.size()]
+	for si in mi.mesh.get_surface_count():
+		var src := mi.mesh.surface_get_material(si)
+		var m: StandardMaterial3D = (src.duplicate() as StandardMaterial3D) if src is StandardMaterial3D else StandardMaterial3D.new()
+		m.albedo_color = m.albedo_color * tint
+		mi.set_surface_override_material(si, m)
+
+var m24_moored := false   # --- M24 base comfort: moored to a boat_dock (clears when player boards / sails)
+
+func m24_has_shark_net() -> bool:
+	for pc in pieces.values():
+		if str(pc["kind"]) == "shark_net": return true
+	return false
+# --- end M24 base comfort
 
 func _make_fire() -> Node3D:
 	return _make_fire_static()
@@ -427,8 +464,9 @@ func _server_motion(dt: float) -> void:
 	if _m18_canoe:   # --- M18 boats: paddled by its seated players
 		_m18_canoe_motion(dt, world)
 		return
+	if controller != 0 and throttle != 0: m24_moored = false   # --- M24: unmoor on departure
 	var cur := CURRENT.normalized() * 0.45
-	var target_v := Vector2.ZERO if _anchor_down else cur
+	var target_v := Vector2.ZERO if (_anchor_down or m24_moored) else cur
 	var ha := yaw + _helm_rot * PI / 2.0
 	var fwd := Vector2(-sin(ha), -cos(ha))  # helm faces -Z
 	var mass := sqrt(float(maxi(_foundations, 1)))
@@ -1317,7 +1355,8 @@ func _m18_canoe_motion(dt: float, world) -> void:
 		torque += turn * M18_TURN_J * pull
 	var g0 := m18_ground(world, pos2, yaw)
 	var cur := Vector2.ZERO
-	if m18_empty() and g0 < -1.0: cur = CURRENT.normalized() * M18_DRIFT   # adrift; in the shallows it stays put
+	if not m18_empty(): m24_moored = false   # --- M24: unmoor when someone boards canoe
+	if m18_empty() and not m24_moored and g0 < -1.0: cur = CURRENT.normalized() * M18_DRIFT   # adrift; in the shallows it stays put
 	var rel := vel - cur
 	var vf := rel.dot(fwd)
 	var vs := rel.dot(side)

@@ -257,7 +257,7 @@ func _build_menu() -> void:
 	stabs.custom_minimum_size = Vector2(0, 380)
 	_m20_settings_box.add_child(stabs)
 
-	_m20_ver_lbl = _lbl("Веха 23 • Godot 4 • модели сделаны в Blender")
+	_m20_ver_lbl = _lbl("Веха 24 • Godot 4 • модели сделаны в Blender")
 	_m20_ver_lbl.add_theme_font_size_override("font_size", 13)
 	_m20_ver_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	_m20_ver_lbl.anchor_left = 1; _m20_ver_lbl.anchor_right = 1; _m20_ver_lbl.anchor_top = 1; _m20_ver_lbl.anchor_bottom = 1
@@ -954,6 +954,7 @@ func _gameplay_test() -> void:
 	await _m21_char_tests(p)   # --- M21 char: appearance, female model, per-tool FP arms, remote anims, polish
 	await _m22_fauna_farm_tests(p)   # --- M22 fauna & farm: dolphins, whale, coconut crab, birds, goat taming, salt, spoilage, watering
 	await _m23_world_weather_tests(p)   # --- M23 biomes, springs, tides, weather modes, waterspout, storm wear
+	await _m24_build_comfort_tests(p)   # --- M24 base comfort, furniture, dock, shark net, paint brush
 	# --- milestone 12: graphics settings and models
 	var oldq := Game.quality; var oldv := Game.view_dist
 	var probe: GeometryInstance3D = null
@@ -1699,6 +1700,7 @@ func _mp_client_test() -> void:
 	await _m21_char_mp_test(raft)   # --- M21 char & remote animations
 	await _m22_mp_test()            # --- M22 fauna & farm MP sync
 	await _m23_mp_test()            # --- M23 biomes & weather MP sync
+	await _m24_mp_test(raft)        # --- M24 paint & comfort MP sync
 	var p = world.local_player
 	var before := 0
 	for s in p.inv: if s: before += s["n"]
@@ -6261,7 +6263,7 @@ func _m22_mp_test() -> void:
 # ================================================================== M23 biomes & weather tests
 # --- M23 biomes & weather
 func _m23_world_weather_tests(p) -> void:
-	_check("m23 biomes: version 23", Game.VERSION == "23")
+	_check("m23 biomes: version 23", int(Game.VERSION) >= 23)
 	# 1. All M23 natural zones generated via separate RNG + all 6 Blender models load
 	var m_ok := Game.model_mesh("kelp_giant") != null and Game.model_mesh("kelp_leaf") != null \
 		and Game.model_mesh("kelp_salad") != null and Game.model_mesh("spring_pool") != null \
@@ -6389,3 +6391,97 @@ func _m23_mp_test() -> void:
 		world.m23_atolls.size() == 2 and world.m23_kelp_forests.size() >= 3
 		and world.m23_springs.size() >= 3 and world.m23_land_caves.size() >= 3)
 # --- end M23 biomes & weather
+
+# ================================================================== M24 base comfort & building tests
+# --- M24 base comfort
+func _m24_build_comfort_tests(p) -> void:
+	_check("m24 comfort: version 24", Game.VERSION == "24")
+	# 1. All 8 new M24 Blender models, build pieces and build menu category exist
+	var m_ok := Game.model_mesh("wood_table") != null and Game.model_mesh("wood_chair") != null \
+		and Game.model_mesh("storage_shelf") != null and Game.model_mesh("canopy") != null \
+		and Game.model_mesh("wall_lamp") != null and Game.model_mesh("boat_dock") != null \
+		and Game.model_mesh("shark_net") != null and Game.model_mesh("paint_brush") != null
+	var cat_ok: bool = hud.M20_BUILD_CATS.has("Уют и защита") \
+		and Items.PIECES.has("shark_net") and Items.PIECES.has("boat_dock") and Items.ITEMS.has("paint_brush")
+	_check("m24 comfort: all 8 models, pieces and build category ready", m_ok and cat_ok)
+
+	# 2. Place furniture, canopy, lamp, shelf, dock and shark_net on the raft; verify comfort, lamp toggle, paint, shark net & dock mooring
+	var raft: Structure = world.nearest_raft(p.global_position)
+	var comfort_ok := false
+	var lamp_ok := false
+	var paint_ok := false
+	var shark_ok := false
+	var dock_ok := false
+	if raft != null:
+		var k_tbl := Structure.key_of(0, 0, 0, "o")
+		var k_can := Structure.key_of(2, 0, 0, "o")
+		var k_lmp := Structure.key_of(0, 0, 2, "o")
+		var k_dck := Structure.key_of(2, 0, 2, "o")
+		var k_net := Structure.key_of(0, 0, 0, "n")
+		var old_map := {}
+		for kk in [k_tbl, k_can, k_lmp, k_dck, k_net]:
+			if raft.pieces.has(kk): old_map[kk] = raft.pieces[kk].duplicate(true)
+		world.piece_set(raft.sid, k_tbl, "wood_table", 0, 50.0, {})
+		world.piece_set(raft.sid, k_can, "canopy", 0, 60.0, {})
+		world.piece_set(raft.sid, k_lmp, "wall_lamp", 0, 45.0, {"lit": true})
+		world.piece_set(raft.sid, k_dck, "boat_dock", 0, 100.0, {})
+		world.piece_set(raft.sid, k_net, "shark_net", 0, 140.0, {})
+		await get_tree().process_frame
+		# Comfort level & canopy shelter
+		var old_ppos: Vector3 = p.global_position
+		p.global_position = raft.nearest_cell_world(k_can) + Vector3(0.0, 0.5, 0.0)
+		var clvl: int = p.m24_comfort_level()
+		comfort_ok = clvl >= 3 and p.m24_under_canopy
+		# Lamp toggle RPC
+		world.rq_interact(raft.sid, k_lmp, "lamp", null)
+		await get_tree().process_frame
+		lamp_ok = not bool(raft.pieces[k_lmp]["data"].get("lit", true))
+		# Paint brush RPC + persistence in to_dict()
+		world.rq_m24_paint(raft.sid, k_tbl, 1)
+		await get_tree().process_frame
+		var sd := raft.to_dict()
+		paint_ok = int(raft.pieces[k_tbl]["data"].get("paint", 0)) == 1 \
+			and int((sd["pieces"][k_tbl]["data"] as Dictionary).get("paint", 0)) == 1
+		# Shark defense net
+		shark_ok = raft.m24_has_shark_net()
+		# Boat dock moors a nearby drifting canoe
+		var canoe: Structure = world._create_structure(world._alloc_id(), false, Vector2(raft.global_position.x + 8.0, raft.global_position.z), 0.0, 0.0)
+		canoe.set_piece(Structure.key_of(0, 0, 0, "f"), "canoe", 0, 150.0, {})
+		canoe.vel = Vector2(3.5, 1.5)
+		world.rq_interact(raft.sid, k_dck, "dock_moor", null)
+		await get_tree().physics_frame
+		var dp24 := raft.nearest_cell_world(k_dck)
+		dock_ok = canoe.m24_moored and canoe.vel.length() < 0.01 and Vector2(canoe.pos2.x - dp24.x, canoe.pos2.y - dp24.z).length() < 5.0
+		world.structures.erase(canoe.sid); canoe.queue_free()
+		# Restore original raft pieces
+		for kk in [k_tbl, k_can, k_lmp, k_dck, k_net]:
+			if old_map.has(kk):
+				var op: Dictionary = old_map[kk]
+				world.piece_set(raft.sid, kk, op["kind"], int(op["rot"]), float(op["hp"]), op["data"])
+			else:
+				world.piece_remove(raft.sid, kk)
+		p.global_position = old_ppos
+	_check("m24 comfort: canopy/furniture comfort(%s), lamp(%s), paint(%s), shark_net(%s), dock(%s)" % [
+		str(comfort_ok), str(lamp_ok), str(paint_ok), str(shark_ok), str(dock_ok)],
+		comfort_ok and lamp_ok and paint_ok and shark_ok and dock_ok)
+
+## --- M24 base comfort (MP client): verify paint RPC syncs across network on raft foundation.
+func _m24_mp_test(raft: Structure) -> void:
+	var ok := false
+	if raft != null:
+		var fk := ""
+		for k in raft.pieces:
+			if str(raft.pieces[k]["kind"]) == "foundation": fk = k; break
+		if fk != "":
+			if world.local_player != null:
+				world.local_player.global_position = raft.nearest_cell_world(fk) + Vector3(0.0, 1.0, 0.0)
+				world.local_player._send_state(true)
+			await get_tree().create_timer(0.25).timeout
+			world.rq_m24_paint.rpc_id(1, raft.sid, fk, 2)
+			for _i in 25:
+				await get_tree().create_timer(0.08).timeout
+				if int(raft.pieces[fk]["data"].get("paint", 0)) == 2:
+					ok = true; break
+			world.rq_m24_paint.rpc_id(1, raft.sid, fk, 0)
+	_check("m24 client: building paint RPC replicates from server to client", ok)
+# --- end M24 base comfort

@@ -367,6 +367,7 @@ func _make_held_models() -> void:
 		if held.begins_with("spear"): v.position = Vector3(0, -0.75, 0)
 		elif held == "rod": v.position = Vector3(0, -0.35, 0)
 		elif held == "bow": v.rotation = Vector3.ZERO; v.position = Vector3(0, 0, 0.18)   # grip the riser, string toward the eye
+		elif held == "paint_brush": v.rotation_degrees = Vector3(0, 0, 0); v.position = Vector3(0, 0.08, 0)   # --- M24: bristles up out of fist
 		if Items.ITEMS.get(held, {}).get("kind", "") != "tool":
 			# small items rest on top of the fist
 			v.rotation = Vector3(0.3, 0.4, 0); v.scale = Vector3.ONE * 0.5; v.position = Vector3(0.0, 0.06, -0.02)
@@ -684,6 +685,7 @@ func _survival(dt: float) -> void:
 	m22_spoil_tick(dt)    # --- M22 farm: perishable food spoilage in inventory
 	if world.m23_in_land_cave(global_position):   # --- M23 biomes: rocky grotto shelters from storm & cold
 		warmth = minf(warmth + dt * 2.5, 100.0)
+	_m24_comfort_tick(dt)   # --- M24 base comfort: shelter under canopy & cozy base energy/warmth bonus
 	if food > 60.0 and water > 60.0 and health < 100.0 and not m17_blocks_regen():
 		health = minf(health + dt * 0.4, 100.0)
 
@@ -855,6 +857,12 @@ func _update_target() -> void:
 					"helm": _hint("E — встать за штурвал")
 					"anchor": _hint("E — " + ("поднять якорь" if pc["data"].get("down", false) else "бросить якорь"))
 					"chest": _hint("E — открыть сундук")
+					"storage_shelf": _hint("E — открыть стеллаж-склад")   # --- M24 base comfort
+					"wood_chair": _hint("E — присесть и отдохнуть (+бодрость)")
+					"wall_lamp": _hint("E — " + ("выключить светильник" if bool(pc["data"].get("lit", true)) else "включить светильник"))
+					"boat_dock": _hint("E — пришвартовать ближайший плот или каноэ")
+					"canopy": _hint("Навес (защищает от дождя и холода)" + (" · ЛКМ — покрасить" if held == "paint_brush" else ""))
+					"shark_net": _hint("Сетка от акул (защищает край плота)" + (" · ЛКМ — покрасить" if held == "paint_brush" else ""))
 					"bed": _hint("E — лечь спать (пропустить ночь)" if world.is_night() else ("E — отдохнуть (вы устали)" if energy < M17_NAP_BELOW else "E — сделать точкой возрождения"))   # --- M17 status: daytime rest
 					"campfire": _hint("E — открыть костёр (готовка и кипячение)")
 					"research_table": _hint("E — открыть стол исследований")
@@ -890,7 +898,11 @@ func _update_target() -> void:
 							var pct := int(Structure.crop_progress(d) * 100)
 							if Structure.m22_crop_watered(d): _hint("Растёт (полито, ×2)… %d%% · %s — окно" % [pct, Game.key_name("station")])
 							else: _hint("Растёт… %d%% · E — полить (пресная вода / кокос) · %s — окно" % [pct, Game.key_name("station")])
-					_: _hint(nm + dmg_txt if held == "hammer" else "")
+					_:
+						if held == "paint_brush":
+							var cur_p: int = int(pc["data"].get("paint", 0))
+							_hint("ЛКМ — покрасить «%s» (цвет: %s)" % [nm, Structure.M24_PAINT_NAMES[cur_p % Structure.M24_PAINT_NAMES.size()]])
+						else: _hint(nm + dmg_txt if held == "hammer" else "")
 			else:
 				_hint("")
 	else:
@@ -992,7 +1004,18 @@ func _interact() -> void:
 						elif hud: hud.notify("Нужна кружка солёной воды")
 					elif Game.now() - t0 >= 25.0:
 						world.rq_interact.rpc_id(1, s.sid, k, "desal_take", null)
-				"chest": if hud: hud.open_chest(s.sid, k)
+				"chest", "storage_shelf": if hud: hud.open_chest(s.sid, k)   # --- M24: shelf acts as large storage
+				"wood_chair":   # --- M24 base comfort: quick rest on chair restores energy
+					if Game.now() < _m24_chair_cd:
+						if hud: hud.notify("Вы недавно отдыхали")
+					else:
+						_m24_chair_cd = Game.now() + 30.0
+						energy = minf(energy + 18.0, 100.0)
+						warmth = minf(warmth + 10.0, 100.0)
+						_fp_action("use", 0.6)
+						if hud: hud.notify("Вы передохнули на стуле (+18 бодрости)")
+				"wall_lamp": world.rq_interact.rpc_id(1, s.sid, k, "lamp", null)
+				"boat_dock": world.rq_interact.rpc_id(1, s.sid, k, "dock_moor", null)
 				"campfire", "smelter", "clay_pot": if hud and hud.has_method("m20_open_station"): hud.m20_open_station(s.sid, k)   # --- M20 UI: station window
 				"door": world.rq_interact.rpc_id(1, s.sid, k, "door", null)
 				"trophy_mount": world.m17_trophy_use(self, s, k, pc)   # --- M17 apex: hang / take down a trophy
@@ -1111,6 +1134,7 @@ func _primary_press() -> void:
 		"coconut": if Structure.m17_crack_coconut(self): _cooldown = 0.6   # --- M17 cooking: knife, axe or a stone
 		"paddle": _m18_raft_stroke()   # --- M18 boats: a stroke at the raft edge
 		"canoe": _m18_place_canoe()   # --- M18 boats: put the canoe in the water
+		"paint_brush": m24_paint_target()   # --- M24 base comfort: cycle tropical paint color on aimed piece
 		"":
 			_swing_t = 0.3; _cooldown = 0.4
 			_fp_action("punch", 0.4)
@@ -1769,6 +1793,7 @@ const M21_FP_POSE := {
 	"salt": [Vector3(-0.02, 0.01, 0.02), Vector3(8.0, -10.0, 6.0)],
 	"kelp_leaf": [Vector3(-0.02, 0.01, 0.02), Vector3(8.0, -8.0, 6.0)],      # --- M23
 	"kelp_salad": [Vector3(-0.02, 0.02, 0.02), Vector3(10.0, -6.0, 4.0)],
+	"paint_brush": [Vector3(-0.02, 0.01, -0.03), Vector3(14.0, -14.0, 8.0)], # --- M24
 }
 var _m21_equip_t := 0.0
 var _m21_pose_off := Vector3.ZERO
@@ -4197,3 +4222,54 @@ func m23_use_spring(sid_i: int) -> bool:
 	if hud: hud.notify("Вы напились прохладной родниковой воды (+35)")
 	return true
 # --- end M23 biomes
+
+# ================================================================== M24 base comfort & painting
+# --- M24 base comfort
+const M24_COMFORT_KINDS := ["wood_table", "wood_chair", "storage_shelf", "canopy", "wall_lamp", "bed", "trophy_mount"]
+var _m24_chair_cd := 0.0
+var _m24_comfort_acc := 0.0
+var m24_comfort := 0      # number of nearby unique comfort pieces (tested & applied every 1 s)
+var m24_under_canopy := false
+
+func m24_paint_target() -> bool:
+	if _target.get("type", "") != "piece":
+		if hud: hud.notify("Наведите кисть на любую постройку")
+		return false
+	var s: Structure = _target["s"]
+	var k: String = _target["key"]
+	var pc: Dictionary = s.pieces.get(k, {})
+	if pc.is_empty(): return false
+	var next_c: int = (int(pc["data"].get("paint", 0)) + 1) % Structure.M24_PAINTS.size()
+	_cooldown = 0.35
+	_fp_action("use", 0.35)
+	world.rq_m24_paint.rpc_id(1, s.sid, k, next_c)
+	if hud: hud.notify("Покрашено: %s" % Structure.M24_PAINT_NAMES[next_c])
+	return true
+
+func m24_comfort_level() -> int:
+	var seen := {}
+	m24_under_canopy = false
+	for s in world.structures.values():
+		if not is_instance_valid(s): continue
+		if s.global_position.distance_squared_to(global_position) > 900.0: continue
+		for k in s.pieces:
+			var kd: String = str(s.pieces[k]["kind"])
+			if not (kd in M24_COMFORT_KINDS): continue
+			var wp: Vector3 = s.nearest_cell_world(k)
+			var d: float = wp.distance_to(global_position)
+			if d < 8.5:
+				seen[kd] = true
+				if kd == "canopy" and d < 3.2: m24_under_canopy = true
+	m24_comfort = seen.size()
+	return m24_comfort
+
+func _m24_comfort_tick(dt: float) -> void:
+	_m24_comfort_acc += dt
+	if _m24_comfort_acc >= 1.0:
+		_m24_comfort_acc = 0.0
+		m24_comfort_level()
+	if m24_under_canopy or m24_comfort >= 2:
+		warmth = minf(warmth + dt * (2.2 if m24_under_canopy else 1.2), 100.0)
+	if m24_comfort >= 2:
+		energy = minf(energy + dt * (0.4 + 0.25 * float(mini(m24_comfort, 5))), 100.0)
+# --- end M24 base comfort

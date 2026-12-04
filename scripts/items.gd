@@ -112,6 +112,10 @@ const ITEMS := {
 	"kelp_salad": {"name": "Салат из ламинарии", "stack": 10, "kind": "food", "food": 32, "water": 20, "hp": 12, "energy": 15, "model": "kelp_salad", "icon": Color(0.26, 0.58, 0.26),
 		"desc": "Свежий салат из морской ламинарии, устрицы и морской соли. Освежает и восстанавливает силы."},
 	# --- end M23 biomes & weather
+	# --- M24 base comfort: tropical building paint brush
+	"paint_brush": {"name": "Кисть с краской", "stack": 1, "kind": "tool", "model": "paint_brush", "icon": Color(0.18, 0.72, 0.72),
+		"desc": "ЛКМ по любой постройке на плоту или базе — перекрашивает её в тропические цвета (6 оттенков)."},
+	# --- end M24 base comfort
 }
 
 # station: "" (anywhere) or "campfire"
@@ -167,6 +171,8 @@ const RECIPES := [
 	# --- M23 biomes & weather: kelp recipes
 	{"out": "kelp_salad", "n": 1, "cost": {"kelp_leaf": 2, "oyster": 1, "salt": 1}, "cat": "Кухня"},
 	{"out": "rope", "n": 1, "cost": {"kelp_leaf": 3}, "cat": "Материалы"},
+	# --- M24 base comfort: paint brush recipe
+	{"out": "paint_brush", "n": 1, "cost": {"stick": 1, "leaves": 2, "berries": 2}, "cat": "Инструменты"},
 ]
 
 # slot: f = cell floor, w = edge, o = object on a cell
@@ -217,11 +223,20 @@ const PIECES := {
 	# --- M18 boats: the canoe is a structure of its own with this single piece (never in BUILD_ORDER, nothing attaches
 	# to it; a hammer takes it apart into the canoe item again: refund of half the cost rounds up to 1)
 	"canoe": {"name": "Каноэ-долблёнка", "slot": "f", "cost": {"canoe": 1}, "hp": 150, "box": Vector3(0.72, 0.42, 3.9), "box_y": 0.24, "boat": true},
+	# --- M24 base comfort: furniture, large shelf storage, canopy, warm lamp, boat dock, shark net
+	"wood_table": {"name": "Деревянный стол", "slot": "o", "cost": {"wood": 4, "rope": 1}, "hp": 50, "box": Vector3(1.22, 0.78, 0.76), "box_y": 0.39},
+	"wood_chair": {"name": "Стул (отдых)", "slot": "o", "cost": {"wood": 3}, "hp": 40, "box": Vector3(0.54, 0.94, 0.54), "box_y": 0.47},
+	"storage_shelf": {"name": "Стеллаж-склад", "slot": "o", "cost": {"wood": 8, "nails": 4, "rope": 2}, "hp": 80, "box": Vector3(1.45, 1.56, 0.56), "box_y": 0.78},
+	"canopy": {"name": "Парусиновый навес", "slot": "o", "cost": {"wood": 4, "cloth": 4, "rope": 2}, "hp": 60, "box": Vector3(1.9, 2.4, 1.9), "box_y": 1.2, "no_collide": true},
+	"wall_lamp": {"name": "Тёплый светильник", "slot": "o", "cost": {"wood": 2, "scrap": 2, "plastic": 1}, "hp": 45, "box": Vector3(0.45, 1.35, 0.45), "box_y": 0.67},
+	"boat_dock": {"name": "Причал для лодок", "slot": "o", "cost": {"wood": 8, "rope": 4, "scrap": 2}, "hp": 100, "box": Vector3(1.65, 1.0, 1.0), "box_y": 0.5},
+	"shark_net": {"name": "Сетка от акул", "slot": "w", "cost": {"wood": 4, "rope": 5, "scrap": 2}, "hp": 140, "box": Vector3(2.0, 1.4, 0.16), "box_y": 0.0, "raft_only": true, "no_collide": true},
 }
 const BUILD_ORDER := ["foundation", "plank_hull", "hull_bow", "hull_stern", "outrigger", "big_sail", "floor", "wall", "wall_window", "wall_door", "railing", "stairs", "roof",
 	"sail", "helm", "anchor", "motor", "net", "campfire", "research_table", "smelter", "desalinator", "rain_catcher", "chest", "bed", "crop_plot", "door", "torch", "lantern", "clay_pot", "drying_rack",
 	"spit_roast", "smoker", "fish_trap", "crab_trap",   # --- M17 cooking
 	"trophy_mount",   # --- M17 apex
+	"wood_table", "wood_chair", "storage_shelf", "canopy", "wall_lamp", "boat_dock", "shark_net",   # --- M24 comfort & defense
 	"stone_floor", "stone_wall", "stone_wall_window", "stone_wall_door"]
 
 # Research: study the listed items at a research table to unlock things (shared by all players).

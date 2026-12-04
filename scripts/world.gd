@@ -1667,7 +1667,7 @@ func _m17_piece_contents(s: Structure, k: String) -> Dictionary:
 func _remove_cascade(s: Structure, k: String) -> void:
 	var p := Structure.parse_key(k)
 	var kind: String = s.pieces[k]["kind"]
-	if kind == "chest":
+	if kind in ["chest", "storage_shelf"]:   # --- M24 base comfort: return shelf contents on deconstruct
 		var items: Dictionary = s.pieces[k]["data"].get("items", {})
 		if not items.is_empty():
 			for pl in players_node.get_children():
@@ -1773,6 +1773,29 @@ func rq_interact(sid: int, k: String, action: String, arg: Variant) -> void:
 		"door":
 			data["open"] = not data.get("open", false)
 			piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
+		"lamp":   # --- M24 base comfort: toggle warm oil lamp
+			data["lit"] = not bool(data.get("lit", true))
+			piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
+		"dock_moor":   # --- M24 base comfort: moor nearest canoe or raft within 14 m to the dock
+			var dock_p := s.nearest_cell_world(k)
+			var best_b: Structure = null
+			var bd := 14.0
+			for other in structures.values():
+				if other == s or not is_instance_valid(other) or other.is_land: continue
+				var d: float = other.global_position.distance_to(dock_p)
+				if d < bd: bd = d; best_b = other
+			if best_b != null:
+				best_b.m24_moored = true
+				best_b.vel = Vector2.ZERO
+				best_b.throttle = 0
+				var dir := Vector2(best_b.global_position.x - dock_p.x, best_b.global_position.z - dock_p.z)
+				if dir.length() < 0.1: dir = Vector2(1.0, 0.0)
+				var spot := Vector2(dock_p.x, dock_p.z) + dir.normalized() * (3.2 if best_b.m18_is_canoe() else 5.0)
+				best_b.pos2 = spot
+				best_b.global_position = Vector3(spot.x, best_b.global_position.y, spot.y)
+				notify_all.rpc("Лодка пришвартована у причала")
+			else:
+				notify_all.rpc("Поблизости нет плота или каноэ для швартовки (радиус 14 м)")
 		"dry_put":
 			if data.get("item", "") != "":
 				give(sender, {str(arg): 1}); return
@@ -4218,3 +4241,20 @@ func _m23_load(data: Dictionary) -> void:
 		m23_regrow[sid] = now + float(raw[id])
 		_m23_set_node(sid, false)
 # --- end M23 biomes & weather
+
+# ================================================================== M24 base comfort & paint
+# --- M24 base comfort
+## Client -> Server: paint any building piece in one of 6 tropical colors (saved in piece data["paint"]).
+@rpc("any_peer", "reliable", "call_local")
+func rq_m24_paint(sid: int, k: String, paint_idx: int) -> void:
+	if not Game.is_server(): return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0: sender = 1
+	var s: Structure = structures.get(sid)
+	if s == null or not s.pieces.has(k): return
+	if not _m18_near(sender, s.nearest_cell_world(k), 7.5): return
+	var pc: Dictionary = s.pieces[k]
+	var data: Dictionary = pc["data"].duplicate(true)
+	data["paint"] = clampi(paint_idx, 0, Structure.M24_PAINTS.size() - 1)
+	piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
+# --- end M24 base comfort

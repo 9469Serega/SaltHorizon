@@ -6,7 +6,7 @@ signal connection_failed(reason: String)
 signal connected_ok
 signal chat_received(from: String, text: String, color: Color)
 
-const VERSION := "23"   # --- M21: character appearance (female/male), per-tool FP arms, remote action animations, polish
+const VERSION := "24"   # --- M21: character appearance (female/male), per-tool FP arms, remote action animations, polish
 const PORT := 7777
 const MAX_PLAYERS := 8
 const CELL := 2.0

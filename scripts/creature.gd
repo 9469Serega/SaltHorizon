@@ -930,6 +930,12 @@ func _raft_attack(dt: float, world, home: Structure) -> void:
 		if bite_cd <= 0.0:
 			bite_cd = 1.7
 			bites += 1
+			if home.m24_has_shark_net():   # --- M24 base comfort: shark net absorbs most damage and scares shark off
+				world.damage_piece(home.sid, target_key, 6.0)
+				attack_cd = randf_range(75, 120)
+				_set_mode("flee")
+				world.notify_all.rpc("Сетка от акул отбила атаку!")
+				return
 			world.damage_piece(home.sid, target_key, 22.0)
 			if bites >= 5:
 				attack_cd = randf_range(60, 110); _set_mode("circle")

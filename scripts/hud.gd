@@ -1009,8 +1009,8 @@ func _craft(r: Dictionary) -> void:
 	Game.sfx("craft", null, -6.0)
 	var left: int = player.add_item(r["out"], r["n"])
 	player.on_crafted(r)
-	# the water is used up, the cup stays (unless the dish keeps it until drunk)
-	if r["cost"].has("cup_fresh") and r["out"] != "cup_fresh" and not Items.ITEMS[r["out"]].has("returns"):
+	# the water is used up, the cup stays (unless the dish keeps it until drunk or recipe already returned it)
+	if r["cost"].has("cup_fresh") and r["out"] != "cup_fresh" and not Items.ITEMS[r["out"]].has("returns") and not r.has("returns"):
 		player.add_item("cup", int(r["cost"]["cup_fresh"]))
 	notify("Создано: %s" % Items.item_name(r["out"]))
 	if left > 0: notify("Инвентарь полон!")
@@ -1018,9 +1018,10 @@ func _craft(r: Dictionary) -> void:
 
 # ------------------------------------------------------------------ M20 build menu (categories + preview)
 const M20_BUILD_CATS := {
-	"Плот и корпус": ["foundation", "plank_hull", "hull_bow", "hull_stern", "outrigger", "sail", "big_sail", "helm", "anchor", "motor", "net"],
+	"Плот и корпус": ["foundation", "plank_hull", "hull_bow", "hull_stern", "outrigger", "sail", "big_sail", "helm", "anchor", "motor", "net", "shark_net"],
 	"Постройки": ["floor", "wall", "wall_window", "wall_door", "door", "railing", "stairs", "roof", "torch", "lantern", "bed", "trophy_mount"],
-	"Станции": ["campfire", "spit_roast", "smoker", "clay_pot", "drying_rack", "desalinator", "rain_catcher", "smelter", "research_table", "chest", "crop_plot", "fish_trap", "crab_trap"],
+	"Станции": ["campfire", "spit_roast", "smoker", "clay_pot", "drying_rack", "desalinator", "rain_catcher", "smelter", "research_table", "chest", "storage_shelf", "crop_plot", "fish_trap", "crab_trap"],
+	"Уют и защита": ["wood_table", "wood_chair", "storage_shelf", "canopy", "wall_lamp", "boat_dock", "shark_net"],
 	"Камень": ["stone_floor", "stone_wall", "stone_wall_window", "stone_wall_door"],
 }
 
@@ -1092,7 +1093,7 @@ func _make_build_menu() -> void:
 	_m20_build_cat_bar = HFlowContainer.new()
 	_m20_build_cat_bar.add_theme_constant_override("h_separation", 6)
 	v.add_child(_m20_build_cat_bar)
-	for c in ["Все", "Плот и корпус", "Постройки", "Станции", "Камень"]:
+	for c in ["Все", "Плот и корпус", "Постройки", "Станции", "Уют и защита", "Камень"]:
 		var cb := Button.new(); cb.text = c
 		cb.add_theme_font_size_override("font_size", 13)
 		cb.pressed.connect(func():
@@ -1908,8 +1909,10 @@ func _make_story_ui() -> void:
 
 func open_journal() -> void:
 	_set_menu(journal_panel, true)
-	for c in journal_quests.get_children(): c.queue_free()
-	for c in journal_notes.get_children(): c.queue_free()
+	for c in journal_quests.get_children():
+		journal_quests.remove_child(c); c.queue_free()
+	for c in journal_notes.get_children():
+		journal_notes.remove_child(c); c.queue_free()
 	var cur: Dictionary = player.current_quest()
 	for q in Story.QUESTS:
 		var l := Label.new()
