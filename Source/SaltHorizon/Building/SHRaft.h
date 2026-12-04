@@ -83,11 +83,11 @@ public:
 	TObjectPtr<USHItemVisuals> Visuals;
 
 	/** Sea current, cm/s; an anchor stops it. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Raft")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Raft")
 	FVector Drift = FVector(20.f, 8.f, 0.f);
 
 	/** Deck height above the sea (top of the foundations), cm. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Raft")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_DeckAboveWater, Category = "Raft")
 	float DeckAboveWater = 18.f;
 
 	UPROPERTY(BlueprintAssignable, Category = "Raft")
@@ -107,6 +107,9 @@ public:
 
 	/** Server: apply tool damage to a placed piece. */
 	float DamagePiece(int32 Index, float Damage);
+
+	/** Server: replace the grid from validated save data without charging materials. */
+	bool RestoreSavedState(const TArray<FSHRaftPiece>& SavedPieces, const FVector& SavedDrift, float SavedDeckAboveWater);
 
 	/** Which piece a component belongs to (from a hit), INDEX_NONE if none. */
 	int32 FindPieceIndex(const UPrimitiveComponent* Component) const;
@@ -141,6 +144,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_Pieces();
+
+	UFUNCTION()
+	void OnRep_DeckAboveWater();
 
 	void RebuildMeshes();
 	void UpdateBuoyancyPontoons();

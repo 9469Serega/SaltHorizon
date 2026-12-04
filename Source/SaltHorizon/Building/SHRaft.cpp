@@ -3,6 +3,7 @@
 #include "World/SHBuoyancyComponent.h"
 #include "Building/SHBuildRules.h"
 #include "Items/SHItemVisuals.h"
+#include "Save/SHRaftSaveRules.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/Controller.h"
 #include "Engine/DamageEvents.h"
@@ -43,6 +44,8 @@ ASHRaft::ASHRaft()
 void ASHRaft::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ASHRaft, Drift);
+	DOREPLIFETIME(ASHRaft, DeckAboveWater);
 	DOREPLIFETIME(ASHRaft, Pieces);
 }
 
@@ -278,6 +281,66 @@ bool ASHRaft::RemovePieceAt(int32 Index)
 	return true;
 }
 
+bool ASHRaft::RestoreSavedState(const TArray<FSHRaftPiece>& SavedPieces, const FVector& SavedDrift, float SavedDeckAboveWater)
+{
+	if (!HasAuthority() || !PieceTable || SavedPieces.Num() > FSHRaftSaveRules::MaxRaftPieces)
+	{
+		return false;
+	}
+
+	TArray<FSHRaftPiece> RestoredPieces;
+	RestoredPieces.Reserve(SavedPieces.Num());
+	for (const FSHRaftPiece& SavedPiece : SavedPieces)
+	{
+		if (!FSHRaftSaveRules::IsSafeCell(SavedPiece.Cell) || SavedPiece.Side > 3)
+		{
+			continue;
+		}
+
+		const FSHBuildPieceRow* Row = PieceTable->FindRow<FSHBuildPieceRow>(SavedPiece.Piece, TEXT("SHRaftSave"), false);
+		if (!Row)
+		{
+			continue;
+		}
+
+		FSHRaftPiece Candidate = FSHRaftSaveRules::NormalizePiece(
+			SavedPiece, Row->MaxHealth, Row->Flags.Contains(RaftDoorFlag));
+		FSHPieceInfo Info = GetInfo(Candidate.Piece);
+		if (Info.Slot == ESHBuildSlot::Edge)
+		{
+			NormaliseEdge(Candidate.Cell, Candidate.Side);
+			if (!FSHRaftSaveRules::IsSafeCell(Candidate.Cell))
+			{
+				continue;
+			}
+		}
+
+		if (!CanPlaceRule(RestoredPieces, Candidate, [this](FName PieceName) { return GetInfo(PieceName); }))
+		{
+			continue;
+		}
+		RestoredPieces.Add(Candidate);
+	}
+
+	const bool bHasFloor = RestoredPieces.ContainsByPredicate([this](const FSHRaftPiece& Piece)
+	{
+		return GetInfo(Piece.Piece).Slot == ESHBuildSlot::Floor;
+	});
+	if (!bHasFloor)
+	{
+		return false;
+	}
+
+	Pieces = MoveTemp(RestoredPieces);
+	Drift = FSHRaftSaveRules::NormalizeDrift(SavedDrift);
+	DeckAboveWater = FSHRaftSaveRules::NormalizeDeckAboveWater(SavedDeckAboveWater);
+	UpdateBuoyancyPontoons();
+	bAnchored = Pieces.ContainsByPredicate([](const FSHRaftPiece& Piece) { return Piece.Piece == AnchorPiece; });
+	RebuildMeshes();
+	ForceNetUpdate();
+	return true;
+}
+
 // ---------------------------------------------------------------- meshes
 
 FTransform ASHRaft::PieceTransform(const FSHRaftPiece& P) const
@@ -383,6 +446,11 @@ void ASHRaft::OnRep_Pieces()
 	UpdateBuoyancyPontoons();
 	bAnchored = Pieces.ContainsByPredicate([](const FSHRaftPiece& X) { return X.Piece == AnchorPiece; });
 	RebuildMeshes();
+}
+
+void ASHRaft::OnRep_DeckAboveWater()
+{
+	UpdateBuoyancyPontoons();
 }
 
 void ASHRaft::UpdateBuoyancyPontoons()
