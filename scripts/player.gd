@@ -94,19 +94,13 @@ func _ready() -> void:
 	var cap := CapsuleShape3D.new(); cap.radius = 0.32; cap.height = 1.75
 	cs.shape = cap; cs.position.y = 0.875
 	add_child(cs)
-	model = Game.model_instance("player")
-	add_child(model)
-	for n in ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"]:
-		parts[n] = model.find_child(n, true, false)
-	_tint(Game.player_color(peer_id))
-	hand_item = Node3D.new()
-	if parts["arm_r"]:
-		parts["arm_r"].add_child(hand_item)
-		hand_item.position = Vector3(0, -0.62, 0.05)
-		hand_item.rotation = Vector3(-PI / 2, 0, 0)
+	# --- M21 char: choose male/female procedural model + skin/hair/shirt appearance
+	char_look = Game.player_look(peer_id)
+	_m21_build_body(char_look)
 	if is_local:
 		_setup_local()
 	else:
+		Game.players_changed.connect(_m21_on_players_changed)
 		name_tag = Label3D.new()
 		name_tag.text = Game.player_label(peer_id)
 		name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -121,6 +115,103 @@ func _ready() -> void:
 		name_tag.outline_render_priority = 2
 		add_child(name_tag)
 		set_physics_process(false)
+
+# --- M21 char: build/rebuild character body model and apply shirt, skin and hair tints
+var char_look := {"body": "m", "skin": 1, "hair": 0}
+var m21_body_model := "player"
+
+func _m21_build_body(look: Dictionary) -> void:
+	char_look = Game.sanitize_look(look)
+	var want_m := "player_female" if str(char_look["body"]) == "f" else "player"
+	if model != null and is_instance_valid(model):
+		model.queue_free()
+		model = null
+	_m19p_done = false
+	_m19p_rig.clear()
+	parts.clear()
+	m21_body_model = want_m
+	model = Game.model_instance(want_m)
+	add_child(model)
+	for n in ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"]:
+		parts[n] = model.find_child(n, true, false)
+	_tint(Game.player_color(peer_id))
+	_m21_tint_node(model, char_look)
+	if hand_item == null or not is_instance_valid(hand_item):
+		hand_item = Node3D.new()
+	elif hand_item.get_parent() != null:
+		hand_item.get_parent().remove_child(hand_item)
+	if parts["arm_r"]:
+		parts["arm_r"].add_child(hand_item)
+		hand_item.position = Vector3(0, -0.62, 0.05)
+		hand_item.rotation = Vector3(-PI / 2, 0, 0)
+	if is_local:
+		for n in Game._all_children(model):
+			if n is GeometryInstance3D:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+func _m21_tint_node(root_n: Node, look: Dictionary) -> void:
+	if root_n == null: return
+	var skin_col: Color = Game.SKIN_TONES[clampi(int(look.get("skin", 1)), 0, Game.SKIN_TONES.size() - 1)]
+	var hair_col: Color = Game.HAIR_COLORS[clampi(int(look.get("hair", 0)), 0, Game.HAIR_COLORS.size() - 1)]
+	var shirt_col: Color = Game.player_color(peer_id)
+	for n in Game._all_children(root_n):
+		if n is MeshInstance3D and n.mesh:
+			for i in n.mesh.get_surface_count():
+				var m: Material = n.mesh.surface_get_material(i)
+				if not (m is StandardMaterial3D): continue
+				var rnm: String = m.resource_name.to_lower()
+				if rnm.begins_with("skin") or rnm.begins_with("arm_skin") or rnm.begins_with("hand") or rnm.begins_with("fp_skin"):
+					var ms: StandardMaterial3D = m.duplicate()
+					ms.albedo_color = skin_col
+					n.set_surface_override_material(i, ms)
+				elif rnm.begins_with("hair") and not rnm.begins_with("hair_tie"):
+					var mh: StandardMaterial3D = m.duplicate()
+					mh.albedo_color = hair_col
+					n.set_surface_override_material(i, mh)
+				elif rnm.begins_with("shirt") or rnm.begins_with("sleeve") or rnm.begins_with("linen"):
+					var mc: StandardMaterial3D = m.duplicate()
+					mc.albedo_color = shirt_col
+					n.set_surface_override_material(i, mc)
+
+func m21_set_look(look: Dictionary) -> void:
+	var nl := Game.sanitize_look(look)
+	var body_changed := str(nl["body"]) != str(char_look.get("body", "m"))
+	char_look = nl
+	if body_changed or model == null:
+		_m21_build_body(char_look)
+		_make_held_models()
+		if is_local and view_holder != null:
+			_m21_rebuild_fp_arms()
+	else:
+		_m21_tint_node(model, char_look)
+		if is_local:
+			_m21_tint_node(fp_arm, char_look)
+			_m21_tint_node(_fp_lh, char_look)
+
+func _m21_rebuild_fp_arms() -> void:
+	var arm_name := "fp_arm_female" if str(char_look.get("body", "m")) == "f" else "fp_arm"
+	if fp_arm != null and is_instance_valid(fp_arm):
+		fp_arm.queue_free()
+	fp_arm = Game.model_instance(arm_name)
+	for n in Game._all_children(fp_arm):
+		if n is GeometryInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_m21_tint_node(fp_arm, char_look)
+	view_holder.add_child(fp_arm)
+	if _fp_lh != null and is_instance_valid(_fp_lh):
+		for c in _fp_lh.get_children(): c.queue_free()
+		var arm_l := Game.model_instance(arm_name)
+		_fp_mirror_x(arm_l)
+		_m21_tint_node(arm_l, char_look)
+		_fp_lh.add_child(arm_l)
+
+func _m21_on_players_changed() -> void:
+	if is_local or not is_inside_tree(): return
+	if Game.players.has(peer_id):
+		var nl := Game.player_look(peer_id)
+		if nl != char_look:
+			m21_set_look(nl)
+		if name_tag: name_tag.text = Game.player_label(peer_id)
+# --- end M21 char
 
 func _tint(c: Color) -> void:
 	for n in Game._all_children(model):
@@ -148,9 +239,11 @@ func _setup_local() -> void:
 	view_holder.rotation_degrees = FP_ROT
 	view_holder.scale = Vector3.ONE * 0.8
 	cam.add_child(view_holder)
-	fp_arm = Game.model_instance("fp_arm")
+	var arm_name := "fp_arm_female" if str(char_look.get("body", "m")) == "f" else "fp_arm"   # --- M21 char
+	fp_arm = Game.model_instance(arm_name)
 	for n in Game._all_children(fp_arm):
 		if n is GeometryInstance3D: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_m21_tint_node(fp_arm, char_look)
 	view_holder.add_child(fp_arm)
 	_fp_setup()
 	rope_mesh = MeshInstance3D.new()
@@ -241,6 +334,7 @@ func _on_slot_changed() -> void:
 	var id: String = s["id"] if s else ""
 	if id != held:
 		held = id
+		_m21_equip_t = 0.20   # --- M21 FP: smooth equip raise when changing slot
 		_cancel_tools()
 		_make_held_models()
 		_send_state(true)
@@ -1140,6 +1234,7 @@ func _attack(it: Dictionary) -> void:
 	_swing_t = 0.35; _cooldown = 0.6
 	if held.begins_with("spear"): _fp_action("thrust", 0.5)
 	elif held == "knife": _fp_action("slash", 0.4)
+	elif held == "pickaxe": _fp_action("mine", 0.58)   # --- M21 FP: dedicated mining strike for pickaxe
 	else: _fp_action("chop", 0.55)
 	Game.sfx("swing", null, -8.0)
 	var reach: float = it.get("reach", 2.6)
@@ -1422,6 +1517,7 @@ func _send_state(reliable: bool) -> void:
 	var flags := (1 if swimming else 0) | (2 if dead else 0) | (4 if _swing_t > 0 else 0)
 	flags |= _m18_flags()   # --- M18 boats: seated (8) / paddling (16)
 	flags |= m19s_flags()   # --- M19 spyglass: looking through the spyglass (32)
+	flags |= m21_action_flags()   # --- M21 anim: eat (64), use (128), climb (256), aim (512)
 	var hh: String = "paddle" if m18_seat_sid != 0 else held   # --- M18 boats: a seated player holds the paddle
 	var t := Game.now()   # --- M17 net: timestamped, remote copies interpolate
 	if reliable:
@@ -1604,7 +1700,40 @@ const FP_KEYS := {
 	"shoot": [[0.0, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0],
 		[0.12, Vector3(0.0, 0.02, -0.05), Vector3(0.0, 0.92, -0.4), Vector3(0.4, -0.2, 0.9), 2],
 		[1.0, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0]],
+	# --- M21 FP: pickaxe overhead mining strike
+	"mine": [[0.0, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0],
+		[0.32, Vector3(0.06, 0.14, 0.08), Vector3(0.15, 0.96, 0.22), Vector3(0.4, -0.2, 0.88), 0],
+		[0.52, Vector3(-0.08, -0.14, -0.18), Vector3(-0.2, 0.42, -0.88), Vector3(0.35, -0.45, 0.82), 2],
+		[0.64, Vector3(-0.08, -0.15, -0.16), Vector3(-0.2, 0.38, -0.90), Vector3(0.35, -0.45, 0.82), 0],
+		[1.0, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0]],
 }
+# --- M21 FP: tailored resting hand pose [pos_offset, rot_deg] per tool / item so every item feels distinct in hand
+const M21_FP_POSE := {
+	"knife": [Vector3(-0.02, -0.02, -0.03), Vector3(12.0, -18.0, 8.0)],
+	"axe": [Vector3(0.02, 0.01, -0.02), Vector3(-6.0, 6.0, -4.0)],
+	"axe_obsidian": [Vector3(0.02, 0.01, -0.02), Vector3(-6.0, 6.0, -4.0)],
+	"axe_metal": [Vector3(0.02, 0.01, -0.02), Vector3(-6.0, 6.0, -4.0)],
+	"pickaxe": [Vector3(0.03, 0.02, -0.02), Vector3(-8.0, 10.0, -6.0)],
+	"spear": [Vector3(0.04, -0.03, -0.06), Vector3(-24.0, 12.0, -8.0)],
+	"spear_obsidian": [Vector3(0.04, -0.03, -0.06), Vector3(-24.0, 12.0, -8.0)],
+	"spear_metal": [Vector3(0.04, -0.03, -0.06), Vector3(-24.0, 12.0, -8.0)],
+	"hammer": [Vector3(-0.01, 0.01, -0.03), Vector3(6.0, -12.0, 4.0)],
+	"hook": [Vector3(0.02, -0.02, -0.02), Vector3(-12.0, 8.0, -5.0)],
+	"rod": [Vector3(0.01, 0.03, -0.04), Vector3(-18.0, 4.0, 0.0)],
+	"bow": [Vector3(-0.06, 0.02, -0.05), Vector3(4.0, 16.0, 6.0)],
+	"dive_lamp": [Vector3(-0.03, -0.01, -0.07), Vector3(22.0, -10.0, 4.0)],
+	"spyglass": [Vector3(-0.02, -0.04, -0.02), Vector3(10.0, -8.0, 6.0)],
+	"paddle": [Vector3(0.03, -0.02, -0.04), Vector3(-14.0, 10.0, -8.0)],
+	"bandage": [Vector3(-0.03, 0.02, 0.02), Vector3(8.0, -14.0, 12.0)],
+	"splint": [Vector3(-0.03, 0.02, 0.02), Vector3(8.0, -14.0, 12.0)],
+	"cup": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
+	"cup_salt": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
+	"cup_fresh": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
+	"herbal_tea": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
+}
+var _m21_equip_t := 0.0
+var _m21_pose_off := Vector3.ZERO
+var _m21_pose_rot := Vector3.ZERO
 ## Breaststroke, right arm (the left one is its mirror), looping: same layout, absolute hand position.
 const FP_STROKE := [[0.0, Vector3(0.09, -0.22, -0.33), Vector3(-0.7, 0.5, -0.5), Vector3(0.45, -0.65, 0.6), 0],
 	[0.32, Vector3(0.07, -0.13, -0.55), Vector3(-0.95, 0.0, -0.3), Vector3(0.3, -0.45, 0.84), 0],
@@ -1646,8 +1775,10 @@ func _fp_setup() -> void:
 	_fp_lh = Node3D.new()
 	_fp_lh.visible = false
 	cam.add_child(_fp_lh)
-	var arm := Game.model_instance("fp_arm")
+	var arm_name := "fp_arm_female" if str(char_look.get("body", "m")) == "f" else "fp_arm"   # --- M21 char
+	var arm := Game.model_instance(arm_name)
 	_fp_mirror_x(arm)
+	_m21_tint_node(arm, char_look)
 	_fp_lh.add_child(arm)
 	_fp_prev_yaw = rotation.y
 	_fp_prev_pitch = pitch
@@ -1684,11 +1815,13 @@ func _fp_mirror_x(root: Node3D) -> void:
 				am.surface_set_material(si, src.surface_get_material(si))
 			n.mesh = am
 
-## Start a one-shot hand animation (cosmetic only).
+## Start a one-shot hand animation (cosmetic locally, flagged in net state for remote puppets).
 func _fp_action(kind: String, length: float) -> void:
 	_fp_act = kind
 	_fp_act_len = length
 	_fp_act_t = length
+	if is_local and Game.mode != "single" and kind in ["eat", "drink", "use", "chop", "slash", "thrust", "mine", "place", "shoot"]:
+		_send_state(false)   # --- M21 anim: push action bit right away to peers
 
 func _fp_eating() -> bool:
 	return (_fp_act == "eat" or _fp_act == "drink" or _fp_act == "use") and _fp_act_t > _fp_act_len * 0.5
@@ -1808,6 +1941,24 @@ func _fp_hands(dt: float) -> void:
 		var shake := b * b * b * b * 0.0025
 		off += Vector3(-0.12, 0.1, 0.05) * b + Vector3(sin(_fp_t * 21.0), cos(_fp_t * 17.0), 0.0) * shake
 		rot += Vector3(4.0, 8.0, 18.0) * b
+	# --- M21 FP: per-tool tailored resting grip pose + smooth equip bob
+	var want_off := Vector3.ZERO
+	var want_rot := Vector3.ZERO
+	if M21_FP_POSE.has(held) and _fp_both < 0.2:
+		var pr21: Array = M21_FP_POSE[held]
+		want_off = pr21[0] as Vector3
+		want_rot = pr21[1] as Vector3
+	var k12 := 1.0 - exp(-dt * 12.0)
+	_m21_pose_off = _m21_pose_off.lerp(want_off, k12)
+	_m21_pose_rot = _m21_pose_rot.lerp(want_rot, k12)
+	var pose_w := 1.0 - _fp_both
+	off += _m21_pose_off * pose_w
+	rot += _m21_pose_rot * pose_w
+	if _m21_equip_t > 0.0:
+		_m21_equip_t = maxf(_m21_equip_t - dt, 0.0)
+		var eq := _m21_equip_t / 0.20
+		off.y -= eq * eq * 0.14
+		rot.x -= eq * eq * 18.0
 	off.y -= _fp_dead * 0.5
 	if _fp_old_item != null and not _fp_eating():
 		if is_instance_valid(_fp_old_item): _fp_old_item.queue_free()
@@ -2361,6 +2512,7 @@ func char_dict() -> Dictionary:
 	(d["fx"] as Dictionary).merge(m19_fx_dict())   # --- M19 hazards: burn, spines, venom (optional keys)
 	d["gift_ack"] = gift_ack   # --- M17 net: server item gifts applied so far (optional field)
 	d["skills"] = skill_xp.duplicate()   # --- M18 skills: experience per skill (optional field; old saves: all at level 1)
+	d["look"] = char_look.duplicate()   # --- M21 char: optional appearance field (old saves keep defaults)
 	return d
 
 func save_character() -> void:
@@ -2399,6 +2551,8 @@ func apply_char_data(d: Dictionary, refresh := true) -> void:
 	m19_apply_fx(d.get("fx", {}))   # --- M19 hazards
 	gift_ack = int(d.get("gift_ack", 0))   # --- M17 net
 	skill_xp = Skills.sanitize(d.get("skills", {}))   # --- M18 skills
+	if d.has("look") and d["look"] is Dictionary:   # --- M21 char (old saves keep current choice)
+		m21_set_look(d["look"])
 	if refresh:
 		_on_inv_changed()
 		_on_slot_changed()
@@ -3679,6 +3833,64 @@ func _m19p_puppet_pose(dt: float) -> void:
 	elif _m19p_spy != null and _m19p_spy.visible:
 		_m19p_spy.visible = false
 		if hand_item and not _m18_posed: hand_item.visible = true
+	_m21_puppet_action(dt, mode)   # --- M21 anim: remote eat / use / climb / aim / strike poses
+
+# --- M21 anim: compact network action bits (64..512) and remote puppet action animations
+const M21_F_EAT := 64
+const M21_F_USE := 128
+const M21_F_CLIMB := 256
+const M21_F_AIM := 512
+var m21p_action := ""   # active remote action name (autotests)
+var _m21_climb_t := 0.0
+
+func m21_action_flags() -> int:
+	if dead or m18_seat_sid != 0: return 0
+	var f := 0
+	if _fp_act_t > 0.0:
+		if _fp_act == "eat" or _fp_act == "drink": f |= M21_F_EAT
+		elif _fp_act == "use" or _fp_act == "pick" or _fp_act == "place": f |= M21_F_USE
+	if not swimming and (velocity.y > 0.8 and (is_on_wall() or is_on_floor())):
+		f |= M21_F_CLIMB
+	if _drawing or hook_state == "charging":
+		f |= M21_F_AIM
+	return f
+
+func _m21_puppet_action(dt: float, mode: String) -> void:
+	m21p_action = ""
+	if mode != "stand" or _m19p_zoom > 0.05: return
+	var arms := _m19p_arms()
+	var ra: Node3D = arms[0]
+	var la: Node3D = arms[1]
+	var item_arm: Node3D = parts["arm_r"] if (parts.get("arm_r") != null and held != "") else ra
+	var item_sgn := 1.0 if item_arm == ra else -1.0
+	if _remote_flags & M21_F_EAT != 0:
+		m21p_action = "eat"
+		var bob := sin(_m19p_t * 9.0) * 0.035
+		_m19p_reach(item_arm, Vector3(item_sgn * 0.05, 1.48 + bob, -0.22), Vector3(item_sgn * 0.9, -0.7, 0.35))
+	elif _remote_flags & M21_F_USE != 0:
+		m21p_action = "use"
+		var wrap := sin(_m19p_t * 7.5) * 0.05
+		_m19p_reach(ra, Vector3(0.08 + wrap, 1.18 + wrap * 0.4, -0.34), Vector3(0.9, -0.8, 0.35))
+		_m19p_reach(la, Vector3(-0.08 - wrap, 1.18 - wrap * 0.4, -0.34), Vector3(-0.9, -0.8, 0.35))
+	elif _remote_flags & M21_F_CLIMB != 0:
+		m21p_action = "climb"
+		_m21_climb_t += dt * 7.5
+		var s := sin(_m21_climb_t)
+		_m19p_reach(ra, Vector3(0.24, 1.62 + s * 0.22, -0.34), Vector3(0.7, -0.6, 0.4))
+		_m19p_reach(la, Vector3(-0.24, 1.62 - s * 0.22, -0.34), Vector3(-0.7, -0.6, 0.4))
+		if parts["leg_l"] and parts["leg_r"]:
+			parts["leg_l"].rotation.x = 0.35 + s * 0.55
+			parts["leg_r"].rotation.x = 0.35 - s * 0.55
+	elif _remote_flags & M21_F_AIM != 0:
+		m21p_action = "aim"
+		_m19p_reach(la, Vector3(-0.04, 1.38, -0.58), Vector3(-0.8, -0.5, 0.3))
+		_m19p_reach(ra, Vector3(0.14, 1.44, -0.20), Vector3(1.0, -0.2, 0.5))
+	elif _swing_t > 0.0:
+		m21p_action = "swing"
+		var p := clampf((0.35 - _swing_t) / 0.35, 0.0, 1.0)
+		var sw := sin(p * PI)
+		_m19p_reach(item_arm, Vector3(item_sgn * (0.20 - p * 0.14), 1.62 - p * 0.52, -0.28 - sw * 0.26), Vector3(item_sgn * 0.9, -0.6, 0.4))
+# --- end M21 anim
 
 ## Standing / walking: a slight bend in the elbows (more for the arm with the item: held in front), slow breathing.
 func _m19p_stand() -> void:

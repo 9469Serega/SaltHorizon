@@ -117,8 +117,11 @@ void fragment() {
 	// under a thin layer of water glow pale (the raft's half-sunk logs, rocks at the waterline). Less of it comes
 	// through at grazing angles, where the surface mirrors the sky (Fresnel).
 	float tw = clamp(shallow * 1.05, 0.0, 0.92);
-	float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
-	vec3 trans = below * absorb * vec3(0.7, 0.93, 0.95) * tw * (1.0 - fres) * trans_gain;   // a little water tint even when thin
+	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+	// --- M21 polish: calm the pale emission on half-submerged raft logs seen from a very low viewpoint
+	float low_damp = mix(0.68, 1.0, clamp(smoothstep(0.05, 0.45, thick) + ndv * 1.4, 0.0, 1.0));
+	vec3 trans = below * absorb * vec3(0.7, 0.93, 0.95) * tw * (1.0 - fres) * trans_gain * low_damp;   // a little water tint even when thin
 	col = mix(col, shallow_color * (1.0 - absorb.g) * 0.35, tw);
 
 	// foam: thin, broken lines at the shore and fine streaks on high crests (storms) only

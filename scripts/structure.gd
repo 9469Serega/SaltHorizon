@@ -555,13 +555,14 @@ static func m17_progress(data: Dictionary, sl: Dictionary, t: float) -> float:
 	return float(sl.get("c", 0.0)) + maxf(0.0, minf(t, float(data.get("fuel_end", 0.0))) - ts)
 
 ## -1 empty, 0 raw / still cooking, 1 done, 2 burnt (spit roast only: the smoker never chars anything)
-static func m17_stage(kind: String, sl: Dictionary, prog: float) -> int:
+## --- M21 polish: optional burn_mul lets hints and station UI match a skilled cook's wider burn window.
+static func m17_stage(kind: String, sl: Dictionary, prog: float, burn_mul := 1.0) -> int:
 	if sl.is_empty(): return -1
 	if kind == "smoker":
 		return 1 if prog >= M17_SMOKE_T else 0
 	var ck: Array = M17_COOK.get(str(sl.get("id", "")), ["cooked_meat", 30.0])
 	var need: float = float(ck[1])
-	if prog >= need + M17_BURN_AFTER: return 2
+	if prog >= need + M17_BURN_AFTER * maxf(burn_mul, 1.0): return 2
 	return 1 if prog >= need else 0
 
 ## What a finished slot gives: [item, count].
@@ -763,17 +764,25 @@ static func m17_build(p, kind: String) -> Dictionary:
 		"new": {"land": true, "p": Vector2(pos.x, pos.z), "y": pos.y, "yaw": yaw}}
 
 # ------------------------------------------------------------------ M17 cooking: using a station (local player)
+const M21Skills := preload("res://scripts/skills.gd")   # --- M21 polish: cooking skill burn bonus in spit hint
+
+static func m21_cook_burn_mul(p) -> float:
+	if p != null and p.has_method("skill_level"):
+		return M21Skills.burn_mul(int(p.skill_level("cooking")))
+	return 1.0
+
 ## What pressing E does for this player right now: {"action": rq action or "", "item": what it uses, "text": hint}.
 static func m17_choice(p, kind: String, data: Dictionary) -> Dictionary:
 	var t := Game.now()
 	var held: String = p.held
+	var bmul := m21_cook_burn_mul(p) if kind == "spit_roast" else 1.0
 	if M17_COOKERS.has(kind):
 		var used := 0; var done := 0; var good := 0
 		for sl in _m17_slots(data):
 			var d: Dictionary = sl
 			if d.is_empty(): continue
 			used += 1
-			var st := m17_stage(kind, d, m17_progress(data, d, t))
+			var st := m17_stage(kind, d, m17_progress(data, d, t), bmul)
 			if st >= 1: done += 1
 			if st == 1: good += 1
 		var left := m17_fuel_left(data, t)
@@ -815,7 +824,7 @@ static func m17_choice(p, kind: String, data: Dictionary) -> Dictionary:
 	return {"action": "", "item": "", "text": ""}
 
 ## Status line: fire time left and every slot's progress, or the trap's catch and bait.
-static func m17_status(kind: String, data: Dictionary, t: float) -> String:
+static func m17_status(kind: String, data: Dictionary, t: float, burn_mul := 1.0) -> String:
 	var parts: Array = []
 	if M17_COOKERS.has(kind):
 		var left := m17_fuel_left(data, t)
@@ -825,7 +834,7 @@ static func m17_status(kind: String, data: Dictionary, t: float) -> String:
 			if d.is_empty(): continue
 			var id := str(d.get("id", ""))
 			var pr := m17_progress(data, d, t)
-			var st := m17_stage(kind, d, pr)
+			var st := m17_stage(kind, d, pr, burn_mul)
 			if st == 2:
 				parts.append(Items.item_name("burnt_food"))
 			elif st == 1:
@@ -848,7 +857,8 @@ static func _m17_clock(sec: float) -> String:
 static func m17_hint(p, kind: String, data: Dictionary) -> String:
 	if str(p.held) == "hammer": return str(Items.PIECES[kind]["name"])
 	var c := m17_choice(p, kind, data)
-	return "%s   [%s: %s]" % [c["text"], Items.PIECES[kind]["name"], m17_status(kind, data, Game.now())]
+	var bmul := m21_cook_burn_mul(p) if kind == "spit_roast" else 1.0   # --- M21 polish
+	return "%s   [%s: %s]" % [c["text"], Items.PIECES[kind]["name"], m17_status(kind, data, Game.now(), bmul)]
 
 ## E on a station / trap (player._interact): takes the item from the bag, then asks the server.
 static func m17_use(p, s: Structure, k: String) -> void:
@@ -1258,6 +1268,8 @@ func _m18_canoe_transform() -> void:
 	var hr := Waves.height(pos2.x + fx.x * 0.5, pos2.y + fx.y * 0.5, t)
 	var hl := Waves.height(pos2.x - fx.x * 0.5, pos2.y - fx.y * 0.5, t)
 	var y := (hc * 2.0 + hs + hb) * 0.25 - M18_DRAFT
+	# --- M21 polish: in a storm a steep crest at the centre never pokes above the water lid (M18_LID_Y = 0.42)
+	y = maxf(y, hc - 0.26)
 	var spd := vel.length()
 	var pitch := clampf(atan((hs - hb) / 2.8) * 0.8, -0.16, 0.16)   # > 0: the stern rides higher
 	var roll := clampf(atan(hr - hl) * 0.3, -0.1, 0.1)              # > 0: starboard higher
@@ -1403,7 +1415,7 @@ func m18_paddle(dir: Vector2, t: float, peer: int) -> bool:
 # before the sea is drawn (lower render priority), so the sea inside the hull fails the depth test; the hull
 # interior (opaque, drawn earlier) stays as it is. Outline: the inner wall at the lid height, measured on canoe.glb
 # (never wider than the outer wall less 8 mm, so no water outside the hull is hidden).
-const M18_LID_Y := 0.36
+const M18_LID_Y := 0.42   # --- M21 polish: raised close to the 0.45 m gunwale so storm crests never enter the hull
 const M18_LID_PROFILE := [Vector2(-1.78, 0.0), Vector2(-1.7, 0.139), Vector2(-1.6, 0.2), Vector2(-1.5, 0.234),
 	Vector2(-1.3, 0.259), Vector2(-1.1, 0.285), Vector2(-0.9, 0.303), Vector2(-0.6, 0.316), Vector2(-0.3, 0.325),
 	Vector2(0.0, 0.327), Vector2(0.3, 0.325), Vector2(0.6, 0.318), Vector2(0.9, 0.302), Vector2(1.1, 0.279),

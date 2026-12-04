@@ -125,6 +125,29 @@ func _build_menu() -> void:
 	name_edit = LineEdit.new(); name_edit.text = Game.player_name; name_edit.max_length = 20
 	name_edit.placeholder_text = "Моряк"
 	lv.add_child(name_edit)
+
+	# --- M21 char: compact character appearance selector (body / skin / hair)
+	lv.add_child(_lbl("Внешность"))
+	var look_row := HBoxContainer.new(); look_row.add_theme_constant_override("separation", 6)
+	lv.add_child(look_row)
+	var b_body := Button.new(); b_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b_body.add_theme_font_size_override("font_size", 13)
+	var b_skin := Button.new(); b_skin.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b_skin.add_theme_font_size_override("font_size", 13)
+	var b_hair := Button.new(); b_hair.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b_hair.add_theme_font_size_override("font_size", 13)
+	var upd_look := func():
+		b_body.text = "Женщина" if Game.char_body == "f" else "Мужчина"
+		b_skin.text = Game.SKIN_NAMES[Game.char_skin % Game.SKIN_NAMES.size()]
+		b_hair.text = Game.HAIR_NAMES[Game.char_hair % Game.HAIR_NAMES.size()]
+	b_body.pressed.connect(func():
+		Game.char_body = "f" if Game.char_body == "m" else "m"
+		Game.save_settings(); upd_look.call())
+	b_skin.pressed.connect(func():
+		Game.char_skin = (Game.char_skin + 1) % Game.SKIN_TONES.size()
+		Game.save_settings(); upd_look.call())
+	b_hair.pressed.connect(func():
+		Game.char_hair = (Game.char_hair + 1) % Game.HAIR_COLORS.size()
+		Game.save_settings(); upd_look.call())
+	upd_look.call()
+	look_row.add_child(b_body); look_row.add_child(b_skin); look_row.add_child(b_hair)
 	lv.add_child(_spacer(4))
 
 	cont_btn = _btn("Продолжить игру", func(): _m20_continue_latest())
@@ -234,7 +257,7 @@ func _build_menu() -> void:
 	stabs.custom_minimum_size = Vector2(0, 380)
 	_m20_settings_box.add_child(stabs)
 
-	_m20_ver_lbl = _lbl("Веха 20 • Godot 4 • модели сделаны в Blender")
+	_m20_ver_lbl = _lbl("Веха 21 • Godot 4 • модели сделаны в Blender")
 	_m20_ver_lbl.add_theme_font_size_override("font_size", 13)
 	_m20_ver_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	_m20_ver_lbl.anchor_left = 1; _m20_ver_lbl.anchor_right = 1; _m20_ver_lbl.anchor_top = 1; _m20_ver_lbl.anchor_bottom = 1
@@ -413,7 +436,7 @@ func _on_connected() -> void:
 	status.text = "Подключено, загрузка мира…"
 	_m20_show_loading("Подключено! Загрузка мира…")   # --- M20 UI
 	_make_world()
-	Game._register.rpc_id(1, Game.player_name, str(args.get("fakever", Game.VERSION)))
+	Game._register.rpc_id(1, Game.player_name, str(args.get("fakever", Game.VERSION)), Game.my_look())   # --- M21 char
 
 func _on_conn_failed(reason: String) -> void:
 	var was_client := Game.last_mode == "client"
@@ -928,6 +951,7 @@ func _gameplay_test() -> void:
 	await _m19_verify_tests(p)   # --- M19 verify
 	await _m19_review_tests(p)   # --- M19 review
 	await _m20_ui_tests(p)   # --- M20 UI: unified theme, drag&drop, crafting, stations, keybinds, 3 resolutions
+	await _m21_char_tests(p)   # --- M21 char: appearance, female model, per-tool FP arms, remote anims, polish
 	# --- milestone 12: graphics settings and models
 	var oldq := Game.quality; var oldv := Game.view_dist
 	var probe: GeometryInstance3D = null
@@ -1670,6 +1694,7 @@ func _mp_client_test() -> void:
 	await _m19_spyglass_mp_test(raft)   # --- M19 spyglass: our own charting, the host's zoom flag and puppet pose
 	_m19_verify_mp_check()   # --- M19 verify
 	await _m19_review_mp_test()   # --- M19 review
+	await _m21_char_mp_test(raft)   # --- M21 char & remote animations
 	var p = world.local_player
 	var before := 0
 	for s in p.inv: if s: before += s["n"]
@@ -5811,7 +5836,7 @@ func _m19_review_mp_test() -> void:
 ## keybind remapping + settings persistence, and zero overlaps across 1280x720, 1920x1080 and 2560x1440.
 func _m20_ui_tests(p) -> void:
 	print("M20 UI tests")
-	_check("m20 UI: version 20", Game.VERSION == "20")
+	_check("m20 UI: version >= 20", int(Game.VERSION) >= 20)
 	_check("m20 UI: unified theme applied to HUD and menu", hud.root.theme != null and menu.theme != null and hud.root.theme == menu.theme)
 	var raft: Structure = world.structures.values()[0]
 	var ck := Structure.key_of(4, 0, 2, "o")
@@ -5971,3 +5996,122 @@ func _m20_ui_tests(p) -> void:
 			sv_ok = true; break
 	_check("m20 UI: save list reports day and timestamp", sv_ok)
 # --- end M20 UI
+
+# --- M21 char -----------------------------------------------------------------------------------------------
+## Tests for Milestone 21: male/female appearance & model switching, settings/character save/load compatibility,
+## per-tool FP poses & pickaxe mine action, remote player action animations (eat/use/climb/aim/swing),
+## spit roast cooking-skill burn hint, and storm canoe water clearance.
+func _m21_char_tests(p) -> void:
+	print("M21 char & anim tests")
+	_check("m21 char: version 21", Game.VERSION == "21")
+
+	# 1. Character appearance choice, female procedural model & FP arm, settings & char save/load
+	var old_body: String = Game.char_body
+	var old_skin: int = Game.char_skin
+	var old_hair: int = Game.char_hair
+	var old_look: Dictionary = p.char_look.duplicate()
+	Game.char_body = "f"; Game.char_skin = 2; Game.char_hair = 3
+	Game.save_settings()
+	Game.char_body = "m"; Game.char_skin = 0; Game.char_hair = 0
+	Game.load_settings()
+	var set_ok: bool = Game.char_body == "f" and Game.char_skin == 2 and Game.char_hair == 3
+	p.m21_set_look(Game.my_look())
+	var fem_parts := true
+	for pn in ["torso", "head", "arm_l", "arm_r", "leg_l", "leg_r"]:
+		if p.parts.get(pn) == null: fem_parts = false
+	var fem_ok: bool = p.m21_body_model == "player_female" and fem_parts and p.fp_arm != null
+	var cd: Dictionary = JSON.parse_string(JSON.stringify(p.char_dict()))
+	p.m21_set_look({"body": "m", "skin": 0, "hair": 0})
+	p.apply_char_data(cd)
+	var char_saved: bool = p.m21_body_model == "player_female" and int(p.char_look["skin"]) == 2 and int(p.char_look["hair"]) == 3
+	# Old character dict without "look" keeps current look without crashing
+	var old_cd: Dictionary = cd.duplicate(true); old_cd.erase("look")
+	p.apply_char_data(old_cd)
+	var old_ok: bool = p.m21_body_model == "player_female"
+	# Restore
+	Game.char_body = old_body; Game.char_skin = old_skin; Game.char_hair = old_hair
+	Game.save_settings()
+	p.m21_set_look(old_look)
+	_check("m21 char: female model + FP arm + appearance saved in settings and character (set=%s fem=%s char=%s old=%s)" % [set_ok, fem_ok, char_saved, old_ok],
+		set_ok and fem_ok and char_saved and old_ok)
+
+	# 2. Per-tool FP poses, equip bob & pickaxe mine animation
+	var inv0: Array = p.inv.duplicate(true)
+	p.inv[7] = {"id": "pickaxe", "n": 1}
+	p.inv[8] = {"id": "knife", "n": 1}
+	p._select(7)
+	var eq_triggered: bool = p._m21_equip_t > 0.1
+	for _i in 6: await get_tree().process_frame
+	var pick_pose: Vector3 = p._m21_pose_off
+	p._select(8)
+	for _i in 6: await get_tree().process_frame
+	var knife_pose: Vector3 = p._m21_pose_off
+	p._select(7)
+	p._fp_action("mine", 0.58)
+	var mine_ok: bool = p._fp_act == "mine" and p.FP_KEYS.has("mine")
+	p.inv = inv0; p._on_inv_changed(); p._select(0)
+	_check("m21 FP: distinct per-tool hand poses, equip bob and pickaxe mine action",
+		eq_triggered and pick_pose.distance_to(knife_pose) > 0.01 and mine_ok and p.M21_FP_POSE.size() >= 15)
+
+	# 3. Remote puppet action animations (eat, use, climb, aim, swing)
+	var fake := CharacterBody3D.new()
+	fake.set_script(load("res://scripts/player.gd"))
+	fake.peer_id = 98
+	Game.players[98] = {"name": "M21 гость", "color": 2, "look": {"body": "f", "skin": 2, "hair": 2}}
+	world.players_node.add_child(fake)
+	var puppet_fem: bool = fake.m21_body_model == "player_female"
+	var acts_ok := true
+	for pair in [[64, "eat"], [128, "use"], [256, "climb"], [512, "aim"]]:
+		fake._remote_flags = int(pair[0])
+		fake._swing_t = 0.0
+		fake._m19p_puppet_pose(0.05)
+		if fake.m21p_action != str(pair[1]): acts_ok = false
+	fake._remote_flags = 0; fake._swing_t = 0.2
+	fake._m19p_puppet_pose(0.05)
+	if fake.m21p_action != "swing": acts_ok = false
+	fake.queue_free()
+	Game.players.erase(98)
+	_check("m21 anim: remote female puppet plays eat, use, climb, aim and swing animations (fem=%s acts=%s)" % [puppet_fem, acts_ok],
+		puppet_fem and acts_ok)
+
+	# 4. Polish: spit roast hint accounts for Cooking skill burn window
+	var sk_bak: Dictionary = p.skill_xp.duplicate()
+	var spit_data := {"ts": Game.now(), "fuel_end": Game.now() + 200.0, "slots": [{"id": "raw_fish", "c": 30.0 + Structure.M17_BURN_AFTER + 6.0}, {}, {}]}
+	p.skill_xp = {"cooking": 0.0}
+	var h_lv1: String = Structure.m17_hint(p, "spit_roast", spit_data)
+	p.skill_xp = {"cooking": 2000.0}   # high cooking skill: burn_mul > 1.25
+	var h_high: String = Structure.m17_hint(p, "spit_roast", spit_data)
+	p.skill_xp = sk_bak
+	_check("m21 polish: spit hint respects cooking skill burn bonus (lv1 charred=%s, high ready=%s)" % ["Подгоревшая" in h_lv1, "готово" in h_high],
+		"Подгоревшая" in h_lv1 and "готово" in h_high and not ("Подгоревшая" in h_high))
+
+	# 5. Polish: storm canoe water lid and crest clearance
+	var canoe_s: Structure = world._create_structure(world._alloc_id(), false, Vector2(40.0, 40.0), 0.0, 0.0)
+	canoe_s.set_piece(Structure.M18_CANOE_KEY, "canoe", 0, 150.0, {})
+	var old_amp: float = Waves.amp_scale
+	Waves.amp_scale = 2.0   # severe storm waves
+	var dry_ok := true
+	for k in 12:
+		canoe_s.pos2 = Vector2(40.0 + k * 3.5, 40.0)
+		canoe_s._m18_canoe_transform()
+		var hc: float = Waves.height(canoe_s.pos2.x, canoe_s.pos2.y, Game.now())
+		var lid_world_y: float = canoe_s.m18_xf.origin.y + Structure.M18_LID_Y
+		if lid_world_y <= hc + 0.05: dry_ok = false
+	Waves.amp_scale = old_amp
+	world.structures.erase(canoe_s.sid)
+	canoe_s.queue_free()
+	_check("m21 polish: canoe lid stays above severe storm wave crests (lid_y=%.2f)" % Structure.M18_LID_Y,
+		Structure.M18_LID_Y >= 0.41 and dry_ok)
+
+## --- M21 char (MP client): server stores our appearance look in Game.players and remote puppets accept action flags.
+func _m21_char_mp_test(_raft: Structure) -> void:
+	var me_entry: Dictionary = Game.players.get(Game.my_id(), {})
+	var has_look: bool = me_entry.has("look") and (me_entry["look"] as Dictionary).has("body")
+	var p = world.local_player
+	var act_bit_ok := false
+	if p:
+		p._fp_action("eat", 0.5)
+		act_bit_ok = (p.m21_action_flags() & p.M21_F_EAT) != 0
+		p._fp_act_t = 0.0
+	_check("m21 client: appearance replicated in players dict and action flags pack cleanly", has_look and act_bit_ok)
+# --- end M21 char

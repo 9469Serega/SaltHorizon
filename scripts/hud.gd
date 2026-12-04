@@ -1409,7 +1409,8 @@ func _m20_refresh_station() -> void:
 			else:
 				var it_id := str(sl_data.get("id", ""))
 				var pr := Structure.m17_progress(data, sl_data, now_t)
-				var st := Structure.m17_stage(kind, sl_data, pr)
+				var bmul := Structure.m21_cook_burn_mul(player) if kind == "spit_roast" else 1.0   # --- M21 polish
+				var st := Structure.m17_stage(kind, sl_data, pr, bmul)
 				var res := Structure.m17_result(kind, it_id, st) if st >= 1 else [it_id, 1]
 				_fill_slot(slot_box, {"id": str(res[0]), "n": int(res[1])}, false)
 				sv.add_child(slot_box)

@@ -6,7 +6,7 @@ signal connection_failed(reason: String)
 signal connected_ok
 signal chat_received(from: String, text: String, color: Color)
 
-const VERSION := "20"   # --- M20: classic survival UI redesign (dark wood & sailcloth theme, stations, keybinds)
+const VERSION := "21"   # --- M21: character appearance (female/male), per-tool FP arms, remote action animations, polish
 const PORT := 7777
 const MAX_PLAYERS := 8
 const CELL := 2.0
@@ -79,6 +79,15 @@ const DEFAULT_KEYBINDS := {
 }
 var keybinds := DEFAULT_KEYBINDS.duplicate()
 # --- end M20 UI
+# --- M21 char: character appearance (body m/f, skin tone 0..3, hair color 0..3)
+const SKIN_TONES := [Color(1.06, 1.00, 0.94), Color(0.96, 0.88, 0.80), Color(0.76, 0.62, 0.50), Color(0.50, 0.37, 0.28)]
+const SKIN_NAMES := ["Светлая", "Загорелая", "Смуглая", "Тёмная"]
+const HAIR_COLORS := [Color(0.22, 0.14, 0.09), Color(0.10, 0.09, 0.08), Color(0.68, 0.52, 0.28), Color(0.55, 0.22, 0.12)]
+const HAIR_NAMES := ["Каштан", "Чёрные", "Русые", "Рыжие"]
+var char_body := "m"
+var char_skin := 1
+var char_hair := 0
+# --- end M21 char
 signal settings_changed
 var time_offset := 0.0      # server_time = local ticks + offset
 
@@ -171,7 +180,7 @@ func host(single := false, dedicated_ := false) -> int:
 		multiplayer.multiplayer_peer = peer
 	players.clear()
 	if not dedicated:
-		players[1] = {"name": player_name, "color": 0}
+		players[1] = {"name": player_name, "color": 0, "look": my_look()}   # --- M21 char
 	last_mode = mode
 	return OK
 
@@ -273,7 +282,7 @@ func log_line(t: String) -> void:
 		print("[%s] %s" % [Time.get_time_string_from_system(), t])
 
 @rpc("any_peer", "reliable")
-func _register(pname: String, ver: String = "") -> void:
+func _register(pname: String, ver: String = "", look: Dictionary = {}) -> void:
 	if not is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -292,7 +301,7 @@ func _register(pname: String, ver: String = "") -> void:
 	for p in players.values(): used.append(p["color"])
 	var c := 0
 	while c in used and c < PLAYER_COLORS.size() - 1: c += 1
-	players[id] = {"name": pname, "color": c}
+	players[id] = {"name": pname, "color": c, "look": sanitize_look(look)}   # --- M21 char
 	_sync_players.rpc(players)
 	players_changed.emit()
 	system_chat("%s присоединился(ась)" % pname)
@@ -348,6 +357,24 @@ func player_color(id: int) -> Color:
 
 func player_label(id: int) -> String:
 	return players[id]["name"] if players.has(id) else "?"
+
+# --- M21 char: appearance helpers (saved in settings.cfg, replicated in players[id]["look"])
+static func sanitize_look(d: Variant) -> Dictionary:
+	var src: Dictionary = d if d is Dictionary else {}
+	var bd: String = "f" if str(src.get("body", "m")) == "f" else "m"
+	var sk: int = clampi(int(src.get("skin", 1)), 0, SKIN_TONES.size() - 1)
+	var hr: int = clampi(int(src.get("hair", 0)), 0, HAIR_COLORS.size() - 1)
+	return {"body": bd, "skin": sk, "hair": hr}
+
+func my_look() -> Dictionary:
+	return sanitize_look({"body": char_body, "skin": char_skin, "hair": char_hair})
+
+func player_look(id: int) -> Dictionary:
+	if players.has(id) and (players[id] as Dictionary).has("look"):
+		return sanitize_look(players[id]["look"])
+	if id == my_id(): return my_look()
+	return sanitize_look({})
+# --- end M21 char
 
 # ------------------------------------------------------------------ models
 func model_scene(name: String) -> PackedScene:
@@ -660,6 +687,10 @@ func load_settings() -> void:
 				var kc := int(cf.get_value("keys", act, DEFAULT_KEYBINDS[act]))
 				if kc != KEY_NONE and kc != KEY_ESCAPE:
 					keybinds[act] = kc
+		# --- M21 char: appearance choice (optional, defaults for older settings.cfg)
+		char_body = "f" if str(cf.get_value("char", "body", char_body)) == "f" else "m"
+		char_skin = clampi(int(cf.get_value("char", "skin", char_skin)), 0, SKIN_TONES.size() - 1)
+		char_hair = clampi(int(cf.get_value("char", "hair", char_hair)), 0, HAIR_COLORS.size() - 1)
 	apply_system_settings()
 
 func apply_system_settings() -> void:
@@ -695,4 +726,8 @@ func save_settings() -> void:
 	cf.set_value("u", "scale", ui_scale)
 	for act in DEFAULT_KEYBINDS:
 		cf.set_value("keys", act, key_of(act))
+	# --- M21 char
+	cf.set_value("char", "body", char_body)
+	cf.set_value("char", "skin", char_skin)
+	cf.set_value("char", "hair", char_hair)
 	cf.save("user://settings.cfg")
