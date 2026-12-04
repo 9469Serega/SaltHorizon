@@ -1,0 +1,26 @@
+{
+  "name": "LegacyPalm0",
+  "type": "static",
+  "category": "Test",
+  "size_cm": [
+    639.2,
+    584.0,
+    737.6
+  ],
+  "triangles": 5614,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": true,
+  "collision": "UCX x3",
+  "material": "M_Foliage",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_LegacyPalm0_BC.png (sRGB)",
+    "N": "T_LegacyPalm0_N.png (Normalmap, DirectX)",
+    "ORM": "T_LegacyPalm0_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Godot asset palm0.glb (branch godot), rebaked",
+  "notes": "Тест конвейера: старая модель из Godot-версии, перезапечённая в 2K PBR. Для настройки мастер-материалов и проверки импорта (T9)."
+}
