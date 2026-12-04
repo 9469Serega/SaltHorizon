@@ -354,15 +354,15 @@ void ASHCharacter::Respawn()
 void ASHCharacter::HandleHeldItemChanged(FName Item)
 {
 	const FSHItemVisual* Visual = ItemVisuals ? ItemVisuals->Find(Item) : nullptr;
-	UStaticMesh* Mesh = (Visual && !Visual->bHideInHand) ? Visual->Mesh.LoadSynchronous() : nullptr;
+	UStaticMesh* ItemMesh = (Visual && !Visual->bHideInHand) ? Visual->Mesh.LoadSynchronous() : nullptr;
 	const FTransform Offset = Visual ? Visual->HandOffset : FTransform::Identity;
 	for (UStaticMeshComponent* Held : { HeldItemFP.Get(), HeldItemTP.Get() })
 	{
 		if (Held)
 		{
-			Held->SetStaticMesh(Mesh);
+			Held->SetStaticMesh(ItemMesh);
 			Held->SetRelativeTransform(Offset);
-			Held->SetVisibility(Mesh != nullptr);
+			Held->SetVisibility(ItemMesh != nullptr);
 		}
 	}
 }
