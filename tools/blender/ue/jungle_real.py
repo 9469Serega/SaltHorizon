@@ -369,9 +369,93 @@ def build_litter(out, tex):
                               "плюс веточки. Двусторонний, без коллизии, для PCG под пальмами и в джунглях.")
 
 
+# ---------------------------------------------------------------- fern
+
+
+def build_fern(out, tex):
+    """Ground fern ~0.9 m: arching pinnate fronds with lobed pinnae, fiddleheads, an old brown frond."""
+    reset_scene()
+    rng = np.random.default_rng(95)
+    mats = [vcol_material("fern", micro=0.0001, micro_scale=3000)]
+    acc = Acc()
+    n_fr = 16
+    golden = math.radians(137.5)
+    for k in range(n_fr):
+        frac = k / (n_fr - 1)
+        age = 2 if k < 2 else (0 if frac > 0.85 else 1)
+        yaw = k * golden + rng.normal(0, 0.1)
+        pitch = math.radians(70 - 45 * frac + rng.normal(0, 5)) if age < 2 else math.radians(78)
+        Lf = rng.uniform(0.75, 1.05) * (0.85 if age == 2 else 1.0)
+        d0 = np.array([math.sin(pitch) * math.cos(yaw), math.sin(pitch) * math.sin(yaw), math.cos(pitch)])
+        C = curve(np.array([math.cos(yaw), math.sin(yaw), 0.0]) * 0.03 + UP * 0.02, d0, Lf, [1.1, 1.4, 1.8][age], 120)
+        T, _, _ = frames(C)
+        side = np.cross(T, UP)
+        side[np.linalg.norm(side, axis=1) < 1e-4] = [1, 0, 0]
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        nrm = np.cross(side, T)
+        green = [(0.34, 0.50, 0.18), (0.23, 0.40, 0.13), (0.44, 0.32, 0.17)][age]
+        acc.tube(C, np.linspace(0.0045, 0.0012, len(C)), lambda P_, s_: mix((0.30, 0.24, 0.14), (0.26, 0.40, 0.14), smooth(0.0, 0.3, s_)),
+                 0.5, 0, sides=6)
+        sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+        n_p = 48
+        for j in range(n_p):
+            t = 0.18 + 0.8 * j / (n_p - 1)
+            for sgn in (-1, 1):
+                tt = t + (0.012 if sgn > 0 else 0.0)                    # sub-opposite pinnae
+                i = min(int(np.searchsorted(sl, tt * Lf)), len(C) - 1)
+                Lp = 0.10 * math.sin(math.pi * min(1.0, tt * 1.05)) ** 0.7 * rng.uniform(0.9, 1.08) + 0.01
+                Wp = 0.012 * (Lp / 0.10) ** 0.5 + 0.002
+                rows, cols = 30, 5
+                sv = np.linspace(0, 1, rows)
+                uv_ = np.linspace(-1, 1, cols)
+                S, U = np.meshgrid(sv, uv_, indexing="ij")
+                lobes = 0.35 + 0.65 * np.abs(np.sin(S * Lp / 0.0075 * np.pi)) ** 0.6   # deep lobes = pinnules
+                w = Wp * np.sin(np.pi * np.clip(S * 0.95 + 0.05, 0, 1)) ** 0.5 * (1 - S ** 4) * lobes
+                ang = math.radians(68 - 18 * tt)
+                e = T[i] * math.cos(ang) + side[i] * sgn * math.sin(ang)
+                e -= UP * (0.25 + 0.3 * age) * 0.4
+                e /= np.linalg.norm(e)
+                across = np.cross(e, nrm[i])
+                across /= np.linalg.norm(across) + 1e-9
+                up_l = np.cross(across, e)
+                droop = (S ** 2) * Lp * (0.25 + 0.25 * age)
+                P = (C[i] + e * (S * Lp)[..., None] + across * (U * w)[..., None]
+                     + up_l * ((U ** 2) * w * 0.25 - droop)[..., None] - UP * (droop * 0.3)[..., None])
+                flat = P.reshape(-1, 3)
+                n1 = value_noise3(flat, 20, 500 + k, 2).reshape(S.shape)
+                col = mix(green, (green[0] * 1.25, green[1] * 1.15, green[2] * 1.1), 0.5 + 0.5 * n1)
+                col = mix(col, (0.45, 0.55, 0.22), smooth(0.25, 0.0, np.abs(U)) * 0.35)    # pale midvein
+                col = mix(col, (0.45, 0.33, 0.18), smooth(0.75, 1.0, S) * (0.25 + 0.4 * (age == 2)))
+                acc.grid(P, col, np.full(S.shape, 0.5), 0)
+    # fiddleheads: young fronds still coiled
+    for k in range(3):
+        yaw = rng.uniform(0, 2 * math.pi)
+        base = np.array([math.cos(yaw), math.sin(yaw), 0]) * 0.02
+        stem = curve(base, (math.cos(yaw) * 0.2, math.sin(yaw) * 0.2, 1.0), 0.25 + 0.08 * k, 0.0, 30)
+        tp = np.linspace(0, 3.6 * math.pi, 60)
+        rr = 0.035 * np.exp(-tp * 0.18)
+        d = np.array([math.cos(yaw), math.sin(yaw), 0])
+        coil = stem[-1] + d[None, :] * (rr * np.sin(tp))[:, None] + UP * (rr * (np.cos(tp) - 1) + 0.035)[:, None]
+        pts = np.concatenate([stem, coil[1:]], 0)
+        rad = np.r_[np.linspace(0.005, 0.006, len(stem)), np.linspace(0.007, 0.003, len(coil) - 1)]
+        acc.tube(pts, rad, lambda P_, s_: mix((0.40, 0.50, 0.20), (0.50, 0.42, 0.24), smooth(0.6, 1.0, s_)), 0.55, 0,
+                 sides=8, radial=lambda a: 1 + 0.25 * np.abs(np.sin(a * 6)))           # hairy scales
+    o = acc.build("fern", mats)
+    from reef_real import set_verts as _sv, verts_of as _vo
+    vv = _vo(o)
+    vv[:, 2] = np.maximum(vv[:, 2], 0.004 + 0.002 * np.sin(vv[:, 0] * 40))          # fronds rest on the ground
+    _sv(o, vv)
+    smart_uv(o, 66, 0.002)
+    return export_asset("Fern_A", "Nature", out_root=out, tex=tex, two_sided=True, foliage=True, collision="none",
+                        material="M_Foliage", nanite=True, ao_distance=0.1, uv="keep",
+                        notes="Наземный папоротник ~0,9 м: 16 дугообразных вай с лопастными перышками, 3 улитки "
+                              "молодых листьев, старые бурые вайи. Двусторонний, без коллизии, ветер — WPO по длине вай.")
+
+
 BUILDERS = {
     "Banana_A": build_banana,
     "LeafLitter_A": build_litter,
+    "Fern_A": build_fern,
 }
 
 
