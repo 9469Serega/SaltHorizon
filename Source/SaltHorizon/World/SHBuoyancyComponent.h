@@ -46,8 +46,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buoyancy")
 	float WaterAngularDamping = 2.f;
 
+	/** Move a kinematic owner across sampled waves instead of applying physics forces. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buoyancy")
+	bool bFollowSurfaceKinematically = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buoyancy", meta = (Units = "cm"))
+	float SurfaceOffset = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buoyancy", meta = (ClampMin = "0", ClampMax = "30"))
+	float MaxTiltDegrees = 12.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Buoyancy", meta = (ClampMin = "0"))
+	float KinematicFollowSpeed = 4.5f;
+
 	UFUNCTION(BlueprintPure, Category = "Buoyancy")
 	bool IsInWater() const { return bInWater; }
+
+	/** Fit a tilted plane through local pontoon offsets and sampled world water heights. */
+	static FRotator CalculateWaveTilt(const TArray<FSHPontoon>& Samples, const TArray<float>& SurfaceHeights, float InMaxTiltDegrees);
 
 	/** 0 above the water .. 1 fully under, for a sphere whose centre is Depth cm below the surface. */
 	static float SubmergedFraction(float Depth, float Radius);

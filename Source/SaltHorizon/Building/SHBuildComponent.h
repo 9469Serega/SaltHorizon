@@ -9,6 +9,7 @@
 #include "Building/SHRaft.h"
 #include "SHBuildComponent.generated.h"
 
+class ASHBuildable;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
@@ -32,6 +33,10 @@ public:
 	/** BP_Raft (with the same tables and visuals). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
 	TSubclassOf<ASHRaft> RaftClass;
+
+	/** BP_Buildable (defaults to ASHBuildable) for pieces flagged free. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")
+	TSubclassOf<ASHBuildable> FreeBuildableClass;
 
 	/** Translucent ghost material with a scalar parameter "Valid" (1 green, 0 red). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Build")

@@ -8,6 +8,7 @@
 #include "World/SHBuoyancyComponent.h"
 #include "Fauna/SHFishActor.h"
 #include "Building/SHRaft.h"
+#include "Building/SHBuildRules.h"
 #include "World/SHDebrisActor.h"
 #include "World/SHDebrisSpawner.h"
 
@@ -298,6 +299,11 @@ bool FSHRaftRulesTest::RunTest(const FString& Parameters)
 		{
 			I.Slot = ESHBuildSlot::Edge;
 		}
+		else if (P == TEXT("stairs"))
+		{
+			I.Slot = ESHBuildSlot::Object;
+			I.bStairs = true;
+		}
 		else
 		{
 			I.Slot = ESHBuildSlot::Object;
@@ -327,12 +333,20 @@ bool FSHRaftRulesTest::RunTest(const FString& Parameters)
 	Raft.Add(Piece(TEXT("wall"), 0, 0, 0, 0));
 	TestFalse(TEXT("same edge from the other cell"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 1, 0, 0, 2), Info));
 	TestFalse(TEXT("wall with no floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 5, 5, 0, 1), Info));
+	TestFalse(TEXT("invalid edge orientation is rejected"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 0, 0, 0, 255), Info));
 
 	// Upper floor on top of the wall; a second one next to it.
 	TestFalse(TEXT("floating floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 4, 4, 1), Info));
 	TestTrue(TEXT("floor on a wall"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 0, 1), Info));
 	Raft.Add(Piece(TEXT("floor"), 0, 0, 1));
 	TestTrue(TEXT("floor next to a floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 1, 1), Info));
+	Raft.Add(Piece(TEXT("floor"), 0, 1, 1));
+
+	// Stairs connect a lower floor to the upper floor in their facing direction.
+	TestTrue(TEXT("stairs connect the upper floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("stairs"), 0, 0, 0, 1), Info));
+	TestFalse(TEXT("stairs need an upper floor in front"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("stairs"), 0, 0, 0, 0), Info));
+	Raft.Add(Piece(TEXT("stairs"), 0, 0, 0, 1));
+	TestFalse(TEXT("only one stair per edge"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("stairs"), 0, 0, 0, 1), Info));
 
 	// Objects: need a floor, at most 4 per cell.
 	TestFalse(TEXT("object on water"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("chest"), 2, 0, 0), Info));
@@ -352,6 +366,56 @@ bool FSHRaftRulesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("level 1"), ASHRaft::CellAt(FVector(0.f, 0.f, 310.f)).Z == 1);
 	TestEqual(TEXT("nearest side +Y"), (int32)ASHRaft::NearestSide(FVector(10.f, 90.f, 0.f), FIntVector(0, 0, 0)), 1);
 	TestEqual(TEXT("nearest side -X"), (int32)ASHRaft::NearestSide(FVector(-95.f, 20.f, 0.f), FIntVector(0, 0, 0)), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHBuildFlagsAndHealthTest, "SaltHorizon.Building.BuildFlagsAndHealth", SHTests::Flags)
+bool FSHBuildFlagsAndHealthTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("free piece can use a valid ground surface"), SHBuildRules::CanPlaceFreeWorld(true, false, true));
+	TestFalse(TEXT("raft-only piece cannot use ground"), SHBuildRules::CanPlaceFreeWorld(true, true, true));
+	TestFalse(TEXT("non-free piece cannot use ground"), SHBuildRules::CanPlaceFreeWorld(false, false, true));
+	TestFalse(TEXT("free piece needs a valid surface"), SHBuildRules::CanPlaceFreeWorld(true, false, false));
+
+	TestTrue(TEXT("damage subtracts health"), FMath::IsNearlyEqual(SHBuildRules::ApplyDamage(100.f, 25.f), 75.f));
+	TestTrue(TEXT("damage cannot make health negative"), FMath::IsNearlyZero(SHBuildRules::ApplyDamage(20.f, 50.f)));
+	TestTrue(TEXT("negative damage is ignored"), FMath::IsNearlyEqual(SHBuildRules::ApplyDamage(20.f, -10.f), 20.f));
+	TestTrue(TEXT("initial health has a positive fallback"), FMath::IsNearlyEqual(SHBuildRules::InitialHealth(0.f), 1.f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHBuoyancyWaveTiltTest, "SaltHorizon.World.BuoyancyWaveTilt", SHTests::Flags)
+bool FSHBuoyancyWaveTiltTest::RunTest(const FString& Parameters)
+{
+	TArray<FSHPontoon> Samples;
+	TArray<float> FlatHeights;
+	const FVector Offsets[4] =
+	{
+		FVector(-100.f, -100.f, 0.f),
+		FVector(-100.f, 100.f, 0.f),
+		FVector(100.f, 100.f, 0.f),
+		FVector(100.f, -100.f, 0.f)
+	};
+	for (const FVector& Offset : Offsets)
+	{
+		FSHPontoon Sample;
+		Sample.Offset = Offset;
+		Samples.Add(Sample);
+		FlatHeights.Add(0.f);
+	}
+	const FRotator FlatTilt = USHBuoyancyComponent::CalculateWaveTilt(Samples, FlatHeights, 12.f);
+	TestTrue(TEXT("flat water leaves the raft level"), FMath::IsNearlyZero(FlatTilt.Pitch) && FMath::IsNearlyZero(FlatTilt.Roll));
+
+	TArray<float> SlopedHeights;
+	for (const FSHPontoon& Sample : Samples)
+	{
+		SlopedHeights.Add(Sample.Offset.X * 0.1f + Sample.Offset.Y * 0.2f);
+	}
+	const FRotator Tilt = USHBuoyancyComponent::CalculateWaveTilt(Samples, SlopedHeights, 30.f);
+	TestTrue(TEXT("wave slope produces pitch"), FMath::IsNearlyEqual(Tilt.Pitch, -FMath::RadiansToDegrees(FMath::Atan(0.1f)), 0.01f));
+	TestTrue(TEXT("wave slope produces roll"), FMath::IsNearlyEqual(Tilt.Roll, FMath::RadiansToDegrees(FMath::Atan(0.2f)), 0.01f));
+	const FRotator ClampedTilt = USHBuoyancyComponent::CalculateWaveTilt(Samples, SlopedHeights, 4.f);
+	TestTrue(TEXT("wave tilt is clamped"), FMath::IsNearlyEqual(ClampedTilt.Pitch, -4.f, 0.01f) && FMath::IsNearlyEqual(ClampedTilt.Roll, 4.f, 0.01f));
 	return true;
 }
 
