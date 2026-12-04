@@ -540,12 +540,126 @@ def build_pebbles(out, tex):
                               "Без коллизии, для PCG-раскидки.")
 
 
+# ---------------------------------------------------------------- driftwood
+
+
+def build_driftwood(out, tex):
+    """Sea-bleached log with a worn root plate, twisted grain grooves, checks and shipworm holes."""
+    from reef_real import keep_largest, skeleton_mesh
+    reset_scene()
+    rng = np.random.default_rng(71)
+    L = 2.8
+    n = 90
+    t = np.linspace(0, 1, n)
+    P = np.stack([t * L, 0.10 * np.sin(t * 2.6 + 0.4), 0.0 * t], 1)
+    R0 = 0.17 * (1 - 0.48 * t) + 0.10 * np.exp(-t * 18)
+    P[:, 2] = R0 * 0.82                                  # resting on the sand
+    branches = [(P, R0)]
+    tips = []
+    # root plate at x=0: worn root stubs spreading out and slightly down
+    for k in range(9):
+        a = k / 9 * math.tau + rng.normal(0, 0.35)
+        d = np.array([-rng.uniform(0.1, 0.7), math.cos(a), math.sin(a) * 0.75])
+        d /= np.linalg.norm(d)
+        Lr = rng.uniform(0.35, 0.95)
+        m = 18
+        pts = [P[0] + d * 0.05]
+        dd = d.copy()
+        for j in range(m - 1):
+            dd = dd + rng.normal(0, 0.28, 3) + np.array([0, 0, -0.06])
+            dd /= np.linalg.norm(dd)
+            pts.append(pts[-1] + dd * Lr / m)
+        pts = np.array(pts)
+        pts[:, 2] = np.maximum(pts[:, 2], 0.04)
+        s_ = np.linspace(0, 1, m)
+        rad = rng.uniform(0.07, 0.13) * (1 - 0.8 * s_) ** 1.3 + 0.012
+        branches.append((pts, rad))
+        tips.append((pts[-1], dd))
+    # broken branch stubs along the log
+    for tt, ang, ln in ((0.38, 1.2, 0.32), (0.6, -1.9, 0.22), (0.78, 2.6, 0.45)):
+        i = int(tt * (n - 1))
+        d = np.array([0.5, math.cos(ang), math.sin(ang) * 0.7 + 0.25])
+        d /= np.linalg.norm(d)
+        m = 10
+        s_ = np.linspace(0, 1, m)
+        pts = P[i] + np.outer(s_ * ln, d)
+        rad = R0[i] * (0.45 - 0.2 * s_)
+        branches.append((pts, rad))
+        tips.append((pts[-1], d))
+    tip_r = [0.012 for _ in tips]
+    o = skeleton_mesh(branches, tips, tip_r, sides=24)
+    apply_mod(o, "REMESH", mode="VOXEL", voxel_size=0.007, adaptivity=0.0)
+    keep_largest(o)
+    laplacian_smooth(o, 4, 0.5)
+    smart_uv(o, 55, 0.002)
+    apply_mod(o, "SUBSURF", levels=1, render_levels=1)
+    v = verts_of(o)
+    nrm = normals_of(o)
+    # grain: every branch has its own (length, angle) coordinates from parallel-transport frames;
+    # the ridge fields are cross-faded by a soft nearest-branch weight, so junctions have no seams
+    from hero_lib import frames
+    ridge = np.zeros(len(v))
+    fine = np.zeros(len(v))
+    g1 = np.zeros(len(v))
+    checks = np.zeros(len(v))
+    wsum = np.zeros(len(v))
+    for b, (pts, rad) in enumerate(branches):
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        sl = np.r_[0, np.cumsum(seg)]
+        ss = np.arange(0, sl[-1], 0.008)
+        rp = np.stack([np.interp(ss, sl, pts[:, k]) for k in range(3)], 1)
+        rr_ = np.interp(ss, sl, rad)
+        Tf, Nf, Bf = frames(rp)
+        dist, i = cKDTree(rp).query(v)
+        o_ = v - rp[i]
+        ang = np.arctan2((o_ * Bf[i]).sum(1), (o_ * Nf[i]).sum(1)) + ss[i] * 0.35 + b * 1.7
+        q = np.stack([ss[i] * 0.55, np.cos(ang), np.sin(ang)], 1) + b * 3.1
+        w = np.exp(-np.maximum(dist - rr_[i], 0) / 0.02) + 1e-12
+        rg = (1 - np.abs(value_noise3(q * np.array([1, 11, 11]), 1.0, 73 + b, 3))) ** 4
+        fn = value_noise3(q * np.array([6, 70, 70]), 1.0, 74 + b, 2)
+        gg = value_noise3(q * np.array([3, 4, 4]), 1.0, 72 + b, 2)
+        ck = smooth(0.88, 0.96, 1 - np.abs(value_noise3(q * np.array([1.2, 3, 3]), 1.0, 75 + b, 2)))
+        ridge += w * rg
+        fine += w * fn
+        g1 += w * gg
+        checks += w * ck
+        wsum += w
+    ridge /= wsum
+    fine /= wsum
+    g1 /= wsum
+    checks /= wsum
+    checks *= smooth(-0.1, 0.4, value_noise3(v, 1.5, 79))
+    holes_pts = poisson_on_surface(v[(v[:, 0] > 0.9) & (v[:, 0] < 2.2)], 0.05, 76)
+    holes_pts = holes_pts[rng.random(len(holes_pts)) < 0.35]
+    hd, _ = cKDTree(holes_pts).query(v)
+    holes = np.clip(1 - (hd / 0.0045) ** 2, 0, 1)
+    disp = ridge * 0.004 + fine * 0.0005 + g1 * 0.004 - checks * 0.014 - holes * 0.012
+    v += nrm * disp[:, None]
+    set_verts(o, v)
+    n1 = value_noise3(v, 2.0, 77)
+    col = mix((0.66, 0.64, 0.59), (0.52, 0.50, 0.45), 0.5 + 0.5 * n1)        # bleached silver-grey
+    col = mix(col, (0.48, 0.46, 0.42), (1 - ridge) * 0.3)                    # darker grain valleys
+    col = mix(col, (0.36, 0.26, 0.17), checks * 0.8)                          # warm wood in the checks
+    col = mix(col, (0.12, 0.10, 0.08), holes * 0.9)
+    sand = smooth(0.06, 0.0, v[:, 2]) + checks * smooth(0.12, 0.03, v[:, 2])
+    col = mix(col, (0.80, 0.70, 0.52), np.clip(sand, 0, 1) * 0.7)
+    algae = smooth(0.08, 0.02, v[:, 2]) * smooth(0.3, 0.7, value_noise3(v, 8, 78))
+    col = mix(col, (0.20, 0.24, 0.14), algae * 0.6)
+    rough = 0.85 + 0.1 * checks
+    finish(o, "driftwood", col, rough, micro=0.0004, micro_scale=900)
+    return export_asset("Driftwood_A", "Nature", out_root=out, tex=tex, collision="hull", material="M_Prop",
+                        nanite=True, ao_distance=0.15, uv="keep",
+                        notes="Выбеленное морем бревно ~2,8 м с обточенным корневищем: витые борозды волокон, "
+                              "продольные трещины, ходы корабельного червя, песок в щелях. Лежит на песке. Nanite.")
+
+
 BUILDERS = {
     "Starfish_A": build_starfish,
     "Shell_Cockle_A": build_cockle,
     "Shell_Spiral_A": build_spiral,
     "Coconut_A": build_coconut,
     "Pebbles_A": build_pebbles,
+    "Driftwood_A": build_driftwood,
 }
 
 

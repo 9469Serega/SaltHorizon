@@ -1,0 +1,294 @@
+"""Salt Horizon — realistic jungle-edge plants for UE5 (T24, replaces the T11 Banana_A).
+
+    python tools/blender/ue/jungle_real.py [--out SourceArt/Models] [--tex 2048] [names...]
+
+Wild banana built from its anatomy:
+- pseudostem of overlapping leaf sheaths (spiral sheath edges, blotches, dry fibrous sheaths
+  at the foot);
+- leaves: petiole, a raised midrib, oblong lamina with a V-fold, fine lateral pleats along the
+  veins, and wind tears along the veins that split the blade into drooping strips; browned
+  torn edges and margins; the youngest leaf still rolled, the oldest hanging dead;
+- a fruit bunch: peduncle arching down, hands of upward-curving angular fingers, and the
+  purple male bud.
+All parts are numpy meshes joined into one object; colour and roughness live in vertex
+attributes and are baked by ue_export.
+"""
+import argparse
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+
+from hero_lib import frames, reset_scene  # noqa: E402
+from reef_real import mix, set_colors, set_scalar, smart_uv, smooth, value_noise3, vcol_material  # noqa: E402
+from ue_export import export_asset  # noqa: E402
+
+UP = np.array([0.0, 0.0, 1.0])
+
+
+class Acc:
+    """Accumulates vertices, quads, per-vertex colour/roughness and per-face material index."""
+
+    def __init__(self):
+        self.v, self.f, self.c, self.r, self.m = [], [], [], [], []
+        self.n = 0
+
+    def grid(self, P, C, R, mat, wrap=False):
+        rows, cols = P.shape[:2]
+        idx = np.arange(rows * cols).reshape(rows, cols) + self.n
+        if wrap:
+            a, b = idx[:-1], np.roll(idx, -1, axis=1)[:-1]
+            c, d = np.roll(idx, -1, axis=1)[1:], idx[1:]
+        else:
+            a, b, c, d = idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]
+        q = np.stack([a, b, c, d], -1).reshape(-1, 4)
+        self.v.append(P.reshape(-1, 3))
+        self.c.append(np.asarray(C).reshape(-1, 3))
+        self.r.append(np.asarray(R).reshape(-1))
+        self.f.append(q)
+        self.m.append(np.full(len(q), mat))
+        self.n += rows * cols
+
+    def tube(self, pts, radii, colfn, rough, mat, sides=12, radial=None):
+        T, N, B = frames(pts)
+        ang = np.linspace(0, 2 * math.pi, sides, endpoint=False)
+        ca, sa = np.cos(ang), np.sin(ang)
+        rr = np.asarray(radii)[:, None] * (radial(ang) if radial is not None else 1.0)
+        P = pts[:, None, :] + rr[..., None] * (ca[None, :, None] * N[:, None, :] + sa[None, :, None] * B[:, None, :])
+        s = np.linspace(0, 1, len(pts))[:, None].repeat(sides, 1)
+        C = colfn(P.reshape(-1, 3), s.ravel())
+        self.grid(P, C, np.full(P.shape[:2], rough), mat, wrap=True)
+        # cap the far end with a fan collapsed to the tip point
+        tip = np.repeat(pts[-1:][None], sides, axis=1) + T[-1] * np.asarray(radii)[-1] * 0.5
+        self.grid(np.concatenate([P[-1:], tip], 0), np.asarray(C).reshape(P.shape)[-1:].repeat(2, 0), np.full((2, sides), rough), mat, wrap=True)
+
+    def build(self, name, mats):
+        V = np.concatenate(self.v)
+        F = np.concatenate(self.f)
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(V.tolist(), [], F.tolist())
+        me.update()
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        bpy.context.view_layer.objects.active = o
+        o.select_set(True)
+        for m in mats:
+            me.materials.append(m)
+        me.polygons.foreach_set("material_index", np.concatenate(self.m).astype(np.int32))
+        me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+        set_colors(o, np.concatenate(self.c))
+        set_scalar(o, np.concatenate(self.r), "Rough")
+        return o
+
+
+def curve(base, d0, length, droop, n, curl=0.0):
+    """Midrib path: starts along d0 and bends down progressively."""
+    pts = [np.asarray(base, float)]
+    d = np.asarray(d0, float) / np.linalg.norm(d0)
+    step = length / (n - 1)
+    for i in range(n - 1):
+        s = i / (n - 1)
+        d = d - UP * droop * step * (0.3 + 1.6 * s) - d * curl * step * s
+        d /= np.linalg.norm(d)
+        pts.append(pts[-1] + d * step)
+    return np.array(pts)
+
+
+def leaf(acc, rng, base, yaw, pitch, Ll, W, age, mat_leaf, mat_rib, seed):
+    """age: 0 fresh, 1 mature, 2 old yellowing, 3 dead hanging."""
+    d0 = np.array([math.sin(pitch) * math.cos(yaw), math.sin(pitch) * math.sin(yaw), math.cos(pitch)])
+    pet = 0.42 if age < 3 else 0.3
+    n = 260
+    droop = [0.35, 0.55, 0.8, 2.2][age] * rng.uniform(0.85, 1.2)
+    C = curve(base, d0, pet + Ll, droop, n)
+    sl = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
+    T, _, _ = frames(C)
+    side = np.cross(T, UP)
+    side[np.linalg.norm(side, axis=1) < 1e-4] = [1, 0, 0]
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    nrm = np.cross(side, T)
+    i0 = int(np.searchsorted(sl, pet))
+
+    green = {0: (0.30, 0.50, 0.14), 1: (0.19, 0.37, 0.09), 2: (0.45, 0.48, 0.15), 3: (0.36, 0.26, 0.15)}[age]
+    rib_c = {0: (0.62, 0.70, 0.36), 1: (0.55, 0.62, 0.30), 2: (0.66, 0.62, 0.30), 3: (0.48, 0.38, 0.22)}[age]
+
+    # petiole + midrib: thick, channelled, pale; protrudes under the blade
+    rr = np.interp(sl, [0, pet, pet + Ll], [0.026, 0.016, 0.003])
+    acc.tube(C - nrm * rr[:, None] * 0.45, rr, lambda P, s: mix(rib_c, (0.40, 0.42, 0.20), smooth(0.2, 0.0, s) * 0.5),
+             0.45, mat_rib, sides=10)
+
+    # lamina: strips between wind tears, per half
+    s_lam = (sl[i0:] - pet) / Ll
+    Cl, Sl, Nl, Tl = C[i0:], side[i0:], nrm[i0:], T[i0:]
+    ntear = {0: 0, 1: rng.integers(5, 11), 2: rng.integers(9, 16), 3: rng.integers(12, 20)}[age]
+    for sgn in (-1, 1):
+        cuts = np.sort(rng.uniform(0.08, 0.97, ntear)) if ntear else np.array([])
+        edges = np.r_[0.0, cuts, 1.0]
+        for k in range(len(edges) - 1):
+            a, b = edges[k], edges[k + 1]
+            gap = 0.0015 / Ll
+            ia = int(np.searchsorted(s_lam, a + (gap if k else 0)))
+            ib = int(np.searchsorted(s_lam, b - (gap if k < len(edges) - 2 else 0)))
+            if ib - ia < 2:
+                continue
+            rows = np.arange(ia, ib)
+            s = s_lam[rows]
+            cols = 22
+            u = np.linspace(0.025, 1.0, cols)
+            w = W * np.sin(np.pi * np.clip(s * 0.98 + 0.02, 0, 1)) ** 0.32 * (1 - s ** 10 * 0.7)
+            hw = w[:, None] * u[None, :]
+            extra = rng.uniform(0.0, 1.0) * (0.15 + 0.25 * age) if ntear else 0.0
+            fold = 0.05 + 0.04 * age
+            lift = hw * fold - (u[None, :] ** 2) * w[:, None] * (0.06 + 0.14 * age + extra)
+            # lateral veins run out from the midrib, sloping towards the tip
+            vein_phase = (s[:, None] * Ll + 0 * hw) / 0.0115
+            pleat = np.sin(vein_phase * 2 * np.pi)
+            lift = lift + pleat * 0.0018 * smooth(0.0, 0.15, u)[None, :]
+            # the strip is sheared so its torn edges follow the sloping lateral veins
+            s_eff = np.clip(s[:, None] + hw * 0.28 / Ll, 0, 1)
+            fi = np.interp(s_eff, s_lam, np.arange(len(s_lam)))
+            i_lo = np.floor(fi).astype(int).clip(0, len(s_lam) - 2)
+            ft = (fi - i_lo)[..., None]
+
+            def at(X):
+                return X[i_lo] * (1 - ft) + X[i_lo + 1] * ft
+            P = at(Cl) + at(Sl) * (sgn * hw)[..., None] + at(Nl) * lift[..., None]
+            P += at(Tl) * (u[None, :] ** 2 * extra * 0.05 * sgn)[..., None]
+            if age >= 2:                                   # old blades crumple and curl
+                cr = value_noise3(P.reshape(-1, 3), 9, seed + 900 + k, 2).reshape(P.shape[:2])
+                P += at(Nl) * (cr * 0.014 * (age - 1) * u[None, :])[..., None]
+            flat = P.reshape(-1, 3)
+            n1 = value_noise3(flat, 6, seed + k, 2).reshape(P.shape[:2])
+            n2 = value_noise3(flat, 40, seed + 50 + k, 2).reshape(P.shape[:2])
+            col = mix(green, (green[0] * 0.75, green[1] * 0.85, green[2] * 0.7), 0.5 + 0.5 * n1)
+            col = mix(col, (0.58, 0.66, 0.26), smooth(0.85, 1.0, 0.5 + 0.5 * pleat) * 0.25)       # light veins
+            col = mix(col, rib_c, smooth(0.07, 0.025, u)[None, :] * 0.8)
+            # browned margin and browned tear edges
+            dist_edge = np.minimum((s[:, None] - a) * Ll, (b - s[:, None]) * Ll)
+            tear_edge = smooth(0.012, 0.0, dist_edge) * (ntear > 0)
+            margin = smooth(0.96, 1.0, u)[None, :] + tear_edge * smooth(0.3, 0.8, u)[None, :]
+            dry = np.clip(margin, 0, 1) * (0.6 + 0.3 * age) + smooth(0.55, 0.8, n2) * 0.25 * age
+            col = mix(col, (0.52, 0.40, 0.22), np.clip(dry, 0, 1))
+            if age >= 2:
+                col = mix(col, (0.62, 0.52, 0.24), smooth(0.4, 1.0, u)[None, :] * 0.4 * (age - 1))
+            rough = np.full(P.shape[:2], 0.45 + 0.15 * age) + np.clip(dry, 0, 1) * 0.3
+            acc.grid(P, col, rough, mat_leaf)
+
+
+def rolled_leaf(acc, base, L, mat_leaf):
+    """The newest leaf, still rolled into a pale green spike."""
+    pts = curve(base, (0.05, 0.02, 1.0), L, 0.02, 60)
+    rr = 0.03 * (1 - np.linspace(0, 1, 60) ** 1.5) + 0.002
+    acc.tube(pts, rr, lambda P, s: mix((0.44, 0.60, 0.22), (0.58, 0.70, 0.30), s), 0.4, mat_leaf, sides=10,
+             radial=lambda a: 1 + 0.08 * np.maximum(0, np.sin(a * 1 + 0.5)) ** 8)
+
+
+def pseudostem(acc, rng, H, mat):
+    rows, cols = 200, 72
+    z = np.linspace(0, H, rows)
+    a = np.linspace(0, 2 * math.pi, cols, endpoint=False)
+    Z, A = np.meshgrid(z, a, indexing="ij")
+    r0 = 0.15 * (1 - 0.42 * Z / H) + 0.05 * np.exp(-Z / 0.18)
+    # overlapping sheaths: each sheath edge is a step that spirals up the stem
+    ph = (A / (2 * math.pi) * 3 + Z * 0.9) % 1.0
+    step = 0.010 * ph ** 1.5 - 0.004 * smooth(0.97, 1.0, ph)
+    R = r0 + step
+    lean = np.stack([0.03 * np.sin(Z * 1.3), 0.02 * np.cos(Z * 0.9)], -1)
+    P = np.stack([R * np.cos(A) + lean[..., 0], R * np.sin(A) + lean[..., 1], Z], -1)
+    flat = P.reshape(-1, 3)
+    n1 = value_noise3(flat, 5, 301, 3).reshape(Z.shape)
+    n2 = value_noise3(flat * np.array([1, 1, 0.25]), 18, 302, 2).reshape(Z.shape)
+    col = mix((0.36, 0.46, 0.20), (0.28, 0.40, 0.16), 0.5 + 0.5 * n1)
+    col = mix(col, (0.30, 0.16, 0.14), smooth(0.35, 0.6, n2) * 0.65)                 # maroon blotches
+    col = mix(col, (0.55, 0.60, 0.40), smooth(0.85, 1.0, ph) * 0.4)                  # pale sheath edges
+    dryz = smooth(0.9, 0.2, Z) * smooth(-0.2, 0.3, value_noise3(flat, 3, 303).reshape(Z.shape))
+    col = mix(col, (0.45, 0.33, 0.20), dryz * 0.9)                                    # dry fibrous sheaths
+    fib = value_noise3(flat * np.array([1, 1, 0.08]), 90, 304, 1).reshape(Z.shape)
+    P[..., :2] *= (1 + dryz * 0.04 * fib)[..., None]
+    rough = 0.55 + 0.35 * dryz
+    acc.grid(P, col, rough, mat, wrap=True)
+
+
+def bunch(acc, rng, top, yaw, mat_fruit, mat_rib):
+    d0 = np.array([math.cos(yaw) * 0.8, math.sin(yaw) * 0.8, 0.5])
+    ped = curve(top, d0, 1.15, 2.4, 70)
+    acc.tube(ped, np.full(len(ped), 0.022), lambda P, s: mix((0.40, 0.48, 0.22), (0.35, 0.30, 0.18), s), 0.5, mat_rib,
+             sides=10)
+    T, N, B = frames(ped)
+    hands = 5
+    for h in range(hands):
+        i = int(18 + h * 6)
+        c = ped[i]
+        fingers = 12 - h
+        for f in range(fingers):
+            ang = (f / fingers - 0.5) * 2.2 + rng.normal(0, 0.05)
+            radial = N[i] * math.cos(ang) + B[i] * math.sin(ang)
+            fd = radial * 0.65 + UP * 0.75
+            fp = curve(c + radial * 0.03, fd, 0.17 - 0.012 * h, -2.0, 14)          # fingers curve upward
+            s = np.linspace(0, 1, 14)
+            rr = 0.019 * np.sin(np.pi * np.clip(s * 0.9 + 0.08, 0, 1)) ** 0.5 + 0.003
+            acc.tube(fp, rr, lambda P, s: mix((0.30, 0.46, 0.14), (0.22, 0.20, 0.12), smooth(0.9, 1.0, s)), 0.35,
+                     mat_fruit, sides=10, radial=lambda a: 1 + 0.07 * np.cos(a * 5) ** 2)
+    # male bud: tight purple bracts
+    i = len(ped) - 1
+    bud = ped[-1] + T[-1] * np.linspace(0, 0.24, 24)[:, None]
+    s = np.linspace(0, 1, 24)
+    rr = 0.07 * np.sin(np.pi * np.clip(s * 0.95 + 0.05, 0, 1)) ** 0.7 * (1 - 0.4 * s) + 0.002
+    acc.tube(bud, rr, lambda P, s: mix((0.36, 0.10, 0.14), (0.24, 0.06, 0.10), smooth(0.3, 0.8, s)), 0.3, mat_fruit,
+             sides=18, radial=lambda a: 1 + 0.06 * np.abs(np.sin(a * 2.5)))
+
+
+def build_banana(out, tex):
+    reset_scene()
+    rng = np.random.default_rng(91)
+    mats = [vcol_material("banana_stem", micro=0.0003, micro_scale=600),
+            vcol_material("banana_leaf", micro=0.00015, micro_scale=1500),
+            vcol_material("banana_rib", micro=0.0002, micro_scale=900),
+            vcol_material("banana_fruit", micro=0.0001, micro_scale=1500)]
+    acc = Acc()
+    H = 2.05
+    pseudostem(acc, rng, H, 0)
+    top = np.array([0.0, 0.0, H - 0.02])
+    n_leaves = 10
+    golden = math.radians(137.5)
+    for k in range(n_leaves):
+        frac = k / (n_leaves - 1)                       # 0 oldest .. 1 youngest
+        age = 3 if k < 2 else (2 if k < 4 else (1 if frac < 0.85 else 0))
+        yaw = k * golden + rng.normal(0, 0.1)
+        pitch = math.radians([150, 135][k] if k < 2 else 82 - 50 * frac + rng.normal(0, 6))
+        Ll = rng.uniform(1.6, 2.1) * (0.8 if age == 3 else 1.0)
+        W = rng.uniform(0.27, 0.33)
+        base = top + np.array([math.cos(yaw), math.sin(yaw), 0]) * 0.05 - UP * (0.12 * (1 - frac))
+        leaf(acc, rng, base, yaw, pitch, Ll, W, age, 1, 2, 400 + k * 97)
+    rolled_leaf(acc, top, 0.9, 1)
+    bunch(acc, rng, top - UP * 0.1, rng.uniform(0, 2 * math.pi), 3, 2)
+    o = acc.build("banana", mats)
+    smart_uv(o, 60, 0.002)
+    return export_asset("Banana_A", "Nature", out_root=out, tex=tex, two_sided=True, foliage=True,
+                        collision="bands:banana_stem:2", material="M_Foliage", nanite=True, ao_distance=0.25, uv="keep",
+                        notes="Дикий банан ~3 м: ложный стебель из влагалищ листьев с бордовыми пятнами, 10 листьев "
+                              "с жилками и рваными ветром полосами, свернутый молодой лист, 2 сухих висячих листа, "
+                              "гроздь из 5 кистей и фиолетовый бутон. Коллизия только по стеблю. Двусторонний, "
+                              "Two Sided Foliage; ветер — WPO сильнее на листьях.")
+
+
+BUILDERS = {
+    "Banana_A": build_banana,
+}
+
+
+def main(argv):
+    p = argparse.ArgumentParser()
+    p.add_argument("names", nargs="*")
+    p.add_argument("--out", default="SourceArt/Models")
+    p.add_argument("--tex", type=int, default=2048)
+    a = p.parse_args(argv)
+    for n in a.names or list(BUILDERS):
+        BUILDERS[n](a.out, a.tex)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
