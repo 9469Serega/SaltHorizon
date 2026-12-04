@@ -1,0 +1,29 @@
+{
+  "name": "Debris_barrel",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    63.7,
+    41.8,
+    46.2
+  ],
+  "triangles": 213664,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_barrel_BC.png (sRGB)",
+    "N": "T_Debris_barrel_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_barrel_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Пластиковая бочка ~60 л (синий ПНД), плавает на боку: два обруча жёсткости, закатанные бортики, две пробки на крышке, вмятины и царапины, выгоревший верх. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}

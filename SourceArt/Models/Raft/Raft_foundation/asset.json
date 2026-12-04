@@ -1,0 +1,29 @@
+{
+  "name": "Raft_foundation",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    202.4,
+    203.7,
+    43.9
+  ],
+  "triangles": 426880,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_foundation_BC.png (sRGB)",
+    "N": "T_Raft_foundation_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_foundation_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Основание плота 2×2 м (клетка ASHRaft): 6 брёвен с корой Ø30 см, 2 поперечины, привязанные двухпрядной верёвкой на каждом пересечении, настил из колотых досок с деревянными нагелями. Начало — центр клетки, верх настила Z=0, низ −45 см; ниже ватерлинии (−18 см) брёвна мокрые с водорослями. Имя детали: foundation."
+}

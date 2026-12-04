@@ -409,6 +409,16 @@ def make_collision(o, mode, sm_name):
             if h:
                 out.append(h)
         return out
+    if mode.startswith("boxes:"):
+        # explicit boxes in metres: "x0,y0,z0,x1,y1,z1;..." (e.g. a wall with a doorway)
+        out = []
+        for b, spec in enumerate(mode[6:].split(";")):
+            x0, y0, z0, x1, y1, z1 = map(float, spec.split(","))
+            pts = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+            h = _hull_object(pts, f"UCX_{sm_name}_{b:02d}")
+            if h:
+                out.append(h)
+        return out
     raise ValueError(mode)
 
 

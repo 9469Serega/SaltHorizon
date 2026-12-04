@@ -1,0 +1,29 @@
+{
+  "name": "Raft_wall",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    202.2,
+    18.0,
+    301.1
+  ],
+  "triangles": 325308,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_wall_BC.png (sRGB)",
+    "N": "T_Raft_wall_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_wall_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Стена плота: два угловых столба, колотые доски вертикально, две обвязки на верёвке, верхний брус. 200×300 см. Ребро клетки: начало — середина стороны на уровне палубы, деталь идёт вдоль X (200 см), толщина по Y. Имя детали: wall."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Raft_wall_window",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    201.9,
+    18.0,
+    300.9
+  ],
+  "triangles": 358448,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_wall_window_BC.png (sRGB)",
+    "N": "T_Raft_wall_window_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_wall_window_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Стена с окном 70×70 см (рама, перекрестье из жердей). Ребро клетки: начало — середина стороны на уровне палубы, деталь идёт вдоль X (200 см), толщина по Y. Имя детали: wall_window."
+}
