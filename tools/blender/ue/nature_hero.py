@@ -133,7 +133,7 @@ def _frond(mb, rng, base, yaw, pitch, length, age, M):
 
     T, N, B = frames(pts)
     leaf_mat = M["leaf"][min(age, 3)]
-    pairs = int(58 + 14 * rng.random())
+    pairs = int(96 + 18 * rng.random())
     s0, s1 = 0.2, 0.985
     dist = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
     for j in range(pairs):
@@ -157,21 +157,21 @@ def _frond(mb, rng, base, yaw, pitch, length, age, M):
             L *= 0.35 + 0.4 * rng.random()             # torn leaflet
         if age >= 1 and rng.random() < 0.04:
             continue                                     # missing leaflet
-        W = 0.026 + 0.022 * math.sin(math.pi * u)
+        W = 0.013 + 0.011 * math.sin(math.pi * u) ** 0.7
         for sgn in (-1, 1):
-            a = math.radians(52 + 10 * rng.random())
-            vlift = math.radians((14 if age == 0 else -12 - 10 * age) + 10 * rng.random())
+            a = math.radians(58 + 12 * rng.random())
+            vlift = math.radians((10 if age == 0 else -18 - 12 * age) + 14 * rng.random())
             e = t_ * math.cos(a) + side * sgn * math.sin(a)
             e = e * math.cos(vlift) + nrm * math.sin(vlift)
             e /= np.linalg.norm(e)
             _leaflet(mb, rng, p + side * sgn * 0.006, e, nrm, sgn, L, W, age, leaf_mat)
 
 
-def _leaflet(mb, rng, p0, e, nrm, sgn, L, W, age, mat, segs=7):
+def _leaflet(mb, rng, p0, e, nrm, sgn, L, W, age, mat, segs=11):
     up = np.array([0.0, 0.0, 1.0])
     pts, dirs = [p0], [e]
     d = e.copy()
-    g = (0.9 + 0.5 * rng.random()) * (1 + 0.6 * age)
+    g = (1.1 + 0.7 * rng.random()) * (1 + 0.6 * age)
     for i in range(segs):
         s = (i + 1) / segs
         d = d - up * g * 0.12 * s
@@ -235,7 +235,7 @@ def build_palm(variant, out, tex):
     P = _trunk_curve(rng, H, lean, yaw)
     n = len(P)
     t = np.linspace(0, 1, n)
-    r_base, r_mid, r_top = 0.21, 0.155, 0.13
+    r_base, r_mid, r_top = 0.26, 0.17, 0.14
     radii = r_top + (r_mid - r_top) * (1 - t) + (r_base - r_mid) * np.exp(-t * H / 0.9)
     seed = float(variant * 13.1)
 
@@ -264,7 +264,7 @@ def build_palm(variant, out, tex):
     for k in range(count):
         frac = k / (count - 1)
         age = 0 if frac > 0.85 else (1 if frac > 0.3 else 2)
-        if k < 3:
+        if k < 5:
             age = 3
         pitch = math.radians(22 + (1 - frac) * 62 + rng.random() * 10) if age < 3 else math.radians(150 + rng.random() * 18)
         yawk = k * GOLDEN + rng.random() * 0.2
