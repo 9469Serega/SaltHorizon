@@ -1,0 +1,26 @@
+{
+  "name": "Coral_Brain_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    73.7,
+    74.9,
+    29.7
+  ],
+  "triangles": 81920,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_Coral_Brain_A_BC.png (sRGB)",
+    "N": "T_Coral_Brain_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Coral_Brain_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Мозговой коралл ~0,7 м, извилины геометрией и картой высот."
+}

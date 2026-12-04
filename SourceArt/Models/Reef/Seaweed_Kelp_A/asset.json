@@ -1,0 +1,26 @@
+{
+  "name": "Seaweed_Kelp_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    36.5,
+    28.0,
+    175.2
+  ],
+  "triangles": 3744,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 1024,
+  "textures": {
+    "BC": "T_Seaweed_Kelp_A_BC.png (sRGB)",
+    "N": "T_Seaweed_Kelp_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Seaweed_Kelp_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Пучок ламинарии 1–1,9 м, 12 лент. Двусторонний; течение — WPO по высоте."
+}

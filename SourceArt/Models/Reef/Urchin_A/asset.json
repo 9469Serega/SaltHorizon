@@ -1,0 +1,26 @@
+{
+  "name": "Urchin_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    32.0,
+    33.4,
+    19.6
+  ],
+  "triangles": 4992,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "textures": {
+    "BC": "T_Urchin_A_BC.png (sRGB)",
+    "N": "T_Urchin_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Urchin_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Морской ёж ~0,3 м с иглами. Колется (зона урона ~0,2 м) — как в Godot-версии."
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Fern_A",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    143.7,
+    140.4,
+    21.0
+  ],
+  "triangles": 15774,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_Fern_A_BC.png (sRGB)",
+    "N": "T_Fern_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Fern_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Папоротник ~1,3 м в обхвате. Подлесок джунглей и тень пальм."
+}
