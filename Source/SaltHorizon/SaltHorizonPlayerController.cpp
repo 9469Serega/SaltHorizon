@@ -132,6 +132,7 @@ void ASaltHorizonPlayerController::ServerRequestSave_Implementation(const FStrin
 	if (SaveSubsystem)
 	{
 		SaveSubsystem->SavePlayers(this, SlotName);
+		SaveSubsystem->SaveRafts(this, SlotName);
 	}
 }
 
@@ -147,6 +148,7 @@ void ASaltHorizonPlayerController::ServerRequestLoad_Implementation(const FStrin
 	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
 	if (SaveSubsystem)
 	{
+		SaveSubsystem->LoadRafts(this, SlotName);
 		SaveSubsystem->LoadPlayer(this, SlotName);
 	}
 }

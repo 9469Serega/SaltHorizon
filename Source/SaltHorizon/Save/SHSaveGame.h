@@ -1,11 +1,13 @@
-// Salt Horizon — versioned save records for persistent player state.
+// Salt Horizon — versioned save records for persistent player and raft state.
 
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Building/SHRaft.h"
 #include "GameFramework/SaveGame.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Survival/SHSurvivalComponent.h"
+#include "UObject/SoftObjectPath.h"
 #include "SHSaveGame.generated.h"
 
 USTRUCT(BlueprintType)
@@ -26,6 +28,27 @@ struct SALTHORIZON_API FSHSavedPlayerRecord
 	int32 SelectedSlot = 0;
 };
 
+USTRUCT(BlueprintType)
+struct SALTHORIZON_API FSHSavedRaftRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FSoftClassPath RaftClass;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FTransform Transform = FTransform::Identity;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FVector Drift = FVector(20.f, 8.f, 0.f);
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float DeckAboveWater = 18.f;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	TArray<FSHRaftPiece> Pieces;
+};
+
 UCLASS(BlueprintType)
 class SALTHORIZON_API USHSaveGame : public USaveGame
 {
@@ -33,8 +56,14 @@ class SALTHORIZON_API USHSaveGame : public USaveGame
 
 public:
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
-	int32 SaveVersion = 1;
+	int32 SaveVersion = 2;
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedPlayerRecord> Players;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	bool bHasRaftData = false;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	TArray<FSHSavedRaftRecord> Rafts;
 };
