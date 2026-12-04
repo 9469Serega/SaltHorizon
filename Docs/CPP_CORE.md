@@ -11,6 +11,7 @@
 | `USHInventoryComponent` | `Inventory/SHInventoryComponent.h` | 36 ячеек, первые 9 — хотбар. Стаки из `DT_Items` (`MaxStack`). Перетаскивание, деление, выбор слота; предмет в руке виден всем |
 | `ISHInteractable`, `USHInteractionComponent` | `Interaction/` | Интерфейс «можно использовать на E» (подсказка, проверка, действие). Компонент 10 раз в секунду смотрит из камеры (2,5 м), подсказка — `OnFocusChanged`, действие проверяет сервер |
 | Тесты | `Tests/SHCoreTests.cpp` | `SaltHorizon.Survival.*`, `SaltHorizon.Inventory.*` |
+| Сохранения | Save/SHSaveGame.h, Save/SHPlayerSaveSubsystem.h | Версионированное серверное сохранение по имени PlayerState: витальные показатели, инвентарь и выбранный слот хотбара |
 
 ## Настройка в редакторе (Antigravity)
 
@@ -129,3 +130,10 @@
 6. Наведись на деталь с флагом `door` и нажми E: проход открывается/закрывается. `OnRaftChanged` и `OnBuildableChanged` доступны BP для визуальной анимации.
 7. Инструменты с `Damage > 0` повреждают выбранную деталь на сервере. Проверь, что при нуле здоровья деталь исчезает и её состояние видят подключённые игроки.
 8. Тесты: `SaltHorizon.Building.RaftRules`, `SaltHorizon.Building.BuildFlagsAndHealth`, `SaltHorizon.World.BuoyancyWaveTilt` (плюс прежние 10 T21). Antigravity: собрать ветку, запустить `Automation RunTests SaltHorizon`, проверить дверь, лестницу и свободную постройку в listen server на двух окнах.
+## Сохранения персонажей (T32)
+
+1. Новые BP создавать не нужно. В `BP_FirstPersonPlayerController` назначь родителя `ASaltHorizonPlayerController`; в BP класса этот серверный RPC уже доступен.
+2. Кнопку «Сохранить» из `WBP_PauseMenu` привяжи к `ServerRequestSave` с именем слота (например, `world1`). Сервер сохраняет всех подключённых игроков по `PlayerState.GetPlayerName()`.
+3. После появления pawn на клиенте вызови `ServerRequestLoad` с тем же слотом. RPC выполняется на сервере и восстанавливает витальные показатели, ячейки инвентаря и выбранный слот; неизвестные предметы из назначенного `DT_Items` пропускаются, количество стаков ограничивается `MaxStack`.
+4. Передай имя слота без расширения. Правила удаляют небезопасные символы, ограничивают длину 32 знаками и используют world1, если имя пустое.
+5. Новые Input Action не нужны. Проверь одиночный режим и listen server; автотест чистых правил — `SaltHorizon.Save.PlayerRules`.

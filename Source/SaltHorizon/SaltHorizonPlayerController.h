@@ -24,6 +24,14 @@ public:
 	/** Constructor */
 	ASaltHorizonPlayerController();
 
+	/** Owning client requests a server save of all connected player records. */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Salt Horizon|Save")
+	void ServerRequestSave(const FString& SlotName);
+
+	/** Owning client requests the server to load this player's record after possession. */
+	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Salt Horizon|Save")
+	void ServerRequestLoad(const FString& SlotName);
+
 protected:
 
 	/** Input Mapping Contexts */

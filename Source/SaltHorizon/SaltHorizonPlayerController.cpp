@@ -7,7 +7,10 @@
 #include "InputMappingContext.h"
 #include "SaltHorizonCameraManager.h"
 #include "Blueprint/UserWidget.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "SaltHorizon.h"
+#include "Save/SHPlayerSaveSubsystem.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 ASaltHorizonPlayerController::ASaltHorizonPlayerController()
@@ -73,4 +76,36 @@ bool ASaltHorizonPlayerController::ShouldUseTouchControls() const
 {
 	// are we on a mobile platform? Should we force touch?
 	return SVirtualJoystick::ShouldDisplayTouchInterface() || bForceTouchControls;
+}
+
+void ASaltHorizonPlayerController::ServerRequestSave_Implementation(const FString& SlotName)
+{
+	if (!HasAuthority() || SlotName.Len() > 64)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
+	if (SaveSubsystem)
+	{
+		SaveSubsystem->SavePlayers(this, SlotName);
+	}
+}
+
+void ASaltHorizonPlayerController::ServerRequestLoad_Implementation(const FString& SlotName)
+{
+	if (!HasAuthority() || SlotName.Len() > 64)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
+	if (SaveSubsystem)
+	{
+		SaveSubsystem->LoadPlayer(this, SlotName);
+	}
 }
