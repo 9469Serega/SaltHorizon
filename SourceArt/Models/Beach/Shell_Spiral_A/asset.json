@@ -1,0 +1,26 @@
+{
+  "name": "Shell_Spiral_A",
+  "type": "static",
+  "category": "Beach",
+  "size_cm": [
+    21.1,
+    19.4,
+    18.1
+  ],
+  "triangles": 15360,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 512,
+  "textures": {
+    "BC": "T_Shell_Spiral_A_BC.png (sRGB)",
+    "N": "T_Shell_Spiral_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Shell_Spiral_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Спиральная раковина ~11 см. Пляж и мелководье."
+}

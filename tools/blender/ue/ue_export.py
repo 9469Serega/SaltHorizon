@@ -500,6 +500,10 @@ def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=Fa
     o = join_meshes(objs, sm)
     if origin == "bottom":
         put_origin_bottom_centre(o)
+    elif origin == "centre":
+        mn, mx = bounds(o)
+        o.data.transform(Matrix.Translation(-Vector(((mn + mx) / 2).tolist())))
+        o.location = (0, 0, 0)
     ucx = make_collision(o, collision, sm)
     for h in ucx:
         h.hide_render = True  # hulls must not occlude the AO bake
