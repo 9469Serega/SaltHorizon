@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    209.6,
-    185.7,
-    165.9
+    215.1,
+    195.4,
+    187.9
   ],
-  "triangles": 81920,
+  "triangles": 327680,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
@@ -15,6 +15,9 @@
   "collision": "UCX x1",
   "material": "M_Prop",
   "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_RockCoastal_B_BC.png (sRGB)",
     "N": "T_RockCoastal_B_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Прибрежный камень: тёмная мокрая полоса снизу, усоногие, лишайник сверху. Ставить с утоплением 10–20 см в песок. Nanite."
+  "notes": "Поднятый рифовый известняк: острые карровые ямы и гребни, борозды от дождя, волноприбойная ниша у основания, мокрая полоса с водорослями, усоногие, лишайники. Утопить в песок на 10–20 см. Nanite."
 }

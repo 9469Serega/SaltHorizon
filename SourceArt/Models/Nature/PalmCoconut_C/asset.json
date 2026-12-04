@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    803.4,
-    807.4,
-    1264.9
+    862.0,
+    864.4,
+    1306.5
   ],
-  "triangles": 156142,
+  "triangles": 309414,
   "nanite": true,
   "foliage": true,
   "two_sided": true,
@@ -15,6 +15,9 @@
   "collision": "UCX x4",
   "material": "M_Foliage",
   "texture_size": 2048,
+  "material_slots": [
+    "M_Foliage"
+  ],
   "textures": {
     "BC": "T_PalmCoconut_C_BC.png (sRGB)",
     "N": "T_PalmCoconut_C_N.png (Normalmap, DirectX)",
