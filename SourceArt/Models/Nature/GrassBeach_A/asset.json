@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    58.7,
-    67.1,
-    60.6
+    75.7,
+    82.2,
+    78.4
   ],
-  "triangles": 1472,
+  "triangles": 34200,
   "nanite": true,
   "foliage": true,
   "two_sided": true,
@@ -15,6 +15,9 @@
   "collision": "none",
   "material": "M_Foliage",
   "texture_size": 1024,
+  "material_slots": [
+    "M_Foliage"
+  ],
   "textures": {
     "BC": "T_GrassBeach_A_BC.png (sRGB)",
     "N": "T_GrassBeach_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Пучок жёсткой пляжной травы ~0,6 м, 46 травинок-геометрией. Двусторонний, ветер по высоте (как у пальмовых листьев). Для PCG по краю пляжа."
+  "notes": "Пучок жёсткой приморской травы ~0,6 м: 110 сложенных вдоль, сужающихся травинок с сухими кончиками, сухие травинки, 6 колосков. Двусторонний, ветер по высоте. Для PCG по краю пляжа."
 }

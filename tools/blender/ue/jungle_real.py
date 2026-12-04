@@ -452,10 +452,163 @@ def build_fern(out, tex):
                               "молодых листьев, старые бурые вайи. Двусторонний, без коллизии, ветер — WPO по длине вай.")
 
 
+# ---------------------------------------------------------------- coastal shrub
+
+
+def build_bush(out, tex):
+    """Coastal shrub ~1.4 m: grey zig-zag branches, round leathery red-veined leaves, berry racemes."""
+    from reef_real import grow
+    reset_scene()
+    rng = np.random.default_rng(97)
+    mats = [vcol_material("bush_wood", micro=0.0003, micro_scale=800),
+            vcol_material("bush_leaf", micro=0.0001, micro_scale=2500)]
+    acc = Acc()
+    roots = []
+    for k in range(8):
+        a = k / 8 * 2 * math.pi + rng.normal(0, 0.3)
+        roots.append(((math.cos(a) * 0.04, math.sin(a) * 0.04, 0.0), (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.9),
+                      rng.uniform(0.9, 1.4)))
+
+    def rad(depth, s):
+        return (0.030 if depth == 0 else 0.016 / depth) * (1 - 0.7 * s) + 0.003
+
+    branches, tips = grow(98, roots, step=0.05, max_len=1.4, branch_p=0.22, branch_ang=42, up_bias=0.05,
+                          out_bias=0.08, wobble=0.22, radius_fn=rad, min_z=0.0, max_tips=160)
+    for pts, rr in branches:
+        acc.tube(pts, rr, lambda P_, s_: mix((0.50, 0.48, 0.44), (0.36, 0.30, 0.24), smooth(0.4, 1.0, s_)) *
+                 (0.85 + 0.15 * value_noise3(P_, 30, 99)[:, None]), 0.8, 0, sides=8)
+    # leaves on the outer half of every branch
+    n_leaf = 0
+    for b, (pts, rr) in enumerate(branches):
+        seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+        sl = np.r_[0, np.cumsum(seg)]
+        Lb = sl[-1]
+        for t in np.arange(Lb * 0.35, Lb, 0.045):
+            i = min(int(np.searchsorted(sl, t)), len(pts) - 2)
+            tg = pts[i + 1] - pts[i]
+            tg /= np.linalg.norm(tg)
+            ang = n_leaf * 2.4
+            perp = np.cross(tg, rng.normal(0, 1, 3))
+            perp /= np.linalg.norm(perp)
+            out_ = perp * 0.7 + tg * 0.4 + UP * 0.3
+            out_ /= np.linalg.norm(out_)
+            base = pts[i] + out_ * 0.025                                  # short petiole
+            size = rng.uniform(0.07, 0.11) * (0.8 + 0.4 * (t / Lb))
+            age = rng.choice([0, 1, 2], p=[0.15, 0.75, 0.10])
+            rows, cols = 24, 19
+            S, U = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-1, 1, cols), indexing="ij")
+            w = size * (np.sqrt(np.clip(1 - (2 * S - 1) ** 2, 0, 1)) * 0.92 + 0.12 * np.exp(-S / 0.08))
+            fwd = out_ - UP * 0.3
+            fwd /= np.linalg.norm(fwd)
+            nr = UP - fwd * np.dot(UP, fwd) + rng.normal(0, 0.25, 3)
+            nr -= fwd * np.dot(nr, fwd)
+            nr /= np.linalg.norm(nr)
+            side = np.cross(nr, fwd)
+            x = S * size * 1.9
+            y = U * w
+            z = (U ** 2) * w * 0.18 - (S ** 2) * size * 0.25
+            z += value_noise3(np.stack([x, y, np.full_like(x, n_leaf)], -1).reshape(-1, 3), 40, 600 + n_leaf, 1).reshape(S.shape) * 0.003 * np.abs(U)
+            P = base + fwd * x[..., None] + side * y[..., None] + nr * z[..., None]
+            th = np.arctan2(y, x - size * 0.95)
+            vein = smooth(0.93, 1.0, np.abs(np.cos(th * 4.5))) * smooth(0.2, 0.6, np.hypot(x - size * 0.95, y) / size)
+            rib = smooth(0.035, 0.0, np.abs(U))
+            g = [(0.34, 0.54, 0.18), (0.21, 0.37, 0.12), (0.55, 0.26, 0.13)][age]
+            col = mix(g, (g[0] * 0.8, g[1] * 0.85, g[2] * 0.8), 0.5 + 0.5 * value_noise3(P.reshape(-1, 3), 25, 700 + n_leaf).reshape(S.shape))
+            col = mix(col, (0.58, 0.28, 0.20), np.clip(rib * 0.8 + vein * 0.3, 0, 1) * 0.7)
+            col = mix(col, (0.45, 0.35, 0.18), smooth(0.9, 1.0, np.abs(U)) * 0.3)
+            acc.grid(P, col, np.full(S.shape, 0.28 if age < 2 else 0.45), 1)
+            n_leaf += 1
+    # berry racemes hanging from a few tips
+    for k, (tp, d) in enumerate(tips[:: max(1, len(tips) // 7)]):
+        ax = curve(tp, d * 0.3 - UP, 0.14, 0.0, 24)
+        acc.tube(ax, np.full(24, 0.0018), lambda P_, s_: np.tile([0.30, 0.36, 0.16], (len(P_), 1)), 0.6, 0, sides=5)
+        for j in range(3, 24, 2):
+            c = ax[j] + rng.normal(0, 0.004, 3)
+            e = np.linspace(-1, 1, 7)
+            pts = c + np.outer(e * 0.006, [0.2, 0.1, 1.0])
+            r_ = 0.006 * np.sqrt(np.clip(1 - e ** 2, 0.02, 1))
+            ripe = j / 24
+            acc.tube(pts, r_, lambda P_, s_, ripe=ripe: np.tile(mix((0.45, 0.55, 0.20), (0.35, 0.10, 0.25), ripe), (len(P_), 1)),
+                     0.25, 1, sides=8)
+    o = acc.build("bush", mats)
+    smart_uv(o, 66, 0.002)
+    return export_asset("BushBeach_A", "Nature", out_root=out, tex=tex, two_sided=True, foliage=True, collision="none",
+                        material="M_Foliage", nanite=True, ao_distance=0.12, uv="keep",
+                        notes="Приморский куст ~1,4 м (вымышленный вид): серые извилистые ветви, круглые кожистые листья "
+                              "с красными жилками, часть листьев краснеет, кисти ягод от зелёных до лиловых. Без "
+                              "коллизии: сквозь него проходят. Двусторонний.")
+
+
+# ---------------------------------------------------------------- beach grass
+
+
+def build_grass(out, tex):
+    """Tuft of tough coastal grass ~0.6 m: folded tapering blades, dry tips and dead blades, seed spikes."""
+    reset_scene()
+    rng = np.random.default_rng(99)
+    mats = [vcol_material("grass", micro=0.00008, micro_scale=3000)]
+    acc = Acc()
+    for k in range(110):
+        a = rng.uniform(0, 2 * math.pi)
+        r0 = 0.045 * math.sqrt(rng.random())
+        base = np.array([math.cos(a) * r0, math.sin(a) * r0, 0.0])
+        dead = rng.random() < 0.18
+        tilt = rng.uniform(0.1, 0.55) + (0.4 if dead else 0)
+        d0 = np.array([math.cos(a) * tilt, math.sin(a) * tilt, 1.0])
+        L = rng.uniform(0.3, 0.65) * (0.7 if dead else 1)
+        C = curve(base, d0, L, rng.uniform(0.6, 2.2) * (1.8 if dead else 1), 28)
+        T, _, _ = frames(C)
+        side = np.cross(T, UP)
+        side[np.linalg.norm(side, axis=1) < 1e-4] = [1, 0, 0]
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        # slight twist along the blade
+        tw = np.linspace(0, rng.normal(0, 0.8), len(C))[:, None]
+        nrm = np.cross(side, T)
+        side, nrm = side * np.cos(tw) + nrm * np.sin(tw), nrm * np.cos(tw) - side * np.sin(tw)
+        s = np.linspace(0, 1, len(C))
+        w = rng.uniform(0.0035, 0.006) * (1 - s ** 1.6) + 0.0002
+        U = np.array([-1.0, -0.5, 0.0, 0.5, 1.0])
+        fold = rng.uniform(0.35, 0.7)
+        P = C[:, None, :] + side[:, None, :] * (w[:, None] * U[None, :])[..., None] + nrm[:, None, :] * (np.abs(U)[None, :] * w[:, None] * fold)[..., None]
+        green = mix((0.42, 0.52, 0.24), (0.32, 0.44, 0.18), rng.random())
+        dry_c = (0.70, 0.62, 0.42)
+        col = np.broadcast_to(np.asarray(green), P.shape).copy()
+        tipdry = smooth(rng.uniform(0.55, 0.85), 1.0, s)[:, None] * np.ones((1, 5))
+        col = mix(col, dry_c, 1.0 if dead else tipdry)
+        col = mix(col, (0.30, 0.24, 0.16), smooth(0.08, 0.0, s)[:, None] * np.ones((1, 5)) * 0.6)   # dark base
+        col = mix(col, (0.58, 0.66, 0.38), (np.abs(U) < 0.1)[None, :] * 0.25)                      # midrib
+        acc.grid(P, col, np.full(P.shape[:2], 0.55), 0)
+    # flowering culms with spikelets
+    for k in range(6):
+        a = rng.uniform(0, 2 * math.pi)
+        base = np.array([math.cos(a), math.sin(a), 0]) * 0.02
+        C = curve(base, (math.cos(a) * 0.2, math.sin(a) * 0.2, 1.0), rng.uniform(0.6, 0.8), 0.4, 30)
+        acc.tube(C, np.full(len(C), 0.0012), lambda P_, s_: mix((0.45, 0.50, 0.28), (0.66, 0.58, 0.40), s_), 0.6, 0, sides=5)
+        T, N, B = frames(C)
+        for j in range(18, 30):
+            for side_ in (-1, 1):
+                d = T[j] * 0.8 + (N[j] * side_) * 0.6
+                sp = C[j] + np.outer(np.linspace(0, 0.014, 6), d / np.linalg.norm(d))
+                rr = 0.0022 * np.sin(np.pi * np.linspace(0.05, 0.95, 6))
+                acc.tube(sp, rr, lambda P_, s_: np.tile([0.62, 0.55, 0.38], (len(P_), 1)), 0.6, 0, sides=5)
+    o = acc.build("grass", mats)
+    from reef_real import set_verts as _sv, verts_of as _vo
+    vv = _vo(o)
+    vv[:, 2] = np.maximum(vv[:, 2], 0.002)                       # drooping dead blades lie on the sand
+    _sv(o, vv)
+    smart_uv(o, 66, 0.002)
+    return export_asset("GrassBeach_A", "Nature", out_root=out, tex=tex, two_sided=True, foliage=True, collision="none",
+                        material="M_Foliage", nanite=True, ao_distance=0.05, uv="keep",
+                        notes="Пучок жёсткой приморской травы ~0,6 м: 110 сложенных вдоль, сужающихся травинок с сухими "
+                              "кончиками, сухие травинки, 6 колосков. Двусторонний, ветер по высоте. Для PCG по краю пляжа.")
+
+
 BUILDERS = {
     "Banana_A": build_banana,
     "LeafLitter_A": build_litter,
     "Fern_A": build_fern,
+    "BushBeach_A": build_bush,
+    "GrassBeach_A": build_grass,
 }
 
 
