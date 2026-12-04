@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Reef",
   "size_cm": [
-    48.7,
-    48.5,
-    54.0
+    55.5,
+    55.3,
+    59.2
   ],
-  "triangles": 952,
+  "triangles": 872760,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
@@ -15,6 +15,9 @@
   "collision": "UCX x1",
   "material": "M_Prop",
   "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Sponge_Barrel_A_BC.png (sRGB)",
     "N": "T_Sponge_Barrel_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Бочкообразная губка ~0,55 м, полая внутри."
+  "notes": "Бочонковая губка ~56 см: неровные гребни с наростами, толстый край, полость с порами. Nanite."
 }

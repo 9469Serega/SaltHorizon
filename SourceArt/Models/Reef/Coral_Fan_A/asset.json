@@ -3,18 +3,21 @@
   "type": "static",
   "category": "Reef",
   "size_cm": [
-    52.3,
-    2.4,
-    56.2
+    53.7,
+    6.3,
+    57.1
   ],
-  "triangles": 47478,
+  "triangles": 86580,
   "nanite": true,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "none",
   "material": "M_Prop",
-  "texture_size": 2048,
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
   "textures": {
     "BC": "T_Coral_Fan_A_BC.png (sRGB)",
     "N": "T_Coral_Fan_A_N.png (Normalmap, DirectX)",
@@ -22,5 +25,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Горгонария (морской веер) ~0,9 м, фиолетовая. Без коллизии, можно качать WPO."
+  "notes": "Горгонария (морской веер) ~55 см: сетка из настоящих веточек. Без коллизии. Ставить поперёк течения; лёгкое покачивание WPO по высоте."
 }
