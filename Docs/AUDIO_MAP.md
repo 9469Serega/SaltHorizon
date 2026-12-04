@@ -25,3 +25,10 @@
 | `/Game/SaltHorizon/Audio/SC_Coconut_Crack` | 1 (`SFX_Coconut_Crack`) | Раскол кокоса ножом |
 | `/Game/SaltHorizon/Audio/SC_Fish_Catch` | 1 (`SFX_Fish_Catch`) | Поимка рыбы `ASHFishActor::BP_OnCaught` |
 | `/Game/SaltHorizon/Audio/SFX_Item_Consume` | 1 (`SoundWave`) | Еда/питьё `USHInventoryComponent::OnItemUsed` |
+
+## Станции выживания (U3, T30 — `tools/ue/gen_t30_audio.py`)
+
+| Ассет | Тип | Затухание | Назначение |
+|---|---|---|---|
+| `/Game/SaltHorizon/Audio/U3/SC_Campfire_Loop` (`SFX_Campfire_Loop`) | `SoundCue` (loop, 6 с) | `SA_Campfire` (1,4–13,5 м) | Треск дров и гул костра (`BP_CampfireFX`) |
+| `/Game/SaltHorizon/Audio/U3/SC_Cook_Sizzle_Loop` (`SFX_Cook_Sizzle_Loop`) | `SoundCue` (loop, 4 с) | `SA_Campfire` (1,4–13,5 м) | Шкворчание готовящейся рыбы/мяса на костре и вертеле |
