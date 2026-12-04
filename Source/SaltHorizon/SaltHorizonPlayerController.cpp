@@ -5,6 +5,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "InputMappingContext.h"
+#include "Player/SHCharacter.h"
+#include "UI/SHHUDWidget.h"
 #include "SaltHorizonCameraManager.h"
 #include "Blueprint/UserWidget.h"
 #include "SaltHorizon.h"
@@ -19,6 +21,12 @@ ASaltHorizonPlayerController::ASaltHorizonPlayerController()
 void ASaltHorizonPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (IsLocalPlayerController())
+	{
+		OnPossessedPawnChanged.AddUniqueDynamic(this, &ASaltHorizonPlayerController::HandlePossessedPawnChanged);
+		CreateHUDWidget();
+	}
 
 	
 	// only spawn touch controls on local player controllers
@@ -38,6 +46,39 @@ void ASaltHorizonPlayerController::BeginPlay()
 
 		}
 
+	}
+}
+
+void ASaltHorizonPlayerController::CreateHUDWidget()
+{
+	if (!IsLocalPlayerController() || HUDWidget || !HUDWidgetClass)
+	{
+		return;
+	}
+
+	HUDWidget = CreateWidget<USHHUDWidget>(this, HUDWidgetClass);
+	if (!HUDWidget)
+	{
+		UE_LOG(LogSaltHorizon, Warning, TEXT("Could not create the HUD widget."));
+		return;
+	}
+
+	HUDWidget->AddToPlayerScreen(0);
+	HUDWidget->SetCharacter(Cast<ASHCharacter>(GetPawn()));
+}
+
+void ASaltHorizonPlayerController::HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn)
+{
+	static_cast<void>(OldPawn);
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	CreateHUDWidget();
+	if (HUDWidget)
+	{
+		HUDWidget->SetCharacter(Cast<ASHCharacter>(NewPawn));
 	}
 }
 

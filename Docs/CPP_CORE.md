@@ -96,3 +96,11 @@
 8. HUD: полоска замаха `Get Hook Charge`, подсказка режима стройки по `On Build Mode Changed` (название детали + стоимость из таблицы).
 9. `StartingItems` для проверки: `hook`, `wood ×20`, `rope ×10`, `plastic ×10`. Тесты: + `DebrisPick`, `RaftRules` (всего 10).
 10. Персонаж на плаву: у мешей плота коллизия `BlockAll`, игрок стоит на них (CharacterMovement базируется на движущемся компоненте). Если трясёт — включить на `BP_Raft` `Replicate Movement` (уже включено в C++) и проверить сетевое сглаживание.
+
+## HUD: WBP_HUD (T25)
+
+1. В BP_FirstPersonPlayerController установи родительский C++ класс ASaltHorizonPlayerController, если это ещё не сделано.
+2. В WBP_HUD установи родителя USHHUDWidget и проверь имена и типы элементов по Docs/UI_HUD_CONTRACT.md; BindWidgetOptional использует эти точные имена.
+3. В Class Defaults BP_FirstPersonPlayerController назначь HUDWidgetClass = WBP_HUD. Контроллер создаёт HUD только для локального игрока и переназначает его при смене pawn.
+4. Назначения Input Action для HUD не нужны: виджет читает делегаты USHSurvivalComponent, USHInventoryComponent, USHInteractionComponent и USHBuildComponent; заряд крюка и обратный отсчёт обновляются лёгким таймером 10 Гц.
+5. В PIE проверь полоски, 9 слотов, подсказку взаимодействия, заряд крюка, режим стройки, смерть/возрождение и работу у клиента в listen server.

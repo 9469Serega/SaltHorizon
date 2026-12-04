@@ -8,6 +8,7 @@
 
 class UInputMappingContext;
 class UUserWidget;
+class USHHUDWidget;
 
 /**
  *  Simple first person Player Controller
@@ -38,9 +39,17 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input|Touch Controls")
 	TSubclassOf<UUserWidget> MobileControlsWidgetClass;
 
+	/** HUD class assigned by BP_FirstPersonPlayerController. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
+	TSubclassOf<USHHUDWidget> HUDWidgetClass;
+
 	/** Pointer to the mobile controls widget */
 	UPROPERTY()
 	TObjectPtr<UUserWidget> MobileControlsWidget;
+
+	/** Created HUD widget for the local player. */
+	UPROPERTY(Transient)
+	TObjectPtr<USHHUDWidget> HUDWidget;
 
 	/** If true, the player will use UMG touch controls even if not playing on mobile platforms */
 	UPROPERTY(EditAnywhere, Config, Category = "Input|Touch Controls")
@@ -54,4 +63,8 @@ protected:
 
 	/** Returns true if the player should use UMG touch controls */
 	bool ShouldUseTouchControls() const;
+	void CreateHUDWidget();
+
+	UFUNCTION()
+	void HandlePossessedPawnChanged(APawn* OldPawn, APawn* NewPawn);
 };
