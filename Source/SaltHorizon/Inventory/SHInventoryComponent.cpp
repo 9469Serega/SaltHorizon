@@ -335,8 +335,18 @@ void USHInventoryComponent::UpdateHeldItem()
 {
 	if (GetOwner() && GetOwner()->HasAuthority())
 	{
-		HeldItem = Slots.IsValidIndex(SelectedSlot) ? Slots[SelectedSlot].Item : NAME_None;
+		const FName NewHeld = Slots.IsValidIndex(SelectedSlot) ? Slots[SelectedSlot].Item : NAME_None;
+		if (NewHeld != HeldItem)
+		{
+			HeldItem = NewHeld;
+			OnHeldItemChanged.Broadcast(HeldItem);
+		}
 	}
+}
+
+void USHInventoryComponent::OnRep_HeldItem()
+{
+	OnHeldItemChanged.Broadcast(HeldItem);
 }
 
 void USHInventoryComponent::Changed()
