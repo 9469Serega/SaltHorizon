@@ -69,3 +69,30 @@
 3. `BP_Fish_Snapper/Parrot/Mackerel` от `SHFishActor` с мешами из T11 и WPO-покачиванием, 10–20 рыб у рифа. `Pickup Class = BP_Pickup`.
 4. `On Tool Swing` — анимация удара рук, звук, всплеск при попадании в воду.
 5. В `StartingItems` для проверки: `knife`, `spear`, `coconut ×3`. Тесты: + `SaltHorizon.Fauna.FishSteer` (всего 8).
+
+## T21: мусор на воде, крюк, плот, режим стройки
+
+| Класс | Файл | Что делает |
+|---|---|---|
+| `ASHDebrisActor` | `World/SHDebrisActor.h` | Плавающий мусор (`DT_Debris`: barrel, bottle, crate, plank, leaves, scrap…). Дрейфует по течению и качается на воде (сервер). `E — выловить` или крюком: лут из `Loot` (Min..Max) в инвентарь, лишнее — пикапом. `BP_OnCollected` — звук/всплеск |
+| `ASHDebrisSpawner` | `World/SHDebrisSpawner.h` | Один на уровень. Держит ~`PerPlayer`=24 штук мусора вокруг каждого игрока: спавнит в кольце 40–90 м выше по течению (до 3/с), убирает дальше 120 м. Тип по весам `Weight` |
+| `ASHHookActor` | `Interaction/SHHookActor.h` | Крюк на верёвке. Летит по дуге → всплеск (`BP_OnSplash`) → плавает. Пока держишь ЛКМ — подтягивается (4,5 м/с), цепляет мусор в радиусе 0,9 м, у игрока весь улов уходит в инвентарь. Дальше 26 м сматывается сам. `GetRopeStart()` — для троса (Cable Component) в BP |
+| `ASHRaft` | `Building/SHRaft.h` | Плот = сетка деталей `DT_BuildPieces`. Клетка 2 м, этаж 3 м. Floor (фундаменты, полы, крыши), Edge (стены, перила, двери — на стороне клетки), Object (на полу, до 4 в клетке). Список деталей реплицируется, меши строятся на каждой машине. Плывёт по течению (`Drift`), якорь (`anchor`) останавливает. Сломали все полы — плот исчезает |
+| `USHBuildComponent` | `Building/SHBuildComponent.h` | Режим стройки у игрока: призрак детали (зелёный/красный), стоимость из инвентаря, разборка возвращает половину |
+| `ASHCharacter` | +`Build`, `HookClass`, `ServerThrowHook`, `ServerSetReel`, `GetHookCharge` | Крюк: предмет `hook` в руке, держать ЛКМ — замах (до 1,2 с, 5–17 м/с), отпустить — бросок; крюк в воде — держать ЛКМ = сматывать. Сменил предмет — крюк сматывается сам |
+
+Правила сетки (проверены тестом `SaltHorizon.Building.RaftRules`): на воде (этаж 0) — только детали с флагом `hull` (`foundation`, `plank_hull`, `hull_bow`, `hull_stern`), каждая рядом (не по диагонали) с другой; первая — новый плот прямо на воде перед игроком. Полы выше — рядом с полом того же этажа или на стене под ними. Стена — у клетки с полом с любой стороны ребра, на ребре одна. Флаги `raft_only`, `free`, `boat`, `stairs` пока не учитываются (U3).
+
+**Пивоты мешей деталей (для T20 и DA):** Floor — центр верхней грани настила (палуба на Z=0, бревна ниже), 200×200 см; Edge — низ по центру, деталь вытянута по +X (длина 200 см), лицевая сторона −Y; Object — центр основания. Если меша нет — рисуется серый куб по `SizeCm`/`OffsetZCm` из таблицы, играть можно сразу.
+
+Настройка (Antigravity):
+1. Импорт `DT_BuildPieces` и `DT_Debris` (если ещё не) из `Data/*.json`.
+2. `DA_BuildVisuals` (класс `SHItemVisuals`): `foundation`, `floor`, `wall`, `railing`, `roof`, `anchor`… → меши T20 (пока можно пусто — будут кубы). `DA_DebrisVisuals`: barrel/bottle/crate/plank/leaves/scrap.
+3. `BP_Raft` от `SHRaft`: `Piece Table = DT_BuildPieces`, `Visuals = DA_BuildVisuals`.
+4. `BP_Debris` от `SHDebrisActor`: `Debris Table`, `Visuals`. На уровне — `SHDebrisSpawner` с `Debris Class = BP_Debris`, `Debris Table`, `Visuals`.
+5. `BP_Hook` от `SHHookActor`: меш крюка (T20), Cable Component от руки до крюка (конец — `GetRopeStart`), `On Splash` — всплеск+звук. В BP персонажа `Hook Class = BP_Hook`.
+6. `M_BuildGhost`: полупрозрачный, unlit, скаляр `Valid` (1 — зелёный, 0 — красный). В BP персонажа компонент `Build`: `Piece Table`, `Visuals`, `Raft Class = BP_Raft`, `Ghost Material`.
+7. Ввод: `IA_Build` (B), `IA_Rotate` (R) в IMC и в BP персонажа (`Build Action`, `Rotate Action`). У `IA_Use` нужен Completed (обычный Pressed/Down без триггера Tap).
+8. HUD: полоска замаха `Get Hook Charge`, подсказка режима стройки по `On Build Mode Changed` (название детали + стоимость из таблицы).
+9. `StartingItems` для проверки: `hook`, `wood ×20`, `rope ×10`, `plastic ×10`. Тесты: + `DebrisPick`, `RaftRules` (всего 10).
+10. Персонаж на плаву: у мешей плота коллизия `BlockAll`, игрок стоит на них (CharacterMovement базируется на движущемся компоненте). Если трясёт — включить на `BP_Raft` `Replicate Movement` (уже включено в C++) и проверить сетевое сглаживание.

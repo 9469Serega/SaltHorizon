@@ -7,6 +7,9 @@
 #include "Inventory/SHInventoryComponent.h"
 #include "World/SHBuoyancyComponent.h"
 #include "Fauna/SHFishActor.h"
+#include "Building/SHRaft.h"
+#include "World/SHDebrisActor.h"
+#include "World/SHDebrisSpawner.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -218,6 +221,137 @@ bool FSHFishSteerTest::RunTest(const FString& Parameters)
 	// Fast turn reaches the target direction exactly.
 	const FVector W = ASHFishActor::SteerToward(FVector(100, 0, 0), FVector::ZeroVector, FVector(0, 1000, 0), 70.f, 100.f, 0.1f);
 	TestNearlyEqual(TEXT("faces target"), (float)W.GetSafeNormal().Y, 1.f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHDebrisPickTest, "SaltHorizon.World.DebrisPick", SHTests::Flags)
+bool FSHDebrisPickTest::RunTest(const FString& Parameters)
+{
+	const TArray<int32> W = { 1, 3, 0, 6 }; // total 10
+	TestEqual(TEXT("roll 0 -> first"), ASHDebrisSpawner::PickWeighted(W, 0.f), 0);
+	TestEqual(TEXT("roll 0.05 -> first"), ASHDebrisSpawner::PickWeighted(W, 0.05f), 0);
+	TestEqual(TEXT("roll 0.2 -> second"), ASHDebrisSpawner::PickWeighted(W, 0.2f), 1);
+	TestEqual(TEXT("zero weight skipped"), ASHDebrisSpawner::PickWeighted(W, 0.4f), 3);
+	TestEqual(TEXT("roll 1 -> last"), ASHDebrisSpawner::PickWeighted(W, 1.f), 3);
+	TestEqual(TEXT("no weights"), ASHDebrisSpawner::PickWeighted(TArray<int32>{ 0, 0 }, 0.5f), (int32)INDEX_NONE);
+
+	TArray<FSHLootEntry> Loot;
+	FSHLootEntry Wood;
+	Wood.Item = TEXT("wood");
+	Wood.Min = 1;
+	Wood.Max = 3;
+	FSHLootEntry Maybe;
+	Maybe.Item = TEXT("rope");
+	Maybe.Min = 0;
+	Maybe.Max = 1;
+	Loot.Add(Wood);
+	Loot.Add(Maybe);
+	FRandomStream Rng(1337);
+	bool bSawNoRope = false;
+	bool bSawRope = false;
+	for (int32 i = 0; i < 200; ++i)
+	{
+		const TArray<FSHItemStack> Got = ASHDebrisActor::RollLoot(Loot, Rng);
+		bool bWoodOk = false;
+		bool bRope = false;
+		for (const FSHItemStack& S : Got)
+		{
+			if (S.Item == Wood.Item)
+			{
+				bWoodOk = S.Count >= 1 && S.Count <= 3;
+			}
+			if (S.Item == Maybe.Item)
+			{
+				bRope = true;
+				TestEqual(TEXT("rope count"), S.Count, 1);
+			}
+		}
+		if (!bWoodOk)
+		{
+			AddError(TEXT("wood missing or out of 1..3"));
+			break;
+		}
+		bSawRope |= bRope;
+		bSawNoRope |= !bRope;
+	}
+	TestTrue(TEXT("0..1 entry sometimes drops"), bSawRope);
+	TestTrue(TEXT("0..1 entry sometimes skipped"), bSawNoRope);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHRaftRulesTest, "SaltHorizon.Building.RaftRules", SHTests::Flags)
+bool FSHRaftRulesTest::RunTest(const FString& Parameters)
+{
+	auto Info = [](FName P) -> FSHPieceInfo
+	{
+		FSHPieceInfo I;
+		if (P == TEXT("foundation"))
+		{
+			I.Slot = ESHBuildSlot::Floor;
+			I.bHull = true;
+		}
+		else if (P == TEXT("floor"))
+		{
+			I.Slot = ESHBuildSlot::Floor;
+		}
+		else if (P == TEXT("wall"))
+		{
+			I.Slot = ESHBuildSlot::Edge;
+		}
+		else
+		{
+			I.Slot = ESHBuildSlot::Object;
+		}
+		return I;
+	};
+	auto Piece = [](const TCHAR* Name, int32 X, int32 Y, int32 Z, uint8 Side = 0)
+	{
+		FSHRaftPiece P;
+		P.Piece = Name;
+		P.Cell = FIntVector(X, Y, Z);
+		P.Side = Side;
+		return P;
+	};
+
+	TArray<FSHRaftPiece> Raft;
+	TestTrue(TEXT("first foundation anywhere"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("foundation"), 0, 0, 0), Info));
+	TestFalse(TEXT("plain floor not on water"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 0, 0), Info));
+	Raft.Add(Piece(TEXT("foundation"), 0, 0, 0));
+	TestFalse(TEXT("cell taken"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("foundation"), 0, 0, 0), Info));
+	TestTrue(TEXT("next to it"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("foundation"), 1, 0, 0), Info));
+	TestFalse(TEXT("diagonal is not joined"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("foundation"), 1, 1, 0), Info));
+	TestFalse(TEXT("far away"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("foundation"), 3, 0, 0), Info));
+
+	// Walls: +X side of (0,0) and the same edge seen as -X side of (1,0).
+	TestTrue(TEXT("wall on the edge"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 0, 0, 0, 0), Info));
+	Raft.Add(Piece(TEXT("wall"), 0, 0, 0, 0));
+	TestFalse(TEXT("same edge from the other cell"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 1, 0, 0, 2), Info));
+	TestFalse(TEXT("wall with no floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("wall"), 5, 5, 0, 1), Info));
+
+	// Upper floor on top of the wall; a second one next to it.
+	TestFalse(TEXT("floating floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 4, 4, 1), Info));
+	TestTrue(TEXT("floor on a wall"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 0, 1), Info));
+	Raft.Add(Piece(TEXT("floor"), 0, 0, 1));
+	TestTrue(TEXT("floor next to a floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 1, 1), Info));
+
+	// Objects: need a floor, at most 4 per cell.
+	TestFalse(TEXT("object on water"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("chest"), 2, 0, 0), Info));
+	for (int32 i = 0; i < 4; ++i)
+	{
+		TestTrue(TEXT("object on the deck"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("chest"), 0, 0, 0), Info));
+		Raft.Add(Piece(TEXT("chest"), 0, 0, 0));
+	}
+	TestFalse(TEXT("fifth object"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("chest"), 0, 0, 0), Info));
+
+	// Grid helpers.
+	FIntVector C(1, 0, 0);
+	uint8 S = 2;
+	ASHRaft::NormaliseEdge(C, S);
+	TestTrue(TEXT("-X side normalised"), C == FIntVector(0, 0, 0) && S == 0);
+	TestTrue(TEXT("cell at"), ASHRaft::CellAt(FVector(210.f, -390.f, 5.f)) == FIntVector(1, -2, 0));
+	TestTrue(TEXT("level 1"), ASHRaft::CellAt(FVector(0.f, 0.f, 310.f)).Z == 1);
+	TestEqual(TEXT("nearest side +Y"), (int32)ASHRaft::NearestSide(FVector(10.f, 90.f, 0.f), FIntVector(0, 0, 0)), 1);
+	TestEqual(TEXT("nearest side -X"), (int32)ASHRaft::NearestSide(FVector(-95.f, 20.f, 0.f), FIntVector(0, 0, 0)), 2);
 	return true;
 }
 

@@ -4,6 +4,9 @@
 #include "Inventory/SHInventoryComponent.h"
 #include "Interaction/SHInteractionComponent.h"
 #include "Items/SHItemVisuals.h"
+#include "Building/SHBuildComponent.h"
+#include "Interaction/SHHookActor.h"
+#include "Net/UnrealNetwork.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
@@ -24,6 +27,7 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	Survival = CreateDefaultSubobject<USHSurvivalComponent>(TEXT("Survival"));
 	Inventory = CreateDefaultSubobject<USHInventoryComponent>(TEXT("Inventory"));
 	Interaction = CreateDefaultSubobject<USHInteractionComponent>(TEXT("Interaction"));
+	Build = CreateDefaultSubobject<USHBuildComponent>(TEXT("Build"));
 
 	HeldItemFP = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Held Item FP"));
 	HeldItemFP->SetupAttachment(GetFirstPersonMesh(), FirstPersonHandSocket);
@@ -37,6 +41,12 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	HeldItemTP->SetCollisionProfileName(FName("NoCollision"));
 	HeldItemTP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	HeldItemTP->SetOwnerNoSee(true);
+}
+
+void ASHCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(ASHCharacter, ActiveHook, COND_OwnerOnly);
 }
 
 USHCharacterMovementComponent* ASHCharacter::GetSHMovement() const
@@ -88,6 +98,16 @@ void ASHCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	if (UseAction)
 	{
 		Input->BindAction(UseAction, ETriggerEvent::Started, this, &ASHCharacter::UseStarted);
+		Input->BindAction(UseAction, ETriggerEvent::Completed, this, &ASHCharacter::UseCompleted);
+		Input->BindAction(UseAction, ETriggerEvent::Canceled, this, &ASHCharacter::UseCompleted);
+	}
+	if (BuildAction)
+	{
+		Input->BindAction(BuildAction, ETriggerEvent::Started, this, &ASHCharacter::BuildToggleStarted);
+	}
+	if (RotateAction)
+	{
+		Input->BindAction(RotateAction, ETriggerEvent::Started, this, &ASHCharacter::RotateStarted);
 	}
 	if (DropAction)
 	{
@@ -223,6 +243,23 @@ void ASHCharacter::UseStarted()
 	{
 		return;
 	}
+	if (Build && Build->IsBuilding())
+	{
+		Build->TryPlace();
+		return;
+	}
+	if (HookItem != NAME_None && Inventory->GetHeldItem() == HookItem)
+	{
+		if (IsValid(ActiveHook))
+		{
+			ServerSetReel(true);
+		}
+		else
+		{
+			HookChargeStart = GetWorld()->GetTimeSeconds();
+		}
+		return;
+	}
 	if (Inventory->IsSlotConsumable(Inventory->GetSelectedSlot()))
 	{
 		Inventory->ServerUseSelected();
@@ -232,6 +269,88 @@ void ASHCharacter::UseStarted()
 	if (Inventory->GetItemData(Inventory->GetHeldItem(), Row) && Row.Kind == ESHItemKind::Tool)
 	{
 		ServerUseTool();
+	}
+}
+
+void ASHCharacter::UseCompleted()
+{
+	if (HookChargeStart >= 0.f)
+	{
+		const float Charge = GetHookCharge();
+		HookChargeStart = -1.f;
+		if (Survival && !Survival->IsDead() && Inventory && Inventory->GetHeldItem() == HookItem)
+		{
+			ServerThrowHook(Charge);
+		}
+		return;
+	}
+	if (IsValid(ActiveHook))
+	{
+		ServerSetReel(false);
+	}
+}
+
+float ASHCharacter::GetHookCharge() const
+{
+	if (HookChargeStart < 0.f || !GetWorld())
+	{
+		return 0.f;
+	}
+	return FMath::Clamp((GetWorld()->GetTimeSeconds() - HookChargeStart) / FMath::Max(HookChargeTime, 0.05f), 0.f, 1.f);
+}
+
+void ASHCharacter::ServerThrowHook_Implementation(float Charge)
+{
+	if (IsValid(ActiveHook) || !HookClass || !Inventory || !Survival || Survival->IsDead()
+		|| Inventory->GetHeldItem() != HookItem)
+	{
+		return;
+	}
+	FVector Eyes;
+	FRotator Rot;
+	GetActorEyesViewPoint(Eyes, Rot);
+	// Aim a little upwards so a level look still gives an arc.
+	Rot.Pitch = FMath::Clamp(Rot.Pitch + 12.f, -60.f, 75.f);
+	const FVector Dir = Rot.Vector();
+	const FVector Start = Eyes + Dir * 60.f - FVector(0.f, 0.f, 20.f);
+
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.Instigator = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASHHookActor* Hook = GetWorld()->SpawnActor<ASHHookActor>(HookClass, Start, Dir.Rotation(), Params);
+	if (!Hook)
+	{
+		return;
+	}
+	const float Speed = FMath::Lerp(HookSpeedMin, HookSpeedMax, FMath::Clamp(Charge, 0.f, 1.f));
+	Hook->Launch(Dir * Speed + GetVelocity() * 0.5f);
+	ActiveHook = Hook;
+	MulticastToolSwing(HookItem, false, Start);
+}
+
+void ASHCharacter::ServerSetReel_Implementation(bool bReel)
+{
+	if (IsValid(ActiveHook))
+	{
+		ActiveHook->SetReeling(bReel);
+	}
+}
+
+void ASHCharacter::BuildToggleStarted()
+{
+	if (Build && Survival && !Survival->IsDead())
+	{
+		HookChargeStart = -1.f;
+		Build->ToggleBuildMode();
+	}
+}
+
+void ASHCharacter::RotateStarted()
+{
+	if (Build && Build->IsBuilding())
+	{
+		Build->Rotate();
 	}
 }
 
@@ -292,6 +411,11 @@ void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVec
 
 void ASHCharacter::DropStarted()
 {
+	if (Build && Build->IsBuilding())
+	{
+		Build->TryRemove();
+		return;
+	}
 	if (Inventory && Survival && !Survival->IsDead())
 	{
 		Inventory->ServerDropSlot(Inventory->GetSelectedSlot(), 1);
@@ -301,6 +425,11 @@ void ASHCharacter::DropStarted()
 void ASHCharacter::HotbarScroll(const FInputActionValue& Value)
 {
 	const float Axis = Value.Get<float>();
+	if (Build && Build->IsBuilding() && Axis != 0.f)
+	{
+		Build->CyclePiece(Axis < 0.f ? 1 : -1);
+		return;
+	}
 	if (Inventory && Axis != 0.f)
 	{
 		// Wheel down = next slot.
@@ -317,6 +446,16 @@ void ASHCharacter::HandleDied(FName Cause)
 	}
 	bSwimUpHeld = false;
 	bSwimDownHeld = false;
+	HookChargeStart = -1.f;
+	if (Build && Build->IsBuilding())
+	{
+		Build->ToggleBuildMode();
+	}
+	if (HasAuthority() && IsValid(ActiveHook))
+	{
+		ActiveHook->Destroy();
+		ActiveHook = nullptr;
+	}
 	BP_OnDied(Cause);
 
 	if (HasAuthority())
@@ -353,6 +492,16 @@ void ASHCharacter::Respawn()
 
 void ASHCharacter::HandleHeldItemChanged(FName Item)
 {
+	// Put the hook away: it reels itself in.
+	if (Item != HookItem)
+	{
+		HookChargeStart = -1.f;
+		if (HasAuthority() && IsValid(ActiveHook))
+		{
+			ActiveHook->SetReeling(true);
+		}
+	}
+
 	const FSHItemVisual* Visual = ItemVisuals ? ItemVisuals->Find(Item) : nullptr;
 	UStaticMesh* ItemMesh = (Visual && !Visual->bHideInHand) ? Visual->Mesh.LoadSynchronous() : nullptr;
 	const FTransform Offset = Visual ? Visual->HandOffset : FTransform::Identity;

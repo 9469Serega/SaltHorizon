@@ -14,6 +14,8 @@ class USHSurvivalComponent;
 class USHInventoryComponent;
 class USHInteractionComponent;
 class USHItemVisuals;
+class USHBuildComponent;
+class ASHHookActor;
 class UStaticMeshComponent;
 class UInputAction;
 struct FInputActionValue;
@@ -37,6 +39,35 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon")
 	USHInteractionComponent* GetInteraction() const { return Interaction; }
+
+	UFUNCTION(BlueprintPure, Category = "Salt Horizon")
+	USHBuildComponent* GetBuild() const { return Build; }
+
+	/** BP_Hook: spawned when the hook item is thrown. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Hook")
+	TSubclassOf<ASHHookActor> HookClass;
+
+	/** Item id that throws the hook. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Hook")
+	FName HookItem = FName("hook");
+
+	/** Throw speed at zero and at full charge, cm/s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Hook")
+	float HookSpeedMin = 500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Hook")
+	float HookSpeedMax = 1700.f;
+
+	/** Seconds of holding LMB for a full throw. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Hook")
+	float HookChargeTime = 1.2f;
+
+	/** 0..1 while charging a throw (for the HUD bar), else 0. */
+	UFUNCTION(BlueprintPure, Category = "Salt Horizon|Hook")
+	float GetHookCharge() const;
+
+	UFUNCTION(BlueprintPure, Category = "Salt Horizon|Hook")
+	ASHHookActor* GetActiveHook() const { return ActiveHook; }
 
 	/** At the surface, looking down steeper than this (degrees) dives when swimming forward. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Swim")
@@ -74,6 +105,7 @@ public:
 	float MinSprintEnergy = 5.f;
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -89,6 +121,9 @@ protected:
 	void DiveCompleted();
 	void InteractStarted();
 	void UseStarted();
+	void UseCompleted();
+	void BuildToggleStarted();
+	void RotateStarted();
 	void DropStarted();
 	void HotbarScroll(const FInputActionValue& Value);
 
@@ -104,6 +139,13 @@ protected:
 	/** Use the tool in hand: knife opens a coconut from the inventory; any tool hits what is in front. */
 	UFUNCTION(Server, Reliable)
 	void ServerUseTool();
+
+	/** Throw the hook with a charge of 0..1. */
+	UFUNCTION(Server, Reliable)
+	void ServerThrowHook(float Charge);
+
+	UFUNCTION(Server, Reliable)
+	void ServerSetReel(bool bReel);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastToolSwing(FName Item, bool bHit, FVector_NetQuantize HitLocation);
@@ -127,6 +169,21 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USHInteractionComponent> Interaction;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USHBuildComponent> Build;
+
+	/** The hook out on the water (server sets, replicated). */
+	UPROPERTY(Replicated)
+	TObjectPtr<ASHHookActor> ActiveHook;
+
+	/** B: build mode on / off. */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> BuildAction;
+
+	/** R: turn the piece in build mode. */
+	UPROPERTY(EditAnywhere, Category = "Input")
+	TObjectPtr<UInputAction> RotateAction;
 
 	/** Shift (hold). */
 	UPROPERTY(EditAnywhere, Category = "Input")
@@ -159,6 +216,7 @@ protected:
 private:
 	FTimerHandle RespawnTimer;
 	float LastToolTime = -100.f;
+	float HookChargeStart = -1.f;
 	bool bSwimUpHeld = false;
 	bool bSwimDownHeld = false;
 };
