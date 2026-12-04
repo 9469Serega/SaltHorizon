@@ -26,6 +26,12 @@ struct SALTHORIZON_API FSHSavedPlayerRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	int32 SelectedSlot = 0;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	bool bHasResearchData = false;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	TArray<FName> UnlockedResearch;
 };
 
 USTRUCT(BlueprintType)
@@ -77,7 +83,7 @@ class SALTHORIZON_API USHSaveGame : public USaveGame
 
 public:
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
-	int32 SaveVersion = 3;
+	int32 SaveVersion = 4;
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedPlayerRecord> Players;

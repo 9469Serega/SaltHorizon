@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "Inventory/SHCraftingComponent.h"
+#include "Inventory/SHCraftingRules.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Items/SHItemTypes.h"
 #include "Kismet/GameplayStatics.h"
@@ -22,7 +24,7 @@
 
 namespace
 {
-	constexpr int32 CurrentSaveVersion = 3;
+	constexpr int32 CurrentSaveVersion = 4;
 
 	bool IsAuthorityController(const APlayerController* PlayerController)
 	{
@@ -54,6 +56,15 @@ namespace
 		OutRecord.Vitals = SurvivalComponent->GetVitals();
 		OutRecord.InventorySlots = InventoryComponent->GetSlots();
 		OutRecord.SelectedSlot = InventoryComponent->GetSelectedSlot();
+		if (USHCraftingComponent* CraftingComponent = Character->FindComponentByClass<USHCraftingComponent>())
+		{
+			OutRecord.bHasResearchData = CraftingComponent->ResearchTable != nullptr;
+			if (OutRecord.bHasResearchData)
+			{
+				OutRecord.UnlockedResearch = SHCraftingRules::NormalizeResearchNames(
+					CraftingComponent->GetUnlockedResearch(), CraftingComponent->GetResearchNames());
+			}
+		}
 		OutRecord = FSHSaveRules::NormalizeRecord(OutRecord, InventoryComponent->SlotCount, InventoryComponent->HotbarSize);
 		return !OutRecord.PlayerName.IsEmpty();
 	}
@@ -161,6 +172,12 @@ bool USHPlayerSaveSubsystem::SavePlayers(APlayerController* AuthorityController,
 		}
 		else
 		{
+			const FSHSavedPlayerRecord& ExistingRecord = SaveData->Players[ExistingIndex];
+			if (!Record.bHasResearchData && ExistingRecord.bHasResearchData)
+			{
+				Record.bHasResearchData = true;
+				Record.UnlockedResearch = ExistingRecord.UnlockedResearch;
+			}
 			SaveData->Players[ExistingIndex] = Record;
 		}
 		++CapturedPlayers;
@@ -209,6 +226,7 @@ bool USHPlayerSaveSubsystem::LoadPlayer(APlayerController* AuthorityController, 
 	ASHCharacter* Character = Cast<ASHCharacter>(AuthorityController->GetPawn());
 	USHSurvivalComponent* SurvivalComponent = Character ? Character->GetSurvival() : nullptr;
 	USHInventoryComponent* InventoryComponent = Character ? Character->GetInventory() : nullptr;
+	USHCraftingComponent* CraftingComponent = Character ? Character->FindComponentByClass<USHCraftingComponent>() : nullptr;
 	if (!SurvivalComponent || !InventoryComponent)
 	{
 		return false;
@@ -236,6 +254,18 @@ bool USHPlayerSaveSubsystem::LoadPlayer(APlayerController* AuthorityController, 
 	SurvivalComponent->SetVitals(Record.Vitals);
 	InventoryComponent->SetSlots(Record.InventorySlots);
 	InventoryComponent->SelectHotbarSlot(Record.SelectedSlot);
+	if (Record.bHasResearchData && CraftingComponent)
+	{
+		if (!SHCraftingRules::IsSafeResearchCount(Record.UnlockedResearch.Num()))
+		{
+			Record.bHasResearchData = false;
+			Record.UnlockedResearch.Reset();
+		}
+		else if (CraftingComponent->RestoreUnlockedResearchFromSave(Record.UnlockedResearch))
+		{
+			Record.UnlockedResearch = CraftingComponent->GetUnlockedResearch();
+		}
+	}
 
 	if (SaveData->SaveVersion < CurrentSaveVersion)
 	{
