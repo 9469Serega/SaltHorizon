@@ -409,7 +409,7 @@ def make_collision(o, mode, sm_name):
 # ------------------------------------------------------------------ output
 
 
-def render_preview(o, path, res=512):
+def render_preview(o, path, res=512, style="studio"):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
     sc.cycles.samples = 48
@@ -420,14 +420,40 @@ def render_preview(o, path, res=512):
     sc.view_settings.view_transform = "AgX"
     w = bpy.data.worlds.new("preview_world")
     w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.7, 0.85, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.6
+    bg = w.node_tree.nodes["Background"]
+    lights = []
+    if style == "underwater":
+        bg.inputs[0].default_value = (0.03, 0.22, 0.30, 1)
+        bg.inputs[1].default_value = 0.9
+    else:
+        bg.inputs[0].default_value = (0.42, 0.50, 0.58, 1)
+        bg.inputs[1].default_value = 0.35
     sc.world = w
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sc.collection.objects.link(sun)
-    sun.data.energy = 4.0
-    sun.data.angle = math.radians(2)
-    sun.rotation_euler = (math.radians(50), 0, math.radians(35))
+    try:
+        sc.view_settings.look = "AgX - Medium High Contrast"
+    except TypeError:
+        pass
+
+    def add_light(kind, energy, rot, size=None, colour=(1, 1, 1)):
+        ld = bpy.data.lights.new(kind + str(len(lights)), kind)
+        ld.energy = energy
+        ld.color = colour
+        if kind == "SUN":
+            ld.angle = math.radians(size or 2)
+        ob = bpy.data.objects.new(ld.name, ld)
+        sc.collection.objects.link(ob)
+        ob.rotation_euler = rot
+        lights.append(ob)
+        return ob
+
+    if style == "underwater":
+        add_light("SUN", 3.2, (math.radians(25), 0, math.radians(30)), 6, (0.75, 0.95, 1.0))
+        add_light("SUN", 0.6, (math.radians(150), 0, math.radians(200)), 30, (0.3, 0.7, 0.8))
+    else:
+        add_light("SUN", 3.6, (math.radians(48), 0, math.radians(35)), 2, (1.0, 0.96, 0.9))     # key
+        add_light("SUN", 0.9, (math.radians(70), 0, math.radians(215)), 25, (0.75, 0.85, 1.0))  # fill
+        add_light("SUN", 2.2, (math.radians(105), 0, math.radians(160)), 4, (1.0, 1.0, 1.0))   # rim
+    sun = lights[0]
     mn, mx = bounds(o)
     ctr = Vector(((mn + mx) / 2).tolist())
     size = float(np.linalg.norm(mx - mn))
@@ -454,7 +480,7 @@ def render_preview(o, path, res=512):
     out.filepath_raw = path
     out.file_format = "PNG"
     out.save()
-    for ob in (sun, cam):
+    for ob in lights + [cam]:
         bpy.data.objects.remove(ob)
 
 
@@ -493,7 +519,7 @@ def check_fbx(path, expect_size_m):
 
 def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=False, two_sided=False,
                  nanite=True, foliage=False, collision="hull", origin="bottom", material="M_Prop",
-                 sockets=None, notes="", source="", objs=None, uv="smart"):
+                 sockets=None, notes="", source="", objs=None, uv="smart", ao_distance=0.25, preview_style="studio"):
     """Bake + export the scene's mesh objects (or `objs`) as one Unreal static mesh."""
     objs = objs or mesh_objects()
     sm = f"SM_{name}"
@@ -507,7 +533,7 @@ def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=Fa
     ucx = make_collision(o, collision, sm)
     for h in ucx:
         h.hide_render = True  # hulls must not occlude the AO bake
-    imgs = bake_atlas(o, name, size=tex, alpha=alpha, uv=uv)
+    imgs = bake_atlas(o, name, size=tex, alpha=alpha, uv=uv, ao_distance=ao_distance)
     final_material(o, name, imgs, alpha=alpha, two_sided=two_sided)
     d = os.path.join(out_root, category, name)
     os.makedirs(d, exist_ok=True)
@@ -521,7 +547,7 @@ def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=Fa
     ok, got = check_fbx(fbx, size)
     if not ok:
         raise RuntimeError(f"{fbx}: size after re-import {got} != {size}")
-    render_preview(o, os.path.join(d, "preview.png"))
+    render_preview(o, os.path.join(d, "preview.png"), style=preview_style)
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     meta = {
         "name": name, "type": "static", "category": category,

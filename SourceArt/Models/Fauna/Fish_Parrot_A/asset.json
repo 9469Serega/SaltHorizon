@@ -3,18 +3,18 @@
   "type": "static",
   "category": "Fauna",
   "size_cm": [
-    48.8,
-    8.4,
-    25.0
+    43.2,
+    10.1,
+    17.1
   ],
-  "triangles": 6924,
+  "triangles": 82340,
   "nanite": false,
   "foliage": false,
   "two_sided": false,
   "alpha_mask": false,
   "collision": "UCX x1",
-  "material": "M_Prop",
-  "texture_size": 1024,
+  "material": "M_Fish",
+  "texture_size": 2048,
   "textures": {
     "BC": "T_Fish_Parrot_A_BC.png (sRGB)",
     "N": "T_Fish_Parrot_A_N.png (Normalmap, DirectX)",
@@ -22,5 +22,5 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Рыба 46 см, нос вдоль +X, центр — середина тела. Статичный меш: плавание — синус-изгиб в материале (WPO) по X, амплитуда растёт к хвосту. Как предмет (raw_fish) — тот же меш."
+  "notes": "Рыба 45 см (без хвоста 36 см), нос вдоль +X, центр — середина. Реалистичная версия T24: чешуя, лучи плавников, глаз с роговицей — в нормалях и геометрии. Материал: M_Fish (или M_Prop) + подповерхностное рассеяние слабое, плавники тонкие (2 мм у основания). Плавание — синус-изгиб в WPO по X, амплитуда растёт к хвосту."
 }
