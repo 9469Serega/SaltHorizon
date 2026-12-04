@@ -1,0 +1,26 @@
+{
+  "name": "Coconut_A",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    24.2,
+    24.0,
+    32.6
+  ],
+  "triangles": 2488,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "textures": {
+    "BC": "T_Coconut_A_BC.png (sRGB)",
+    "N": "T_Coconut_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Coconut_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Кокос-предмет (подбирается). Тот же меш годится для кучки кокосов у пальмы."
+}

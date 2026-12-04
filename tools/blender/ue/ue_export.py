@@ -380,11 +380,14 @@ def render_preview(o, path, res=512):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
     cam.data.lens = 50
+    cam.data.clip_start = max(0.001, size * 0.005)
     sc.camera = cam
     tiles = []
-    for d in ((1.0, -1.0, 0.45), (-1.0, -0.4, 0.25), (0.25, 1.0, 1.0)):
-        cam.location = ctr + Vector(d).normalized() * size * 1.55
-        cam.rotation_euler = (ctr - cam.location).to_track_quat("-Z", "Y").to_euler()
+    # three overall views + one close-up (top part of tall assets, centre of the rest)
+    hi = Vector((float(ctr.x), float(ctr.y), float(mx[2] - (mx[2] - mn[2]) * 0.15))) if (mx[2] - mn[2]) > 1.5 * max(mx[0] - mn[0], mx[1] - mn[1]) * 0.5 and (mx[2] - mn[2]) > 3 else ctr
+    for d, dist, tgt in (((1.0, -1.0, 0.45), 1.55, ctr), ((-1.0, -0.4, 0.25), 1.55, ctr), ((0.25, 1.0, 1.0), 1.55, ctr), ((0.8, -1.0, -0.15), 0.42, hi)):
+        cam.location = tgt + Vector(d).normalized() * size * dist
+        cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = path + ".tmp.png"
         bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(sc.render.filepath)
@@ -392,7 +395,7 @@ def render_preview(o, path, res=512):
         bpy.data.images.remove(im)
         os.remove(sc.render.filepath)
     strip = np.concatenate(tiles, axis=1)
-    out = bpy.data.images.new("preview", res * 3, res, alpha=False)
+    out = bpy.data.images.new("preview", res * len(tiles), res, alpha=False)
     out.pixels.foreach_set(strip.ravel())
     out.filepath_raw = path
     out.file_format = "PNG"

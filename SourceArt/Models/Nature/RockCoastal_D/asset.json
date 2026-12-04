@@ -1,0 +1,26 @@
+{
+  "name": "RockCoastal_D",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    147.1,
+    115.7,
+    96.0
+  ],
+  "triangles": 81920,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "textures": {
+    "BC": "T_RockCoastal_D_BC.png (sRGB)",
+    "N": "T_RockCoastal_D_N.png (Normalmap, DirectX)",
+    "ORM": "T_RockCoastal_D_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Прибрежный камень: тёмная мокрая полоса снизу, усоногие, лишайник сверху. Ставить с утоплением 10–20 см в песок. Nanite."
+}
