@@ -74,6 +74,11 @@ void vertex() {
 		VERTEX.y += sin(t - u * wave * 0.5) * amp * w * swim;
 	} else if (mode == 3) {
 		tentacles(VERTEX, NORMAL, t);
+	} else if (mode == 4) {
+		// --- M22 fauna: vertical fluke stroke (dolphin, whale)
+		float w = pow(max(u + 0.30, 0.0) / 1.30, 2.0);
+		VERTEX.y += sin(t - u * wave) * amp * w * swim;
+		VERTEX.y -= sin(t) * amp * 0.10 * (1.0 - w) * swim;
 	} else {
 		VERTEX.x += sin(t - u * wave) * amp * (0.35 + 0.65 * (u * 0.5 + 0.5)) * swim;
 		if (rear != 0.0) {

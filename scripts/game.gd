@@ -6,7 +6,7 @@ signal connection_failed(reason: String)
 signal connected_ok
 signal chat_received(from: String, text: String, color: Color)
 
-const VERSION := "21"   # --- M21: character appearance (female/male), per-tool FP arms, remote action animations, polish
+const VERSION := "22"   # --- M21: character appearance (female/male), per-tool FP arms, remote action animations, polish
 const PORT := 7777
 const MAX_PLAYERS := 8
 const CELL := 2.0
@@ -406,7 +406,9 @@ const SWIM_KINDS := {
 	# --- M19 reef: reef fish (cosmetic schools, scripts/reef_life.gd): small fish beat fast, the parrotfish rows slowly
 	"damselfish": [0, 0.09, 13.0, 2.6], "butterflyfish": [0, 0.07, 10.0, 2.4], "parrotfish": [0, 0.06, 6.0, 2.3],
 	# --- M19 hazards: the lionfish hovers, its tail and fin fans ripple slowly
-	"lionfish": [0, 0.06, 3.2, 2.2]}
+	"lionfish": [0, 0.06, 3.2, 2.2],
+	# --- M22 fauna: vertical tail fluke stroke (mode 4) for cetaceans
+	"dolphin": [4, 0.14, 5.5, 2.2], "whale": [4, 0.55, 1.4, 2.0]}
 var _swim_mat_cache := {}
 
 ## Per-surface swim materials for a creature mesh (cached per model).

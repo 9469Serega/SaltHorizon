@@ -1144,6 +1144,7 @@ func start_server(load_save: bool) -> void:
 	_m17_apex_load(data)   # --- M17 apex: respawn timers of killed apex animals (optional save field)
 	_m19_hazards_load(data)   # --- M19 hazards: clams kept shut (optional save field)
 	_spawn_initial_creatures()
+	_m22_load(data)   # --- M22 fauna: restore tamed goats (optional save field)
 	ready_for_play = true
 	if not Game.dedicated: _spawn_player_node(1)
 	world_ready.emit()
@@ -1188,6 +1189,7 @@ func _snapshot() -> Dictionary:
 	_net_snapshot_extra(snap)   # --- M17 net: helm holders, the modes the stream continues from
 	_m18_snapshot_extra(snap)   # --- M18 boats: who sits in which canoe
 	_m19_snapshot_extra(snap)   # --- M19 hazards: jellyfish release data, clams kept shut
+	_m22_snapshot_extra(snap)   # --- M22 fauna: tamed goats & milk cooldowns
 	return snap
 
 @rpc("authority", "reliable")
@@ -1209,6 +1211,7 @@ func load_snapshot(data: Dictionary) -> void:
 	_recheck_research()
 	_m18_snapshot_loaded(data)   # --- M18 boats: canoe seats
 	_m19_snapshot_loaded(data)   # --- M19 hazards: jellyfish drift from their release data, clams kept shut
+	_m22_snapshot_loaded(data)   # --- M22 fauna: tamed goats
 	_net_snapshot_loaded(data)   # --- M17 net: helm holders; tell the server the world is here (motion may start)
 	ready_for_play = true
 	for id in Game.players:
@@ -1723,12 +1726,19 @@ func rq_interact(sid: int, k: String, action: String, arg: Variant) -> void:
 		"plant":
 			if data.get("planted", -1.0) < 0.0:
 				data["planted"] = Game.now()
+				data["boost"] = 0.0   # --- M22 farm: reset watering boost on new planting
 				piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
 			else:
 				give(sender, {"seeds": 1})
+		"water_crop":   # --- M22 farm: water crop_plot for 2x growth speed
+			if pc["kind"] == "crop_plot" and float(data.get("planted", -1.0)) >= 0.0:
+				data["water"] = minf(float(data.get("water", 0.0)) + 120.0, 240.0)
+				piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
 		"harvest":
 			if data.get("planted", -1.0) >= 0.0 and Structure.crop_progress(data) >= 1.0:
 				data["planted"] = -1.0
+				data["boost"] = 0.0
+				data["water"] = 0.0
 				piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
 				var crop18 := {"berries": _rng.randi_range(3, 6), "seeds": _rng.randi_range(1, 2)}
 				m18_forage(sender, "crop", crop18)   # --- M18 skills: foraging experience, a chance of one more item
@@ -1738,7 +1748,7 @@ func rq_interact(sid: int, k: String, action: String, arg: Variant) -> void:
 				if data.get("t0", -1.0) < 0.0 or Game.now() - float(data["t0"]) < 25.0: return
 				data["t0"] = -1.0
 				piece_set.rpc(sid, k, pc["kind"], pc["rot"], pc["hp"], data)
-				give(sender, {"cup_fresh": 1})
+				give(sender, {"cup_fresh": 1, "salt": 1})   # --- M22 farm: sea salt byproduct from desalination
 				return
 			var items: Dictionary = data.get("items", {})
 			if items.is_empty(): return
@@ -1830,6 +1840,7 @@ func _spawn_initial_creatures() -> void:
 				_server_spawn_creature("boar", i)
 	_m17_spawn_apex()   # --- M17 apex
 	_m19_spawn_lionfish()   # --- M19 hazards: a lionfish at each of its reef patches
+	_m22_spawn_fauna()   # --- M22 fauna: dolphins, whales, coconut crabs, tropical birds (own RNG)
 
 func _server_spawn_creature(kind: String, isl: int) -> void:
 	if kind == "lionfish":   # --- M19 hazards: at its reef patch (isl = site index)
@@ -1866,6 +1877,14 @@ func _server_spawn_creature(kind: String, isl: int) -> void:
 		for k in 40:
 			p = Vector3(_rng.randf_range(-500, 500), -8.0, _rng.randf_range(-500, 500))
 			if terrain_height(p.x, p.z) < -20.0: break
+	elif kind == "dolphin":   # --- M22 fauna
+		var ang := _rng.randf() * TAU
+		var r := _rng.randf_range(55.0, 140.0)
+		p = Vector3(cos(ang) * r, -1.0, sin(ang) * r)
+	elif kind == "whale":
+		var ang := _rng.randf() * TAU
+		var r := _rng.randf_range(160.0, 260.0)
+		p = Vector3(cos(ang) * r, -2.5, sin(ang) * r)
 	else:
 		var island: Island = islands[isl]
 		if island.spawn_points.is_empty(): return
@@ -1910,16 +1929,33 @@ func _server_rain(dt: float) -> void:
 	for s in structures.values():
 		for k in s.pieces:
 			var pc: Dictionary = s.pieces[k]
-			if pc["kind"] != "rain_catcher": continue
-			var w: float = float(pc["data"].get("water", 0.0))
-			if w >= 4.0: continue
-			var nw := minf(w + dt * (0.004 + storm * 0.06), 4.0)
-			var data: Dictionary = pc["data"].duplicate(true)
-			data["water"] = nw
-			if int(nw) != int(w) or nw >= 4.0:
-				piece_set.rpc(s.sid, k, pc["kind"], pc["rot"], pc["hp"], data)
-			else:
-				pc["data"]["water"] = nw
+			if pc["kind"] == "rain_catcher":
+				var w: float = float(pc["data"].get("water", 0.0))
+				if w >= 4.0: continue
+				var nw := minf(w + dt * (0.004 + storm * 0.06), 4.0)
+				var data: Dictionary = pc["data"].duplicate(true)
+				data["water"] = nw
+				if int(nw) != int(w) or nw >= 4.0:
+					piece_set.rpc(s.sid, k, pc["kind"], pc["rot"], pc["hp"], data)
+				else:
+					pc["data"]["water"] = nw
+			elif pc["kind"] == "crop_plot" and float(pc["data"].get("planted", -1.0)) >= 0.0:   # --- M22 farm: rain & watering boost
+				var cw: float = float(pc["data"].get("water", 0.0))
+				var changed := false
+				if storm > 0.25 and cw < 180.0:
+					cw = minf(cw + dt * 6.0 * storm, 180.0)
+					changed = true
+				var cb: float = float(pc["data"].get("boost", 0.0))
+				if cw > 0.0:
+					var use := minf(cw, dt)
+					cw -= use
+					cb += use
+					changed = true
+				if changed:
+					var cd: Dictionary = pc["data"].duplicate(true)
+					cd["water"] = cw
+					cd["boost"] = cb
+					piece_set.rpc(s.sid, k, pc["kind"], pc["rot"], pc["hp"], cd)
 
 func creature_killed(c: Creature, by_peer: int) -> void:
 	m18_kill(c, by_peer)   # --- M18 skills: hunting (and spear-fishing) experience, a chance of an extra piece of meat
@@ -1954,6 +1990,18 @@ func creature_killed(c: Creature, by_peer: int) -> void:
 	elif c.kind == "eel":
 		give(by_peer, {"raw_fish": 3})
 		_respawn_queue.append([Game.now() + 300.0, "eel", c.island_idx])
+	elif c.kind == "coconut_crab":   # --- M22 fauna
+		give(by_peer, {"crab_meat": 2, "hide": 1})
+		_respawn_queue.append([Game.now() + 240.0, "coconut_crab", c.island_idx])
+	elif c.kind == "tropibird":
+		give(by_peer, {"raw_meat": 1, "arrow": 2})
+		_respawn_queue.append([Game.now() + 220.0, "tropibird", c.island_idx])
+	elif c.kind == "dolphin":
+		give(by_peer, {"raw_fish": 3})
+		_respawn_queue.append([Game.now() + 300.0, "dolphin", c.island_idx])
+	elif c.kind == "whale":
+		give(by_peer, {"raw_meat": 8, "hide": 4})
+		_respawn_queue.append([Game.now() + 600.0, "whale", c.island_idx])
 	else:
 		give(by_peer, {"raw_meat": 3, "hide": 2})
 		_respawn_queue.append([Game.now() + 240.0, "boar", c.island_idx])
@@ -1991,6 +2039,7 @@ func save_world() -> void:
 	data["saved_at"] = Time.get_datetime_string_from_system(false, true)   # --- M20 UI: timestamp for save list
 	data["apex"] = _m17_apex_save()   # --- M17 apex
 	_m19_hazards_save(data)   # --- M19 hazards: clams kept shut
+	_m22_save(data)   # --- M22 fauna: tamed goats (optional save field)
 	if not _gifts.is_empty(): data["gifts"] = _gifts   # --- M17 net: items not yet confirmed by their client
 	var f := FileAccess.open(SAVE_DIR + Game.save_slot + ".json", FileAccess.WRITE)
 	if f:
@@ -3652,3 +3701,115 @@ func m19_res_world_pos(rid: String) -> Vector3:
 	if not isl.resources.has(rid): return Vector3.INF
 	return isl.position + (isl.resources[rid]["pos"] as Vector3)
 # --- end M19 review
+
+# ================================================================== M22 fauna & farm
+# --- M22 fauna
+## Separate RNG seeded from Game.world_seed so existing islands, resources and pre-M22 creatures are unchanged.
+func _m22_spawn_fauna() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(Game.world_seed) ^ 0x22FA1A
+	# 2 dolphin pods (3 dolphins each) in open sea around the archipelago
+	for pod in 2:
+		var ang := r.randf() * TAU
+		var dist := r.randf_range(55.0, 115.0)
+		var base := Vector3(cos(ang) * dist, -0.8, sin(ang) * dist)
+		for k in 3:
+			var p := base + Vector3(r.randf_range(-8.0, 8.0), 0.0, r.randf_range(-8.0, 8.0))
+			if terrain_height(p.x, p.z) > -5.0:
+				p = base + Vector3(cos(ang) * 45.0, 0.0, sin(ang) * 45.0)
+			creature_spawn.rpc(_alloc_id(), "dolphin", p, pod)
+	# 2 distant humpback whales cruising deep open water
+	for w in 2:
+		var wp := Vector3.ZERO
+		for _t in 30:
+			var a := r.randf() * TAU
+			var dist := r.randf_range(160.0, 260.0)
+			wp = Vector3(cos(a) * dist, -2.0, sin(a) * dist)
+			if terrain_height(wp.x, wp.z) < -14.0: break
+		creature_spawn.rpc(_alloc_id(), "whale", wp, -1)
+	# Palm coconut crabs on beach/jungle islands (up to 8) + tropical island birds (up to 12)
+	var crabs_n := 0
+	var birds_n := 0
+	for i in islands.size():
+		var isl: Island = islands[i]
+		if isl.spawn_points.is_empty(): continue
+		if isl.biome in ["beach", "jungle"] and crabs_n < 8:
+			var sp: Vector3 = isl.position + isl.spawn_points[r.randi() % isl.spawn_points.size()]
+			creature_spawn.rpc(_alloc_id(), "coconut_crab", sp, i)
+			crabs_n += 1
+		if isl.biome in ["beach", "jungle", "mangrove"] and birds_n < 12:
+			for _b in 2:
+				if birds_n >= 12: break
+				var bp: Vector3 = isl.position + isl.spawn_points[r.randi() % isl.spawn_points.size()]
+				creature_spawn.rpc(_alloc_id(), "tropibird", bp, i)
+				birds_n += 1
+
+## Client -> Server: feed (tame) or milk a goat. Validates peer, distance and cooldown.
+@rpc("any_peer", "reliable", "call_local")
+func rq_m22_goat(cid: int, act: String) -> void:
+	if not Game.is_server(): return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0: sender = 1
+	var c: Creature = creatures.get(cid)
+	if c == null or c.kind != "goat" or c.mode == "dead": return
+	if not _m18_near(sender, c.global_position, 5.5): return
+	if act == "feed":
+		if c.m22_tame < 3:
+			c.m22_tame = mini(c.m22_tame + 1, 3)
+			m22_goat_state.rpc(cid, c.m22_tame, c.m22_milk_t)
+			if c.m22_tame >= 3:
+				notify_all.rpc("%s приручил козу! Теперь её можно доить." % Game.player_label(sender))
+	elif act == "milk":
+		if c.m22_tame < 3: return
+		var now := Game.now()
+		if now < c.m22_milk_t: return
+		c.m22_milk_t = now + Creature.M22_MILK_CD
+		m22_goat_state.rpc(cid, c.m22_tame, c.m22_milk_t)
+		give(sender, {"milk": 1})
+
+@rpc("authority", "reliable", "call_local")
+func m22_goat_state(cid: int, tame: int, milk_t: float) -> void:
+	var c: Creature = creatures.get(cid)
+	if c != null:
+		c.m22_tame = clampi(tame, 0, 3)
+		c.m22_milk_t = milk_t
+
+func _m22_snapshot_extra(snap: Dictionary) -> void:
+	var gs := {}
+	for c in creatures.values():
+		if c.kind == "goat" and c.m22_tame > 0:
+			gs[c.cid] = [c.m22_tame, c.m22_milk_t]
+	if not gs.is_empty(): snap["m22_goats"] = gs
+
+func _m22_snapshot_loaded(data: Dictionary) -> void:
+	var gs = data.get("m22_goats", {})
+	if not (gs is Dictionary): return
+	for k in gs:
+		var cid := int(k)
+		var arr: Array = gs[k]
+		if arr.size() >= 2:
+			m22_goat_state(cid, int(arr[0]), float(arr[1]))
+
+func _m22_save(data: Dictionary) -> void:
+	var out := []
+	var now := Game.now()
+	for c in creatures.values():
+		if c.kind == "goat" and c.m22_tame > 0 and c.mode != "dead":
+			out.append({"isl": c.island_idx, "tame": c.m22_tame, "cd": maxf(0.0, c.m22_milk_t - now)})
+	if not out.is_empty(): data["m22_goats"] = out
+
+func _m22_load(data: Dictionary) -> void:
+	var raw = data.get("m22_goats", [])
+	if not (raw is Array) or (raw as Array).is_empty(): return
+	var used := {}
+	var now := Game.now()
+	for e in raw:
+		if not (e is Dictionary): continue
+		var isl := int(e.get("isl", -1))
+		for c in creatures.values():
+			if c.kind == "goat" and c.island_idx == isl and not used.has(c.cid):
+				used[c.cid] = true
+				c.m22_tame = clampi(int(e.get("tame", 0)), 0, 3)
+				c.m22_milk_t = now + float(e.get("cd", 0.0))
+				break
+# --- end M22 fauna

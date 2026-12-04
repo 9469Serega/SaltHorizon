@@ -309,6 +309,12 @@ func _slot_panel(i: int, hot: bool, kind := "inv") -> M20Slot:
 	n.add_theme_color_override("font_outline_color", Color.BLACK); n.add_theme_constant_override("outline_size", 4)
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(n)
+	# --- M22 farm: thin freshness strip along bottom of perishable food slots
+	var sb := ColorRect.new(); sb.name = "SpoilBar"
+	sb.anchor_top = 1.0; sb.anchor_bottom = 1.0; sb.anchor_left = 0.0; sb.anchor_right = 1.0
+	sb.offset_left = 4; sb.offset_right = -4; sb.offset_top = -5; sb.offset_bottom = -2
+	sb.mouse_filter = Control.MOUSE_FILTER_IGNORE; sb.visible = false
+	p.add_child(sb)
 	if hot:
 		var k := Label.new(); k.name = "KeyNum"; k.text = str(i + 1); k.position = Vector2(5, 2)
 		k.add_theme_font_size_override("font_size", 11)
@@ -322,19 +328,32 @@ func _fill_slot(p: Control, s, show_controls := false) -> void:
 	var icon: TextureRect = p.get_node("Icon")
 	var ab: Label = p.get_node("Abbr")
 	var n: Label = p.get_node("Num")
+	var sb: ColorRect = p.get_node_or_null("SpoilBar")
 	if p is M20Slot:
 		(p as M20Slot).item_id = "" if s == null else str(s["id"])
 		(p as M20Slot).item_n = 0 if s == null else int(s["n"])
 	if s == null:
 		icon.visible = false; ab.text = ""; n.text = ""
+		if sb: sb.visible = false
 		p.tooltip_text = ""
 		return
 	icon.visible = true
-	icon.texture = Items.icon(s["id"])
-	var nm: String = Items.item_name(s["id"])
+	var sid_s: String = str(s["id"])
+	icon.texture = Items.icon(sid_s)
+	var nm: String = Items.item_name(sid_s)
 	ab.text = "" if icon.texture else nm.substr(0, 6)
 	n.text = str(s["n"]) if int(s["n"]) > 1 else ""
-	p.tooltip_text = UiTheme.item_tooltip(str(s["id"]), int(s["n"]), show_controls)
+	var dur := Items.spoil_duration(sid_s)
+	var sp := float(s.get("spoil", 0.0))
+	if sb:
+		if dur > 0.0:
+			sb.visible = true
+			var fresh := clampf(1.0 - sp, 0.05, 1.0)
+			sb.anchor_right = lerpf(0.08, 0.92, fresh)
+			sb.color = Color(0.32, 0.78, 0.36, 0.9) if sp < 0.45 else (Color(0.92, 0.74, 0.24, 0.95) if sp < 0.78 else Color(0.88, 0.28, 0.22, 0.95))
+		else:
+			sb.visible = false
+	p.tooltip_text = UiTheme.item_tooltip(sid_s, int(s["n"]), show_controls, sp if dur > 0.0 else -1.0)
 
 # ------------------------------------------------------------------ updates
 func _process(dt: float) -> void:
@@ -1530,11 +1549,20 @@ func _m20_refresh_station() -> void:
 			else:
 				var p01 := clampf(Structure.crop_progress(data), 0.0, 1.0)
 				pb.value = p01
-				info_l.text = "Урожай созрел!" if p01 >= 1.0 else ("Растёт… %d%%" % int(p01 * 100.0))
+				var watered := Structure.m22_crop_watered(data)   # --- M22 farm: moisture & watering button
+				var w_txt := " • Полито (рост ×2)" if watered else " • Сухая почва"
+				info_l.text = "Урожай созрел!" if p01 >= 1.0 else ("Растёт… %d%%%s" % [int(p01 * 100.0), w_txt])
 				var tb := Button.new(); tb.text = "Собрать урожай"; tb.disabled = p01 < 1.0
 				if p01 >= 1.0: UiTheme.style_primary_btn(tb)
 				tb.pressed.connect(func(): world.rq_interact.rpc_id(1, sid, k, "harvest", null))
 				act_row.add_child(tb)
+				if p01 < 1.0:
+					var wb := Button.new()
+					wb.text = "Полить (вода: %d, кокос: %d)" % [player.count("cup_fresh"), player.count("coconut_open")]
+					wb.disabled = player.count("cup_fresh") <= 0 and player.count("coconut_open") <= 0
+					if not wb.disabled and not watered: UiTheme.style_primary_btn(wb)
+					wb.pressed.connect(func(): player.m22_water_crop(sid, k))
+					act_row.add_child(wb)
 		"motor":
 			var fl := float(data.get("fuel", 0.0))
 			pb.value = clampf(fl / 900.0, 0.0, 1.0)

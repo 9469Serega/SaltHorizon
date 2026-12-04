@@ -308,7 +308,10 @@ func add_item(id: String, n: int) -> int:
 	for s in inv:
 		if n <= 0: break
 		if s and s["id"] == id and s["n"] < st:
-			var add := mini(n, st - s["n"]); s["n"] += add; n -= add
+			var old_n: int = int(s["n"])
+			var add := mini(n, st - old_n); s["n"] = old_n + add; n -= add
+			if s.has("spoil"):   # --- M22 farm: fresh additions average stack spoilage
+				s["spoil"] = float(s["spoil"]) * float(old_n) / float(s["n"])
 	for i in inv.size():
 		if n <= 0: break
 		if inv[i] == null:
@@ -678,6 +681,7 @@ func _survival(dt: float) -> void:
 	if oxygen <= 0.0: hurt(dt * 8.0, "Утонул")
 	m17_status(dt)   # --- M17 status effects (bleeding, food poisoning, fracture, exposure, fatigue)
 	m19_hazard_tick(dt)   # --- M19 hazards: jellyfish burn, urchin spines, lionfish venom; touch checks
+	m22_spoil_tick(dt)    # --- M22 farm: perishable food spoilage in inventory
 	if food > 60.0 and water > 60.0 and health < 100.0 and not m17_blocks_regen():
 		health = minf(health + dt * 0.4, 100.0)
 
@@ -731,6 +735,8 @@ func eat(id: String, slot_idx := -1) -> void:
 	else: get_tree().create_timer(0.27).timeout.connect(Game.sfx.bind("eat_crunch", null, -4.0, 0.06))
 	food = clampf(food + it.get("food", 0), 0, 100)
 	water = clampf(water + it.get("water", 0), 0, 100)
+	if it.has("energy"):   # --- M22 farm: milk / stew / coco_milk restore energy
+		energy = clampf(energy + float(it["energy"]), 0.0, 100.0)
 	if it.get("cure", false) and poison > 0.0:
 		poison = 0.0
 		if hud: hud.notify("Яд выведен")
@@ -794,8 +800,11 @@ func _update_target() -> void:
 	elif not hit.is_empty():
 		var col = hit["collider"]
 		if col is Area3D and col.has_meta("creature_id"):
-			_target = {"type": "creature", "id": col.get_meta("creature_id")}
-			_hint("ЛКМ — атаковать" if held in ["spear", "axe", "spear_metal", "axe_metal", "spear_obsidian", "axe_obsidian", "knife"] else "")
+			var cid22 := int(col.get_meta("creature_id"))
+			_target = {"type": "creature", "id": cid22}
+			var gh22 := _m22_goat_hint(cid22)   # --- M22 fauna: tame / milk goat hint
+			if gh22 != "": _hint(gh22)
+			else: _hint("ЛКМ — атаковать" if held in ["spear", "axe", "spear_metal", "axe_metal", "spear_obsidian", "axe_obsidian", "knife"] else "")
 		elif col is StaticBody3D and col.has_meta("note_id"):
 			_target = {"type": "note", "id": int(col.get_meta("note_id"))}
 			_hint("E — прочитать записку экспедиции")
@@ -866,7 +875,10 @@ func _update_target() -> void:
 						var d: Dictionary = pc["data"]
 						if d.get("planted", -1.0) < 0.0: _hint("E — посадить семена (есть: %d)" % count("seeds"))
 						elif Structure.crop_progress(d) >= 1.0: _hint("E — собрать урожай")
-						else: _hint("Растёт… %d%%" % int(Structure.crop_progress(d) * 100))
+						else:
+							var pct := int(Structure.crop_progress(d) * 100)
+							if Structure.m22_crop_watered(d): _hint("Растёт (полито, ×2)… %d%% · %s — окно" % [pct, Game.key_name("station")])
+							else: _hint("Растёт… %d%% · E — полить (пресная вода / кокос) · %s — окно" % [pct, Game.key_name("station")])
 					_: _hint(nm + dmg_txt if held == "hammer" else "")
 			else:
 				_hint("")
@@ -914,6 +926,8 @@ func _interact() -> void:
 	if m18_seat_sid != 0:   # --- M18 boats: E stands up again
 		m18_stand_up(); return
 	match _target.get("type", ""):
+		"creature":   # --- M22 fauna: feed / milk goat
+			_m22_interact_creature(int(_target["id"]))
 		"note":
 			read_note(int(_target["id"]))
 		"lighthouse":
@@ -1008,6 +1022,8 @@ func _interact() -> void:
 						elif hud: hud.notify("Нет семян")
 					elif Structure.crop_progress(d) >= 1.0:
 						world.rq_interact.rpc_id(1, s.sid, k, "harvest", null)
+					else:   # --- M22 farm: water growing crop with fresh water or open coconut
+						m22_water_crop(s.sid, k)
 
 func _m20_open_target_station() -> void:   # --- M20 UI: open a station's UI window with F
 	if hud == null or _target.get("type", "") != "piece": return
@@ -1185,6 +1201,7 @@ func on_rescued() -> void:
 func on_crafted(r: Dictionary) -> void:
 	if r.get("station", "") == "campfire": _flags["cooked"] = true
 	if r["out"] == "knife": _flags["knife"] = true
+	if r.has("returns"): add_item(str(r["returns"]), 1)   # --- M22 farm: salt / stew return empty cup
 	m18_on_crafted(r)   # --- M18 skills: crafting (or cooking) experience, a chance to get a material back
 	quest_tick()
 
@@ -1730,6 +1747,10 @@ const M21_FP_POSE := {
 	"cup_salt": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
 	"cup_fresh": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
 	"herbal_tea": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],
+	"milk": [Vector3(-0.02, 0.02, 0.02), Vector3(14.0, -8.0, 6.0)],          # --- M22
+	"coco_milk": [Vector3(-0.02, 0.02, 0.02), Vector3(12.0, -6.0, 5.0)],
+	"tropical_stew": [Vector3(-0.02, 0.02, 0.02), Vector3(10.0, -6.0, 4.0)],
+	"salt": [Vector3(-0.02, 0.01, 0.02), Vector3(8.0, -10.0, 6.0)],
 }
 var _m21_equip_t := 0.0
 var _m21_pose_off := Vector3.ZERO
@@ -4060,3 +4081,86 @@ func _m19p_paddle(bt: Basis, tp: Vector3, u: Vector3, swap: float, eye: Vector3)
 	_m19p_reach(ra, eye + tp + off - u * d_r, Vector3(0.6, -0.8, 0.35))
 	_m19p_reach(la, eye + tp + off - u * d_l, Vector3(-0.6, -0.8, 0.35))
 # --- end M19 poses
+
+# ================================================================== M22 fauna & farm
+# --- M22 fauna & farm
+var _m22_spoil_acc := 0.0
+
+## Advance food spoilage across inventory slots (ticked every 5 s; tests may call with large dt directly).
+func m22_spoil_tick(dt: float, force := false) -> int:
+	if dead: return 0
+	var step := dt
+	if not force:
+		_m22_spoil_acc += dt
+		if _m22_spoil_acc < 5.0: return 0
+		step = _m22_spoil_acc
+		_m22_spoil_acc = 0.0
+	var spoiled_n := 0
+	var dirty := false
+	for i in inv.size():
+		var s = inv[i]
+		if s == null: continue
+		var id: String = str(s["id"])
+		var dur := Items.spoil_duration(id)
+		if dur <= 0.0: continue
+		var sp := float(s.get("spoil", 0.0)) + step / dur
+		if sp >= 1.0:
+			inv[i] = {"id": "spoiled_food", "n": int(s["n"])}
+			spoiled_n += int(s["n"])
+			dirty = true
+		else:
+			s["spoil"] = sp
+	if dirty:
+		_on_inv_changed()
+		if hud: hud.notify("Часть еды испортилась — солите, вяльте или коптите запасы")
+	return spoiled_n
+
+func _m22_goat_hint(cid: int) -> String:
+	var c: Creature = world.creatures.get(cid)
+	if c == null or c.kind != "goat" or c.mode == "dead": return ""
+	if c.m22_is_tamed():
+		if c.m22_can_milk(): return "E — подоить приручённую козу (козье молоко)"
+		var left := maxi(1, int(ceil(c.m22_milk_t - Game.now())))
+		return "Приручённая коза (дойка через %d с)" % left
+	if count("berries") > 0 or count("leaves") > 0:
+		return "E — покормить козу (%d/3: ягоды или листья)" % c.m22_tame
+	return "Дикая коза (возьмите ягоды или листья, чтобы приручить)"
+
+func _m22_interact_creature(cid: int) -> void:
+	var c: Creature = world.creatures.get(cid)
+	if c == null or c.kind != "goat" or c.mode == "dead": return
+	if c.m22_is_tamed():
+		if c.m22_can_milk():
+			_fp_action("use", 0.55)
+			world.rq_m22_goat.rpc_id(1, cid, "milk")
+		elif hud:
+			hud.notify("Коза ещё не готова к дойке")
+		return
+	var feed := ""
+	if held in ["berries", "leaves"] and count(held) > 0: feed = held
+	elif count("berries") > 0: feed = "berries"
+	elif count("leaves") > 0: feed = "leaves"
+	if feed == "":
+		if hud: hud.notify("Нужны ягоды или пальмовые листья, чтобы покормить козу")
+		return
+	remove_item(feed, 1)
+	_fp_action("use", 0.45)
+	world.rq_m22_goat.rpc_id(1, cid, "feed")
+	if hud and c.m22_tame + 1 < 3:
+		hud.notify("Коза приняла угощение (%d/3)" % (c.m22_tame + 1))
+
+## Water a growing crop_plot using fresh water (returns empty cup) or an open coconut.
+func m22_water_crop(sid: int, k: String) -> bool:
+	if count("cup_fresh") > 0:
+		remove_item("cup_fresh", 1)
+		add_item("cup", 1)
+	elif count("coconut_open") > 0:
+		remove_item("coconut_open", 1)
+	else:
+		if hud: hud.notify("Нужна пресная вода или вскрытый кокос для полива")
+		return false
+	_fp_action("use", 0.5)
+	world.rq_interact.rpc_id(1, sid, k, "water_crop", null)
+	if hud: hud.notify("Грядка полита! Урожай растёт вдвое быстрее")
+	return true
+# --- end M22 fauna & farm

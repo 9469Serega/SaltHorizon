@@ -90,6 +90,22 @@ const ITEMS := {
 	"spyglass": {"name": "Подзорная труба", "stack": 1, "kind": "tool", "model": "spyglass", "icon": Color(0.72, 0.56, 0.28),
 		"desc": "Удерживайте ПКМ — приблизить. Задержите взгляд на далёком острове, обломках корабля или маяке — они появятся на карте."},
 	# --- end M19 spyglass
+	# --- M22 fauna & farm: goat milk, sea salt, salted preserves, pot dishes, spoiled food
+	"milk": {"name": "Козье молоко", "stack": 10, "kind": "drink", "food": 22, "water": 28, "hp": 4, "energy": 12, "model": "milk", "icon": Color(0.95, 0.93, 0.86),
+		"desc": "Свежее молоко приручённой козы. Утоляет жажду и голод, восстанавливает бодрость."},
+	"salt": {"name": "Морская соль", "stack": 40, "kind": "res", "model": "salt", "icon": Color(0.92, 0.94, 0.97),
+		"desc": "Выпаривается из солёной воды на костре или остаётся в опреснителе. Нужна для засолки еды и похлёбки."},
+	"salted_fish": {"name": "Солёная рыба", "stack": 20, "kind": "food", "food": 28, "water": -4, "hp": 2, "model": "salted_food", "icon": Color(0.72, 0.68, 0.62),
+		"desc": "Засолённая рыба — не портится в долгих плаваниях."},
+	"salted_meat": {"name": "Солёное мясо", "stack": 20, "kind": "food", "food": 36, "water": -5, "hp": 4, "model": "salted_food", "icon": Color(0.66, 0.44, 0.36),
+		"desc": "Засолённое мясо — не портится и подходит для дальних походов."},
+	"tropical_stew": {"name": "Тропическая похлёбка", "stack": 5, "kind": "food", "food": 52, "water": 34, "hp": 16, "energy": 18, "model": "tropical_stew", "icon": Color(0.84, 0.54, 0.20),
+		"desc": "Наваристая похлёбка из рыбы, ягод и морской соли. Отлично восстанавливает силы и бодрость."},
+	"coco_milk": {"name": "Кокосово-молочный напиток", "stack": 5, "kind": "drink", "food": 18, "water": 48, "hp": 6, "energy": 25, "model": "coco_milk", "icon": Color(0.96, 0.95, 0.88),
+		"desc": "Освежающий напиток из кокоса и козьего молока. Снимает усталость и утоляет жажду."},
+	"spoiled_food": {"name": "Испорченная еда", "stack": 20, "kind": "food", "food": 4, "water": -2, "hp": -6, "poison_chance": 0.65, "model": "spoiled_food", "icon": Color(0.38, 0.44, 0.22),
+		"desc": "Пропавшая еда — может вызвать отравление. Годится разве что на приманку."},
+	# --- end M22 fauna & farm
 }
 
 # station: "" (anywhere) or "campfire"
@@ -136,6 +152,12 @@ const RECIPES := [
 	{"out": "canoe", "n": 1, "cost": {"wood": 10, "rope": 3, "stick": 2}, "tool": "axe", "cat": "Транспорт"},   # --- M18 boats: hollowed out with an axe (any axe, see has_tool)
 	{"out": "cooked_fish", "n": 1, "cost": {"lionfish": 1}, "station": "campfire", "cat": "Кухня"},   # --- M19 hazards: a lionfish fries like any fish
 	{"out": "spyglass", "n": 1, "cost": {"scrap": 3, "plastic": 2, "hide": 1}, "cat": "Инструменты", "research": "cartography"},   # --- M19 spyglass: tubes of scrap metal, lenses from clear bottles, a leather grip
+	# --- M22 fauna & farm: salt evaporation, salting preserves, pot recipes
+	{"out": "salt", "n": 2, "cost": {"cup_salt": 1}, "station": "campfire", "cat": "Кухня", "returns": "cup"},
+	{"out": "salted_fish", "n": 1, "cost": {"raw_fish": 1, "salt": 1}, "cat": "Кухня"},
+	{"out": "salted_meat", "n": 1, "cost": {"raw_meat": 1, "salt": 1}, "cat": "Кухня"},
+	{"out": "tropical_stew", "n": 1, "cost": {"raw_fish": 1, "berries": 2, "cup_fresh": 1, "salt": 1}, "station": "clay_pot", "cat": "Кухня", "returns": "cup"},
+	{"out": "coco_milk", "n": 1, "cost": {"milk": 1, "coconut": 1}, "station": "clay_pot", "cat": "Кухня"},
 ]
 
 # slot: f = cell floor, w = edge, o = object on a cell
@@ -281,3 +303,21 @@ static func has_tool(p, tool: String) -> bool:
 		if int(p.count(t)) > 0: return true
 	return false
 # --- end M18 boats
+
+# --- M22 fauna & farm: food spoilage durations (seconds until spoiled; 0 = never spoils)
+const M22_SPOIL_SECS := {
+	"raw_fish": 720.0, "raw_meat": 720.0, "raw_shark": 780.0, "crab_meat": 660.0,
+	"lionfish": 660.0, "oyster": 600.0, "sea_cucumber": 720.0,
+	"cooked_fish": 1320.0, "cooked_meat": 1320.0, "cooked_shark": 1440.0, "cooked_crab": 1200.0,
+	"cooked_cucumber": 1320.0, "coconut_open": 960.0, "berries": 1200.0, "milk": 900.0,
+	"fish_soup": 1500.0, "meat_stew": 1500.0, "tropical_stew": 1500.0, "coco_milk": 1200.0,
+}
+
+static func spoil_duration(id: String) -> float:
+	return float(M22_SPOIL_SECS.get(id, 0.0))
+
+static func spoil_label(frac: float) -> String:
+	if frac < 0.45: return "Свежее"
+	if frac < 0.78: return "Начинает портиться"
+	return "Скоро испортится!"
+# --- end M22 fauna & farm

@@ -260,7 +260,7 @@ static func _make_check_icon(checked: bool) -> ImageTexture:
 			img.set_pixel(p.x, p.y + 1, TEXT_CREAM)
 	return ImageTexture.create_from_image(img)
 
-static func item_tooltip(id: String, count_n := 1, show_controls := true) -> String:
+static func item_tooltip(id: String, count_n := 1, show_controls := true, spoil := -1.0) -> String:
 	var it: Dictionary = Items.ITEMS.get(id, {})
 	var nm: String = Items.item_name(id)
 	var lines := PackedStringArray()
@@ -279,6 +279,9 @@ static func item_tooltip(id: String, count_n := 1, show_controls := true) -> Str
 	if it.has("water") and int(it["water"]) != 0:
 		var wv := int(it["water"])
 		stats.append("Вода: %s%d" % ["+" if wv > 0 else "", wv])
+	if it.has("energy") and int(it["energy"]) != 0:   # --- M22 farm
+		var ev := int(it["energy"])
+		stats.append("Бодрость: %s%d" % ["+" if ev > 0 else "", ev])
 	if it.has("hp") and int(it["hp"]) != 0:
 		var hv := int(it["hp"])
 		stats.append("Здоровье: %s%d" % ["+" if hv > 0 else "", hv])
@@ -286,9 +289,12 @@ static func item_tooltip(id: String, count_n := 1, show_controls := true) -> Str
 	if str(it.get("treats", "")) == "fracture": stats.append("Лечит перелом")
 	if id == "bandage": stats.append("Останавливает кровотечение")
 	if it.has("dmg"): stats.append("Урон: %d" % int(it["dmg"]))
-	if it.has("poison_chance"): stats.append("Риск отравления сырым!")
+	if it.has("poison_chance"): stats.append("Риск отравления!")
 	if stats.size() > 0:
 		lines.append(" • ".join(stats))
+	if spoil >= 0.0 and Items.spoil_duration(id) > 0.0:   # --- M22 farm: freshness readout
+		var fresh := int(round((1.0 - clampf(spoil, 0.0, 1.0)) * 100.0))
+		lines.append("Свежесть: %s (%d%%)" % [Items.spoil_label(spoil), fresh])
 	if show_controls:
 		var ctrl := "ЛКМ — перетащить · Shift+ЛКМ — быстро перенести · СКМ/Ctrl+ЛКМ — разделить"
 		if kind in ["food", "drink", "heal"]: ctrl += "\nПКМ — использовать"

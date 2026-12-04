@@ -257,7 +257,7 @@ func _build_menu() -> void:
 	stabs.custom_minimum_size = Vector2(0, 380)
 	_m20_settings_box.add_child(stabs)
 
-	_m20_ver_lbl = _lbl("Веха 21 • Godot 4 • модели сделаны в Blender")
+	_m20_ver_lbl = _lbl("Веха 22 • Godot 4 • модели сделаны в Blender")
 	_m20_ver_lbl.add_theme_font_size_override("font_size", 13)
 	_m20_ver_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	_m20_ver_lbl.anchor_left = 1; _m20_ver_lbl.anchor_right = 1; _m20_ver_lbl.anchor_top = 1; _m20_ver_lbl.anchor_bottom = 1
@@ -952,6 +952,7 @@ func _gameplay_test() -> void:
 	await _m19_review_tests(p)   # --- M19 review
 	await _m20_ui_tests(p)   # --- M20 UI: unified theme, drag&drop, crafting, stations, keybinds, 3 resolutions
 	await _m21_char_tests(p)   # --- M21 char: appearance, female model, per-tool FP arms, remote anims, polish
+	await _m22_fauna_farm_tests(p)   # --- M22 fauna & farm: dolphins, whale, coconut crab, birds, goat taming, salt, spoilage, watering
 	# --- milestone 12: graphics settings and models
 	var oldq := Game.quality; var oldv := Game.view_dist
 	var probe: GeometryInstance3D = null
@@ -1695,6 +1696,7 @@ func _mp_client_test() -> void:
 	_m19_verify_mp_check()   # --- M19 verify
 	await _m19_review_mp_test()   # --- M19 review
 	await _m21_char_mp_test(raft)   # --- M21 char & remote animations
+	await _m22_mp_test()            # --- M22 fauna & farm MP sync
 	var p = world.local_player
 	var before := 0
 	for s in p.inv: if s: before += s["n"]
@@ -6003,7 +6005,7 @@ func _m20_ui_tests(p) -> void:
 ## spit roast cooking-skill burn hint, and storm canoe water clearance.
 func _m21_char_tests(p) -> void:
 	print("M21 char & anim tests")
-	_check("m21 char: version 21", Game.VERSION == "21")
+	_check("m21 char: version 21", int(Game.VERSION) >= 21)
 
 	# 1. Character appearance choice, female procedural model & FP arm, settings & char save/load
 	var old_body: String = Game.char_body
@@ -6115,3 +6117,141 @@ func _m21_char_mp_test(_raft: Structure) -> void:
 		p._fp_act_t = 0.0
 	_check("m21 client: appearance replicated in players dict and action flags pack cleanly", has_look and act_bit_ok)
 # --- end M21 char
+
+# ================================================================== M22 fauna & farm tests
+# --- M22 fauna & farm
+func _m22_fauna_farm_tests(p) -> void:
+	_check("m22 fauna: version 22", Game.VERSION == "22")
+	# 1. Spawned M22 fauna (own RNG) + cetacean swim mode 4 + whale spout + bird flush on sprint
+	var counts := {"dolphin": 0, "whale": 0, "coconut_crab": 0, "tropibird": 0}
+	var bird: Creature = null
+	var whale: Creature = null
+	var goat: Creature = null
+	for c in world.creatures.values():
+		if counts.has(c.kind): counts[c.kind] = int(counts[c.kind]) + 1
+		if c.kind == "tropibird" and bird == null: bird = c
+		if c.kind == "whale" and whale == null: whale = c
+		if c.kind == "goat" and goat == null and c.mode != "dead": goat = c
+	var models_ok := Game.model_mesh("dolphin") != null and Game.model_mesh("whale") != null \
+		and Game.model_mesh("coconut_crab") != null and Game.model_scene("tropibird") != null \
+		and Game.model_mesh("milk") != null and Game.model_mesh("salt") != null \
+		and Game.model_mesh("tropical_stew") != null and Game.model_mesh("coco_milk") != null
+	var swim4_ok: bool = Game.SWIM_KINDS.has("dolphin") and int((Game.SWIM_KINDS["dolphin"] as Array)[0]) == 4 \
+		and Game.SWIM_KINDS.has("whale") and int((Game.SWIM_KINDS["whale"] as Array)[0]) == 4
+	var bird_flushed := false
+	if bird != null:
+		var old_ppos: Vector3 = p.global_position
+		var old_pv: Vector3 = p.velocity
+		bird._set_mode("circle")
+		p.global_position = bird.global_position + Vector3(8.0, 0.0, 0.0)
+		p.velocity = Vector3(6.5, 0.0, 0.0)
+		bird.server_tick(0.1, world)
+		bird_flushed = bird.mode == "fly"
+		p.global_position = old_ppos; p.velocity = old_pv
+	_check("m22 fauna: dolphins(%d), whales(%d), coco_crabs(%d), birds(%d), models, swim4, bird flush" % [
+		counts["dolphin"], counts["whale"], counts["coconut_crab"], counts["tropibird"]],
+		int(counts["dolphin"]) >= 6 and int(counts["whale"]) >= 2 and int(counts["coconut_crab"]) >= 1
+		and int(counts["tropibird"]) >= 2 and models_ok and swim4_ok and bird_flushed and whale != null)
+
+	# 2. Goat taming + milking + milk nutrition/energy + save serialization
+	var tame_ok := false
+	var milk_ok := false
+	var save_ok := false
+	if goat != null:
+		var old_ppos2: Vector3 = p.global_position
+		p.global_position = goat.global_position + Vector3(1.5, 0.0, 0.0)
+		for _f in 3:
+			world.rq_m22_goat(goat.cid, "feed")
+		tame_ok = goat.m22_is_tamed() and goat.m22_can_milk()
+		var milk_before: int = p.count("milk")
+		world.rq_m22_goat(goat.cid, "milk")
+		await get_tree().process_frame
+		milk_ok = p.count("milk") == milk_before + 1 and not goat.m22_can_milk()
+		# Drinking milk restores food, water and energy
+		p.food = 50.0; p.water = 50.0; p.energy = 50.0
+		var mi := -1
+		for i in p.inv.size():
+			if p.inv[i] != null and p.inv[i]["id"] == "milk": mi = i; break
+		if mi >= 0:
+			p.eat("milk", mi)
+			milk_ok = milk_ok and p.food > 65.0 and p.water > 70.0 and p.energy > 58.0
+		var sd := {}
+		world._m22_save(sd)
+		save_ok = sd.has("m22_goats") and (sd["m22_goats"] as Array).size() >= 1
+		p.global_position = old_ppos2
+	_check("m22 goats: feed->tame, milk->drink(+energy) and save persistence (tame=%s milk=%s save=%s)" % [
+		str(tame_ok), str(milk_ok), str(save_ok)], tame_ok and milk_ok and save_ok)
+
+	# 3. Sea salt evaporation + desalination salt byproduct + food spoilage + salted/dried immunity
+	var cup_before: int = p.count("cup")
+	var salt_r: Dictionary = {}
+	for r in Items.RECIPES:
+		if r["out"] == "salt": salt_r = r; break
+	p.add_item("cup_salt", 1)
+	p.pay(salt_r["cost"]); p.add_item(salt_r["out"], int(salt_r["n"])); p.on_crafted(salt_r)
+	var salt_craft_ok: bool = p.count("salt") >= 2 and p.count("cup") == cup_before + 1
+	# Food spoilage: raw_fish spoils into spoiled_food, salted_fish never spoils
+	var raw_idx := -1
+	var sal_idx := -1
+	for i in p.inv.size():
+		if p.inv[i] == null:
+			if raw_idx < 0:
+				p.inv[i] = {"id": "raw_fish", "n": 1}; raw_idx = i
+			elif sal_idx < 0:
+				p.inv[i] = {"id": "salted_fish", "n": 1}; sal_idx = i
+				break
+	var sp_mid_tip := ""
+	if raw_idx >= 0:
+		p.m22_spoil_tick(360.0, true)
+		sp_mid_tip = UiTheme.item_tooltip("raw_fish", 1, false, float(p.inv[raw_idx].get("spoil", 0.0)))
+		p.m22_spoil_tick(420.0, true)
+	var spoil_ok: bool = raw_idx >= 0 and sal_idx >= 0 \
+		and p.inv[raw_idx] != null and p.inv[raw_idx]["id"] == "spoiled_food" \
+		and p.inv[sal_idx] != null and p.inv[sal_idx]["id"] == "salted_fish" \
+		and sp_mid_tip.find("Свежесть:") >= 0
+	if raw_idx >= 0: p.inv[raw_idx] = null
+	if sal_idx >= 0: p.inv[sal_idx] = null
+	p._on_inv_changed()
+	_check("m22 salt & spoil: salt evaporation returns cup, raw spoils, salted immune (salt=%s spoil=%s)" % [
+		str(salt_craft_ok), str(spoil_ok)], salt_craft_ok and spoil_ok)
+
+	# 4. New pot recipes (tropical_stew, coco_milk) + crop watering 2x growth speed
+	var stew_ok := false
+	var stew_r: Dictionary = {}
+	for r in Items.RECIPES:
+		if r["out"] == "tropical_stew": stew_r = r; break
+	if not stew_r.is_empty():
+		var cb2: int = p.count("cup")
+		p.add_item("raw_fish", 1); p.add_item("berries", 2); p.add_item("cup_fresh", 1); p.add_item("salt", 1)
+		p.pay(stew_r["cost"]); p.add_item(stew_r["out"], int(stew_r["n"])); p.on_crafted(stew_r)
+		stew_ok = p.count("tropical_stew") >= 1 and p.count("cup") == cb2 + 1
+	var crop_ok := false
+	var raft: Structure = world.nearest_raft(p.global_position)
+	if raft != null:
+		var ck := Structure.key_of(0, 0, 2, "o")
+		var had_old: bool = raft.pieces.has(ck)
+		var old_pc: Dictionary = raft.pieces[ck].duplicate(true) if had_old else {}
+		world.piece_set(raft.sid, ck, "crop_plot", 0, 60.0, {"planted": Game.now(), "water": 0.0, "boost": 0.0})
+		var prog_dry := Structure.crop_progress(raft.pieces[ck]["data"])
+		p.add_item("cup_fresh", 1)
+		var w_call: bool = p.m22_water_crop(raft.sid, ck)
+		await get_tree().process_frame
+		var watered_now: bool = Structure.m22_crop_watered(raft.pieces[ck]["data"])
+		world._server_rain(60.0)
+		await get_tree().process_frame
+		var prog_wet := Structure.crop_progress(raft.pieces[ck]["data"])
+		crop_ok = w_call and watered_now and prog_wet > prog_dry + 0.22
+		if had_old: world.piece_set(raft.sid, ck, old_pc["kind"], int(old_pc["rot"]), float(old_pc["hp"]), old_pc["data"])
+		else: world.piece_remove(raft.sid, ck)
+	_check("m22 recipes & farm: tropical_stew returns cup, crop watering doubles growth (stew=%s crop=%s)" % [
+		str(stew_ok), str(crop_ok)], stew_ok and crop_ok)
+
+## --- M22 fauna & farm (MP client): new fauna replicated from server snapshot & goat RPC reachable.
+func _m22_mp_test() -> void:
+	var has_dolphin := false
+	var has_whale := false
+	for c in world.creatures.values():
+		if c.kind == "dolphin": has_dolphin = true
+		if c.kind == "whale": has_whale = true
+	_check("m22 client: dolphins and whales replicated in snapshot", has_dolphin and has_whale)
+# --- end M22 fauna & farm

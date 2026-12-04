@@ -83,13 +83,14 @@ func setup(id: int, k: String, p: Vector3) -> void:
 	position = p; _tpos = p; _last_pos = p
 	max_hp = {"shark": 200.0, "boar": 70.0, "eel": 60.0, "crab": 8.0, "ray": 40.0, "turtle": 60.0, "barracuda": 45.0, "hammerhead": 260.0, "goat": 45.0, "snake": 20.0,
 		"crocodile": 240.0, "grouper": 130.0, "octopus": 150.0,   # --- M17 apex
-		"jellyfish": 4.0, "lionfish": 14.0}[kind]   # --- M19 hazards
+		"jellyfish": 4.0, "lionfish": 14.0,   # --- M19 hazards
+		"dolphin": 120.0, "whale": 900.0, "coconut_crab": 40.0, "tropibird": 15.0}[kind]   # --- M22 fauna
 	hp = max_hp
 
 func _ready() -> void:
 	if kind == "jellyfish":   # --- M19 hazards: a translucent drifter with its own shader
 		_m19_jelly_model()
-	elif kind in ["shark", "eel", "crab", "ray", "turtle", "barracuda", "hammerhead", "snake", "grouper", "octopus", "lionfish"]:   # --- M19 hazards: + lionfish
+	elif kind in ["shark", "eel", "crab", "ray", "turtle", "barracuda", "hammerhead", "snake", "grouper", "octopus", "lionfish", "dolphin", "whale", "coconut_crab"]:   # --- M22 fauna
 		model = Node3D.new()
 		var mi := MeshInstance3D.new()
 		mi.mesh = Game.model_mesh(kind)
@@ -104,6 +105,7 @@ func _ready() -> void:
 			if kind == "turtle": mi.set_instance_shader_parameter("flap_in", 0.42)   # rigid shell, flippers stroke
 			_swim_mi = mi
 		if kind == "lionfish": model.scale = Vector3.ONE * M19_LION_SCALE   # --- M19 hazards
+		if kind == "whale" and not Game.dedicated: _m22_make_spout()   # --- M22 fauna: whale blowhole spray
 	else:
 		model = Game.model_instance(kind)
 		add_child(model)
@@ -121,6 +123,9 @@ func _ready() -> void:
 			if kind == "boar" and not Game.dedicated: _add_neck_plug()
 		_tail = model.find_child("tail", true, false) as Node3D
 		if kind == "crocodile": _croc_setup()   # --- M17 apex
+		if kind == "tropibird":   # --- M22 fauna: cache bird wings for flapping
+			_m22_wing_l = model.find_child("wing_l", true, false) as Node3D
+			_m22_wing_r = model.find_child("wing_r", true, false) as Node3D
 	_last_mode = mode
 	_last_hp = hp
 	_last_yaw = rotation.y
@@ -161,6 +166,14 @@ func _ready() -> void:
 		b.size = Vector3(0.5, 1.3, 0.5) * js; cs.position = Vector3(0, -0.55 * js, 0)
 	elif kind == "lionfish":    # --- M19 hazards: body and the fan of spines
 		b.size = Vector3(0.36, 0.42, 0.55)
+	elif kind == "dolphin":     # --- M22 fauna
+		b.size = Vector3(0.8, 0.75, 2.5)
+	elif kind == "whale":
+		b.size = Vector3(3.4, 2.8, 12.2)
+	elif kind == "coconut_crab":
+		b.size = Vector3(0.85, 0.50, 0.85); cs.position = Vector3(0, 0.22, 0)
+	elif kind == "tropibird":
+		b.size = Vector3(0.55, 0.45, 0.55); cs.position = Vector3(0, 0.22, 0)
 	else:
 		b.size = Vector3(0.8, 1.0, 1.6); cs.position = Vector3(0, 0.6, 0)
 	cs.shape = b
@@ -180,7 +193,8 @@ func _process(dt: float) -> void:
 		if _cam_ok: _cam_pos = cam.global_position
 	if not _cam_ok: return   # nobody is looking
 	_anim_acc += dt
-	var near := _cam_pos.distance_squared_to(global_position) < ANIM_DIST * ANIM_DIST
+	var anim_r := 340.0 if kind == "whale" else ANIM_DIST   # --- M22 fauna: whale spout visible afar
+	var near := _cam_pos.distance_squared_to(global_position) < anim_r * anim_r
 	if not near and (fr + cid) % 8 != 0: return
 	_animate(_anim_acc, near)
 	_anim_acc = 0.0
@@ -229,7 +243,9 @@ func _animate(dt: float, near: bool) -> void:
 		_flinch_t += dt
 		if _flinch_t > FLINCH_TIME: _flinch_t = -1.0
 	if kind == "boar" or kind == "goat": _anim_quad(dt, near)
-	elif kind == "crab": _anim_crab(dt, near)
+	elif kind == "crab" or kind == "coconut_crab": _anim_crab(dt, near)   # --- M22 fauna
+	elif kind == "tropibird": _m22_anim_bird(dt, near)   # --- M22 fauna
+	elif kind == "dolphin" or kind == "whale": _m22_anim_cetacean(dt, near)   # --- M22 fauna
 	elif kind == "crocodile": _anim_croc(dt, near)     # --- M17 apex
 	elif kind == "octopus": _anim_octopus(dt, near)    # --- M17 apex
 	elif kind == "jellyfish": _m19_anim_jelly(dt, near)   # --- M19 hazards
@@ -594,6 +610,10 @@ func server_tick(dt: float, world) -> void:
 	elif kind == "octopus": _octopus_ai(dt, world)
 	elif kind == "jellyfish": _m19_jelly_ai(dt, world)   # --- M19 hazards
 	elif kind == "lionfish": _m19_lion_ai(dt, world)     # --- M19 hazards
+	elif kind == "dolphin": _m22_dolphin_ai(dt, world)   # --- M22 fauna
+	elif kind == "whale": _m22_whale_ai(dt, world)
+	elif kind == "coconut_crab": _m22_coco_crab_ai(dt, world)
+	elif kind == "tropibird": _m22_bird_ai(dt, world)
 	else: _boar_ai(dt, world)
 
 func _crab_ai(dt: float, world) -> void:
@@ -740,17 +760,35 @@ func _snake_ai(dt: float, world) -> void:
 func _goat_ai(dt: float, world) -> void:
 	if mode == "dead": return
 	var isl: Island = world.islands[island_idx]
+	# --- M22 fauna: tamed goats stay friendly & follow food; wild goats spook further on sprint noise
 	var threat = null
+	var feeder = null
 	for pl in world.players_node.get_children():
-		if not pl.dead and pl.global_position.distance_to(position) < 7.0: threat = pl
+		if pl.dead: continue
+		var d: float = pl.global_position.distance_to(position)
+		var holds_food: bool = pl.held in ["berries", "leaves"]
+		var noisy: bool = pl.velocity.length() > 5.0
+		if m22_tame >= 3:
+			if holds_food and d < 14.0: feeder = pl
+		else:
+			var spook_r := 13.5 if noisy else (2.0 if holds_food else 7.0)
+			if d < spook_r: threat = pl
 	if threat or (mode == "flee" and mode_t < 5.0):
 		rest_t = 0.0
 		if threat: target_peer = int(str(threat.name))
 		var src: Vector3 = threat.global_position if threat else position - global_transform.basis.z
 		var away: Vector3 = position - src; away.y = 0
 		_move_toward(position + away.normalized() * 6.0, 5.8, dt, 5.0)
+	elif feeder != null:
+		rest_t = 0.0
+		if mode != "follow": _set_mode("follow")
+		var d_f: float = position.distance_to(feeder.global_position)
+		if d_f > 2.3:
+			_move_toward(feeder.global_position, 2.7, dt, 3.8)
+		else:
+			speed = lerpf(speed, 0.0, 1.0 - exp(-dt * 4.0))
 	else:
-		if mode == "flee": _set_mode("circle")   # calmed down
+		if mode == "flee" or mode == "follow": _set_mode("circle")   # calmed down
 		if not _rest(dt):
 			if wander_target == Vector3.ZERO or Vector2(position.x - wander_target.x, position.z - wander_target.z).length() < 1.0 or mode_t > 12.0:
 				if wander_target != Vector3.ZERO and randf() < 0.7: rest_t = randf_range(3.0, 8.0)
@@ -958,6 +996,8 @@ func on_hit(dmg: float, by_peer: int, world) -> void:
 		_apex_hit(was_grab)
 	elif kind in M19_KINDS:   # --- M19 hazards
 		_m19_hit()
+	elif kind in M22_KINDS:   # --- M22 fauna
+		_m22_hit()
 	else:
 		_set_mode("flee" if hp < 25.0 else "hunt")
 
@@ -1575,3 +1615,285 @@ func _m19_anim_lion(dt: float, near: bool) -> void:
 		model.position.y += 0.06 * _m19_fan
 		_swim_mi.set_instance_shader_parameter("swim", lerpf(_swim_amt, 0.3, _m19_fan))
 # --- end M19 hazards
+
+# ================================================================== M22 fauna & taming
+# --- M22 fauna
+const M22_KINDS := ["dolphin", "whale", "coconut_crab", "tropibird"]
+const M22_MILK_CD := 180.0
+var m22_tame := 0                 # goats: 0..3 (>= 3: tamed, follows berries/leaves, can be milked)
+var m22_milk_t := 0.0             # goats: Game.now() timestamp when next milk is ready
+var _m22_leap_cd := 8.0           # dolphin: next jump cooldown
+var _m22_spout_cd := 16.0         # whale: next surface blow cooldown
+var _m22_spout: GPUParticles3D = null
+var _m22_wing_l: Node3D = null
+var _m22_wing_r: Node3D = null
+var _m22_fly_alt := 0.0           # bird target flight height above ground
+
+func m22_is_tamed() -> bool:
+	return kind == "goat" and m22_tame >= 3
+
+func m22_can_milk() -> bool:
+	return m22_is_tamed() and Game.now() >= m22_milk_t
+
+func _m22_hit() -> void:
+	match kind:
+		"dolphin", "whale":
+			_set_mode("flee")
+		"tropibird":
+			_set_mode("fly")
+			_m22_fly_alt = 7.0
+		"coconut_crab":
+			_set_mode("flee" if hp < max_hp * 0.35 else "hunt")
+
+## Server: bottlenose dolphin pod. Swims in pods (shared island_idx = pod id), escorts moving rafts/canoes,
+## and periodically leaps cleanly out of the ocean in an arc.
+func _m22_dolphin_ai(dt: float, world) -> void:
+	var t := Game.now()
+	if mode == "dead":
+		position.y = lerpf(position.y, Waves.height(position.x, position.z, t) - 0.3, dt * 0.4)
+		return
+	if home_pos == Vector3.ZERO: home_pos = position
+	_m22_leap_cd -= dt
+	var surf := Waves.height(position.x, position.z, t)
+	if mode == "flee":
+		var away := position - home_pos; away.y = 0.0
+		if away.length() < 0.1: away = Vector3(1, 0, 0)
+		_move_toward(position + away.normalized() * 14.0, 9.0, dt, 3.2)
+		position.y = lerpf(position.y, surf - 1.4, dt * 2.5)
+		if mode_t > 8.0: _set_mode("circle")
+		return
+	# Pod cohesion + escort nearest moving raft/canoe within 65 m
+	var pod_c := Vector3.ZERO
+	var pod_n := 0
+	for other in world.creatures.values():
+		if other != self and other.kind == "dolphin" and other.island_idx == island_idx and other.mode != "dead":
+			pod_c += other.position; pod_n += 1
+	var escort: Structure = null
+	var best_r := 65.0
+	for s in world.structures.values():
+		if is_instance_valid(s) and not s.is_land:
+			var d: float = s.global_position.distance_to(position)
+			if d < best_r: best_r = d; escort = s
+	if mode == "leap":
+		var lp := clampf(mode_t / 1.25, 0.0, 1.0)
+		var fwd := -global_transform.basis.z; fwd.y = 0.0
+		if fwd.length() > 0.01: position += fwd.normalized() * 7.8 * dt
+		position.y = surf - 0.55 + sin(lp * PI) * 2.65
+		if mode_t >= 1.25:
+			_m22_leap_cd = randf_range(7.0, 14.0)
+			_set_mode("circle")
+		return
+	var target := wander_target
+	var spd := 4.4
+	if escort != null and escort.vel.length() > 0.6:
+		var ang := float(cid % 5) * 1.1 + t * 0.35
+		var ev := Vector3(escort.vel.x, 0.0, escort.vel.y).normalized()
+		target = escort.global_position + ev * 9.0 + Vector3(cos(ang) * 7.0, 0.0, sin(ang) * 7.0)
+		spd = clampf(escort.vel.length() + 1.8, 4.2, 7.5)
+	else:
+		if wander_target == Vector3.ZERO or Vector2(position.x - wander_target.x, position.z - wander_target.z).length() < 6.0 or mode_t > 24.0:
+			var a := randf() * TAU
+			var r := randf_range(35.0, 120.0)
+			wander_target = home_pos + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			mode_t = 0.0
+		target = wander_target
+	if pod_n > 0:
+		target = target.lerp(pod_c / float(pod_n), 0.30)
+	_move_toward(target, spd, dt, 2.2)
+	if world.terrain_height(position.x, position.z) > -3.5:
+		rotation.y += dt * 2.8
+		position += global_transform.basis.z * dt * 4.0
+	position.y = lerpf(position.y, surf - 0.65, dt * 2.4)
+	if _m22_leap_cd <= 0.0 and world.terrain_height(position.x, position.z) < -6.0:
+		_set_mode("leap")
+
+## Server: humpback whale cruising deep open sea far from islands, surfacing to spout periodically.
+func _m22_whale_ai(dt: float, world) -> void:
+	var t := Game.now()
+	if mode == "dead":
+		position.y = lerpf(position.y, Waves.height(position.x, position.z, t) - 0.8, dt * 0.2)
+		return
+	if home_pos == Vector3.ZERO: home_pos = position
+	_m22_spout_cd -= dt
+	orbit_a += dt * (0.016 if (cid % 2 == 0) else -0.016)
+	var rad := 160.0 + float(cid % 3) * 45.0
+	var goal := home_pos + Vector3(cos(orbit_a) * rad, 0.0, sin(orbit_a) * rad)
+	var spd := 4.8 if mode == "flee" else 2.8
+	_move_toward(goal, spd, dt, 0.45)
+	if world.terrain_height(position.x, position.z) > -14.0:
+		orbit_a += dt * 0.25
+		var out := Vector3(position.x, 0.0, position.z).normalized()
+		if out.length() > 0.1: position += out * dt * 4.0
+	var surf := Waves.height(position.x, position.z, t)
+	if mode == "flee" and mode_t > 12.0:
+		_set_mode("circle")
+	elif mode == "spout":
+		position.y = lerpf(position.y, surf - 0.55, dt * 1.2)
+		if mode_t > 4.2:
+			_m22_spout_cd = randf_range(18.0, 28.0)
+			_set_mode("circle")
+	else:
+		position.y = lerpf(position.y, surf - 2.4, dt * 0.8)
+		if _m22_spout_cd <= 0.0 and world.terrain_height(position.x, position.z) < -14.0:
+			_set_mode("spout")
+
+## Server: palm coconut crab on beach/jungle islands. Defends itself when cornered or struck.
+func _m22_coco_crab_ai(dt: float, world) -> void:
+	if mode == "dead": return
+	var isl: Island = world.islands[island_idx]
+	var near_pl = null
+	var nd := 4.5
+	for pl in world.players_node.get_children():
+		if not pl.dead and not pl.swimming:
+			var d: float = pl.global_position.distance_to(position)
+			if d < nd: nd = d; near_pl = pl
+	if mode == "flee":
+		var src: Vector3 = near_pl.global_position if near_pl else position - global_transform.basis.z
+		var away: Vector3 = position - src; away.y = 0.0
+		_move_toward(position + away.normalized() * 5.0, 2.4, dt, 5.0)
+		if mode_t > 5.0: _set_mode("circle")
+	elif near_pl != null and (mode == "hunt" or nd < 3.2):
+		rest_t = 0.0
+		target_peer = int(str(near_pl.name))
+		if mode != "hunt": _set_mode("hunt")
+		var d := _move_toward(near_pl.global_position, 2.1, dt, 4.5)
+		if d < 1.55 and bite_cd <= 0.0:
+			bite_cd = 2.0
+			world.damage_player(target_peer, 10.0, "Краб-кокосник")
+	else:
+		if mode == "hunt": _set_mode("circle")
+		if not _rest(dt):
+			if wander_target == Vector3.ZERO or Vector2(position.x - wander_target.x, position.z - wander_target.z).length() < 0.7 or mode_t > 10.0:
+				if wander_target != Vector3.ZERO and randf() < 0.65: rest_t = randf_range(2.0, 6.0)
+				mode_t = 0.0
+				if not isl.spawn_points.is_empty():
+					wander_target = isl.position + isl.spawn_points[randi() % isl.spawn_points.size()]
+			_move_toward(wander_target, 0.9, dt, 2.8)
+	var h := isl.height_world(position.x, position.z)
+	if h < 0.15:
+		var back := isl.position - position; back.y = 0.0
+		position += back.normalized() * dt * 2.5
+		h = isl.height_world(position.x, position.z)
+	position.y = h
+
+## Server: tropical island bird. Forages on island ground, flushes into flight on player proximity or sprint noise.
+func _m22_bird_ai(dt: float, world) -> void:
+	if mode == "dead":
+		if island_idx >= 0 and island_idx < world.islands.size():
+			var gh_d: float = world.islands[island_idx].height_world(position.x, position.z)
+			position.y = lerpf(position.y, gh_d, dt * 4.0)
+		return
+	var isl: Island = world.islands[island_idx]
+	var gh: float = isl.height_world(position.x, position.z)
+	if mode == "fly":
+		orbit_a += dt * 1.15
+		var rad := clampf(isl.radius * 0.55, 8.0, 26.0)
+		var goal := isl.position + Vector3(cos(orbit_a) * rad, 0.0, sin(orbit_a) * rad)
+		_move_toward(goal, 6.8, dt, 3.2)
+		var want_y := maxf(gh, 1.0) + _m22_fly_alt * sin(clampf(mode_t / 6.0, 0.0, 1.0) * PI)
+		position.y = lerpf(position.y, want_y, dt * 3.5)
+		if mode_t > 6.0 and gh > 0.4:
+			_set_mode("circle")
+			wander_target = Vector3.ZERO
+			rest_t = randf_range(2.0, 5.0)
+		return
+	# Startle check: wider radius when a player sprints (noise)
+	var spooked := false
+	for pl in world.players_node.get_children():
+		if pl.dead: continue
+		var d: float = pl.global_position.distance_to(position)
+		var r := 13.0 if pl.velocity.length() > 5.0 else 6.5
+		if d < r: spooked = true; break
+	if spooked:
+		_m22_fly_alt = randf_range(5.5, 9.0)
+		orbit_a = atan2(position.z - isl.position.z, position.x - isl.position.x)
+		_set_mode("fly")
+		return
+	if not _rest(dt):
+		if wander_target == Vector3.ZERO or Vector2(position.x - wander_target.x, position.z - wander_target.z).length() < 0.6 or mode_t > 9.0:
+			if wander_target != Vector3.ZERO and randf() < 0.7: rest_t = randf_range(2.0, 6.0)
+			mode_t = 0.0
+			if not isl.spawn_points.is_empty():
+				wander_target = isl.position + isl.spawn_points[randi() % isl.spawn_points.size()]
+		_move_toward(wander_target, 1.1, dt, 3.5)
+	if gh < 0.3:
+		var back := isl.position - position; back.y = 0.0
+		position += back.normalized() * dt * 2.0
+		gh = isl.height_world(position.x, position.z)
+	position.y = gh
+
+## Client cosmetic: whale blowhole water spout particles (never on dedicated server).
+func _m22_make_spout() -> void:
+	var gp := GPUParticles3D.new()
+	gp.name = "WhaleSpout"
+	gp.amount = 70
+	gp.lifetime = 1.9
+	gp.local_coords = false
+	gp.emitting = false
+	gp.position = Vector3(0.0, 1.35, -3.5)
+	gp.visibility_aabb = AABB(Vector3(-8, -2, -8), Vector3(16, 18, 16))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 16.0
+	pm.initial_velocity_min = 9.0
+	pm.initial_velocity_max = 13.5
+	pm.gravity = Vector3(0, -5.2, 0)
+	pm.scale_min = 0.7
+	pm.scale_max = 2.4
+	gp.process_material = pm
+	var q := QuadMesh.new(); q.size = Vector2(1.15, 1.15)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.94, 0.98, 1.0, 0.72)
+	var gt := GradientTexture2D.new()
+	gt.width = 32; gt.height = 32
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 1)); gr.set_color(1, Color(1, 1, 1, 0))
+	gt.gradient = gr
+	mat.albedo_texture = gt
+	q.material = mat
+	gp.draw_pass_1 = q
+	model.add_child(gp)
+	_m22_spout = gp
+
+## Client cosmetic: cetacean pitch along vertical arc (dolphin leap) + whale blowhole spout.
+func _m22_anim_cetacean(dt: float, near: bool) -> void:
+	_anim_swim(dt, near)
+	if not near: return
+	if _dead_t < 0.0:
+		var pitch := clampf(_vy * 0.14, -0.75, 0.75)
+		model.rotation.x = _ease(model.rotation.x, pitch, 6.0, dt)
+	if kind == "whale" and _m22_spout != null:
+		var spouting := _dead_t < 0.0 and mode == "spout"
+		if _m22_spout.emitting != spouting:
+			_m22_spout.emitting = spouting
+			if spouting: Game.sfx("splash", global_position + Vector3(0, 2.0, 0), -4.0, 0.45, 280.0)
+
+## Client cosmetic: tropical island bird flapping wings in flight, folded wings + bobbing hop on ground.
+func _m22_anim_bird(dt: float, near: bool) -> void:
+	if not near: return
+	if _dead_t >= 0.0:
+		var a := smoothstep(0.0, 1.0, _dead_t / 0.5)
+		model.rotation = Vector3(0.0, 0.0, a * 1.45 * _side)
+		model.position.y = 0.06 * a
+		return
+	var flying := mode == "fly"
+	var fl := _flinch_amt()
+	if flying:
+		var flap := sin(_t * 17.0) * 0.85
+		if _m22_wing_l: _m22_wing_l.rotation = Vector3(0.0, 0.0, flap)
+		if _m22_wing_r: _m22_wing_r.rotation = Vector3(0.0, 0.0, -flap)
+		model.rotation = Vector3(clampf(_vy * 0.12, -0.4, 0.45), 0.0, clampf(_yaw_rate * 0.22, -0.45, 0.45))
+		model.position.y = sin(_t * 17.0 - 0.5) * 0.04
+	else:
+		if _m22_wing_l: _m22_wing_l.rotation = Vector3(0.12, -0.35, -1.05)
+		if _m22_wing_r: _m22_wing_r.rotation = Vector3(0.12, 0.35, 1.05)
+		var hop := absf(sin(_t * 9.0)) * clampf(_spd / 1.0, 0.0, 1.0)
+		model.position.y = hop * 0.07
+		model.rotation = Vector3(0.15 * hop + fl * 0.3, sin(_t * 1.4) * 0.12, 0.0)
+	if _tail: _tail.rotation.x = sin(_t * (6.0 if flying else 2.2)) * 0.18
+# --- end M22 fauna

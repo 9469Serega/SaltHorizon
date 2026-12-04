@@ -194,9 +194,13 @@ func _build_nodes(k: String) -> void:
 	_nodes[k] = list
 
 static func crop_progress(data: Dictionary) -> float:
-	var t0: float = data.get("planted", -1.0)
-	if t0 < 0: return 0.0
-	return clampf((Game.now() - t0) / 240.0, 0.0, 1.0)
+	var t0: float = float(data.get("planted", -1.0))
+	if t0 < 0.0: return 0.0
+	var boost: float = float(data.get("boost", 0.0))   # --- M22 farm: watered crops accumulate bonus growth seconds
+	return clampf((Game.now() - t0 + boost) / 240.0, 0.0, 1.0)
+
+static func m22_crop_watered(data: Dictionary) -> bool:
+	return float(data.get("water", 0.0)) > 1.0
 
 func _make_fire() -> Node3D:
 	return _make_fire_static()
