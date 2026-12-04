@@ -21,6 +21,7 @@ M_PROP = unreal.load_asset("/Game/SaltHorizon/Materials/M_Prop.M_Prop")
 M_FOLIAGE = unreal.load_asset("/Game/SaltHorizon/Materials/M_Foliage.M_Foliage")
 M_FOLIAGE_MASKED = unreal.load_asset("/Game/SaltHorizon/Materials/M_Foliage_Masked.M_Foliage_Masked")
 M_FISH_SWIM = unreal.load_asset("/Game/SaltHorizon/Materials/M_FishSwim.M_FishSwim")
+M_FISH_FIN = unreal.load_asset("/Game/SaltHorizon/Materials/M_FishFin.M_FishFin")
 
 
 def ensure_dir(content_path: str):
@@ -62,23 +63,26 @@ def import_texture(src_path: str, dest_dir: str, asset_name: str, kind: str):
     return tex
 
 
-def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n, tex_orm):
-    mi_name = f"MI_{name}"
+def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n, tex_orm, suffix: str = "", parent_override=None):
+    mi_name = f"MI_{name}{suffix}"
     mi_path = f"{dest_dir}/{mi_name}"
     if eal.does_asset_exist(mi_path):
-        eal.delete_asset(mi_path)
+        mi = eal.load_asset(mi_path)
+    else:
+        mi = asset_tools.create_asset(mi_name, dest_dir, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
 
     is_foliage = bool(meta.get("foliage", False)) or meta.get("material") == "M_Foliage"
     is_masked = bool(meta.get("alpha_mask", False))
     is_fish = meta.get("category") == "Fauna" and name.startswith("Fish_") and M_FISH_SWIM is not None
-    if is_foliage:
+    if parent_override is not None:
+        parent = parent_override
+    elif is_foliage:
         parent = M_FOLIAGE_MASKED if is_masked else M_FOLIAGE
     elif is_fish:
         parent = M_FISH_SWIM
     else:
         parent = M_PROP
 
-    mi = asset_tools.create_asset(mi_name, dest_dir, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mat_lib.set_material_instance_parent(mi, parent)
 
     if tex_bc:
@@ -119,7 +123,7 @@ def create_material_instance(dest_dir: str, name: str, meta: dict, tex_bc, tex_n
     return mi
 
 
-def import_static_mesh(fbx_path: str, dest_dir: str, mesh_name: str, meta: dict, mi):
+def import_static_mesh(fbx_path: str, dest_dir: str, mesh_name: str, meta: dict, mi, mi_fins=None):
     full_path = f"{dest_dir}/{mesh_name}"
     collision_spec = str(meta.get("collision", "")).strip().lower()
     want_nanite = bool(meta.get("nanite", True))
@@ -168,10 +172,14 @@ def import_static_mesh(fbx_path: str, dest_dir: str, mesh_name: str, meta: dict,
     except Exception as e:
         unreal.log_warning(f"Nanite setting note for {mesh_name}: {e}")
 
-    # Assign our Material Instance to all material slots
+    # Assign our Material Instance(s) to all material slots (supports 2-slot Fish: Body + Fins!)
     num_mats = len(sm.static_materials)
     for idx in range(max(1, num_mats)):
-        sm.set_material(idx, mi)
+        slot_name = str(sm.static_materials[idx].material_slot_name).lower() if idx < num_mats else ""
+        if mi_fins is not None and ("fin" in slot_name or idx == 1):
+            sm.set_material(idx, mi_fins)
+        else:
+            sm.set_material(idx, mi)
 
     # If asset.json says collision == "none", ensure zero simple collision
     if collision_spec == "none":
@@ -270,7 +278,11 @@ def main():
         tex_orm = import_texture(os.path.join(ad, f"T_{name}_ORM.png"), dest_dir, f"T_{name}_ORM", "ORM")
 
         mi = create_material_instance(dest_dir, name, meta, tex_bc, tex_n, tex_orm)
-        sm = import_static_mesh(os.path.join(ad, f"SM_{name}.fbx"), dest_dir, f"SM_{name}", meta, mi)
+        mi_fins = None
+        slots = [str(s).lower() for s in (meta.get("material_slots") or [])]
+        if any("fin" in s for s in slots) and M_FISH_FIN is not None:
+            mi_fins = create_material_instance(dest_dir, name, meta, tex_bc, tex_n, tex_orm, suffix="_Fins", parent_override=M_FISH_FIN)
+        sm = import_static_mesh(os.path.join(ad, f"SM_{name}.fbx"), dest_dir, f"SM_{name}", meta, mi, mi_fins=mi_fins)
         if sm:
             inspect_mesh(sm, meta)
 
