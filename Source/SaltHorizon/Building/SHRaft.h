@@ -8,6 +8,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Interaction/SHInteractable.h"
 #include "Items/SHItemTypes.h"
 #include "Templates/Function.h"
 #include "SHRaft.generated.h"
@@ -15,6 +16,7 @@
 class UDataTable;
 class USHItemVisuals;
 class UStaticMeshComponent;
+class USHBuoyancyComponent;
 
 USTRUCT(BlueprintType)
 struct SALTHORIZON_API FSHRaftPiece
@@ -40,6 +42,13 @@ struct SALTHORIZON_API FSHRaftPiece
 	/** Objects: free yaw, degrees. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Raft")
 	float Yaw = 0.f;
+
+	/** Current health; zero means initialise from the row MaxHealth. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Raft")
+	float Health = 0.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Raft")
+	bool bDoorOpen = false;
 };
 
 /** What the grid rules need to know about a piece type. */
@@ -47,12 +56,16 @@ struct FSHPieceInfo
 {
 	ESHBuildSlot Slot = ESHBuildSlot::Floor;
 	bool bHull = false;
+	bool bFree = false;
+	bool bRaftOnly = false;
+	bool bStairs = false;
+	bool bDoor = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FSHOnRaftChanged);
 
 UCLASS(Blueprintable)
-class SALTHORIZON_API ASHRaft : public AActor
+class SALTHORIZON_API ASHRaft : public AActor, public ISHInteractable
 {
 	GENERATED_BODY()
 
@@ -92,6 +105,9 @@ public:
 	/** Server: remove the piece at Index; the raft disappears with its last piece. */
 	bool RemovePieceAt(int32 Index);
 
+	/** Server: apply tool damage to a placed piece. */
+	float DamagePiece(int32 Index, float Damage);
+
 	/** Which piece a component belongs to (from a hit), INDEX_NONE if none. */
 	int32 FindPieceIndex(const UPrimitiveComponent* Component) const;
 
@@ -113,7 +129,12 @@ public:
 	FSHPieceInfo GetInfo(FName Piece) const;
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	virtual FText GetInteractionPrompt_Implementation(AActor* Interactor) const override;
+	virtual bool CanInteract_Implementation(AActor* Interactor) const override;
+	virtual void Interact_Implementation(AActor* Interactor) override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -122,6 +143,8 @@ protected:
 	void OnRep_Pieces();
 
 	void RebuildMeshes();
+	void UpdateBuoyancyPontoons();
+	bool FindDoorPieceUnderCrosshair(AActor* Interactor, int32& OutIndex) const;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Pieces, VisibleInstanceOnly, Category = "Raft")
 	TArray<FSHRaftPiece> Pieces;
@@ -129,6 +152,8 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> PieceMeshes;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Raft")
+	TObjectPtr<USHBuoyancyComponent> BuoyancyComponent;
+
 	bool bAnchored = false;
-	float Phase = 0.f;
 };

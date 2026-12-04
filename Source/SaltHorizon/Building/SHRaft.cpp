@@ -1,6 +1,12 @@
 #include "Building/SHRaft.h"
 #include "World/SHWaterSubsystem.h"
+#include "World/SHBuoyancyComponent.h"
+#include "Building/SHBuildRules.h"
 #include "Items/SHItemVisuals.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/Controller.h"
+#include "Engine/DamageEvents.h"
+#include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DataTable.h"
 #include "Engine/StaticMesh.h"
@@ -11,6 +17,11 @@ namespace
 {
 	const FName AnchorPiece(TEXT("anchor"));
 	const FName RaftHullFlag(TEXT("hull"));
+	const FName RaftFreeFlag(TEXT("free"));
+	const FName RaftOnlyPieceFlag(TEXT("raft_only"));
+	const FName RaftStairsFlag(TEXT("stairs"));
+	const FName RaftDoorFlag(TEXT("door"));
+	const FName RaftNoCollideFlag(TEXT("no_collide"));
 	const FIntVector Dir4[4] = { FIntVector(1, 0, 0), FIntVector(0, 1, 0), FIntVector(-1, 0, 0), FIntVector(0, -1, 0) };
 }
 
@@ -23,6 +34,10 @@ ASHRaft::ASHRaft()
 	SetNetCullDistanceSquared(FMath::Square(40000.f));
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent->SetMobility(EComponentMobility::Movable);
+
+	BuoyancyComponent = CreateDefaultSubobject<USHBuoyancyComponent>(TEXT("Buoyancy"));
+	BuoyancyComponent->bFollowSurfaceKinematically = true;
+	BuoyancyComponent->MaxTiltDegrees = 12.f;
 }
 
 void ASHRaft::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -34,7 +49,7 @@ void ASHRaft::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 void ASHRaft::BeginPlay()
 {
 	Super::BeginPlay();
-	Phase = FMath::FRandRange(0.f, 6.28f);
+	UpdateBuoyancyPontoons();
 	RebuildMeshes();
 }
 
@@ -77,6 +92,10 @@ FSHPieceInfo ASHRaft::GetInfo(FName Piece) const
 	{
 		Info.Slot = Row->Slot;
 		Info.bHull = Row->Flags.Contains(RaftHullFlag);
+		Info.bFree = Row->Flags.Contains(RaftFreeFlag);
+		Info.bRaftOnly = Row->Flags.Contains(RaftOnlyPieceFlag);
+		Info.bStairs = Row->Flags.Contains(RaftStairsFlag);
+		Info.bDoor = Row->Flags.Contains(RaftDoorFlag);
 	}
 	return Info;
 }
@@ -84,6 +103,10 @@ FSHPieceInfo ASHRaft::GetInfo(FName Piece) const
 bool ASHRaft::CanPlaceRule(const TArray<FSHRaftPiece>& Existing, const FSHRaftPiece& N, TFunctionRef<FSHPieceInfo(FName)> Info)
 {
 	const FSHPieceInfo NI = Info(N.Piece);
+	if (N.Piece.IsNone() || N.Side > 3 || N.Cell.Z < 0 || N.Cell.Z > 6)
+	{
+		return false;
+	}
 	auto FloorAt = [&](const FIntVector& C) -> const FSHRaftPiece*
 	{
 		for (const FSHRaftPiece& P : Existing)
@@ -107,6 +130,23 @@ bool ASHRaft::CanPlaceRule(const TArray<FSHRaftPiece>& Existing, const FSHRaftPi
 		}
 		return false;
 	};
+
+	if (NI.bStairs)
+	{
+		if (!FloorAt(N.Cell))
+		{
+			return false;
+		}
+		for (const FSHRaftPiece& ExistingPiece : Existing)
+		{
+			if (Info(ExistingPiece.Piece).bStairs && ExistingPiece.Cell == N.Cell && ExistingPiece.Side == N.Side)
+			{
+				return false;
+			}
+		}
+		const FIntVector UpperCell = N.Cell + Dir4[N.Side % 4] + FIntVector(0, 0, 1);
+		return FloorAt(UpperCell) != nullptr;
+	}
 
 	switch (NI.Slot)
 	{
@@ -184,7 +224,8 @@ bool ASHRaft::CanPlaceRule(const TArray<FSHRaftPiece>& Existing, const FSHRaftPi
 		int32 Objects = 0;
 		for (const FSHRaftPiece& P : Existing)
 		{
-			Objects += (P.Cell == N.Cell && Info(P.Piece).Slot == ESHBuildSlot::Object) ? 1 : 0;
+			const FSHPieceInfo ExistingInfo = Info(P.Piece);
+			Objects += (P.Cell == N.Cell && ExistingInfo.Slot == ESHBuildSlot::Object && !ExistingInfo.bStairs) ? 1 : 0;
 		}
 		return Objects < 4;
 	}
@@ -203,13 +244,18 @@ bool ASHRaft::AddPiece(const FSHRaftPiece& NewPiece)
 		return false;
 	}
 	FSHRaftPiece P = NewPiece;
+	const FSHBuildPieceRow* Row = PieceTable ? PieceTable->FindRow<FSHBuildPieceRow>(P.Piece, TEXT("SHRaft"), false) : nullptr;
+	P.Health = SHBuildRules::InitialHealth(Row ? Row->MaxHealth : 100.f);
+	P.bDoorOpen = false;
 	if (GetInfo(P.Piece).Slot == ESHBuildSlot::Edge)
 	{
 		NormaliseEdge(P.Cell, P.Side);
 	}
 	Pieces.Add(P);
+	UpdateBuoyancyPontoons();
 	bAnchored = Pieces.ContainsByPredicate([](const FSHRaftPiece& X) { return X.Piece == AnchorPiece; });
 	RebuildMeshes();
+	ForceNetUpdate();
 	return true;
 }
 
@@ -220,6 +266,7 @@ bool ASHRaft::RemovePieceAt(int32 Index)
 		return false;
 	}
 	Pieces.RemoveAt(Index);
+	UpdateBuoyancyPontoons();
 	bAnchored = Pieces.ContainsByPredicate([](const FSHRaftPiece& X) { return X.Piece == AnchorPiece; });
 	if (!Pieces.ContainsByPredicate([this](const FSHRaftPiece& X) { return GetInfo(X.Piece).Slot == ESHBuildSlot::Floor; }))
 	{
@@ -227,6 +274,7 @@ bool ASHRaft::RemovePieceAt(int32 Index)
 		return true;
 	}
 	RebuildMeshes();
+	ForceNetUpdate();
 	return true;
 }
 
@@ -235,6 +283,14 @@ bool ASHRaft::RemovePieceAt(int32 Index)
 FTransform ASHRaft::PieceTransform(const FSHRaftPiece& P) const
 {
 	const FVector Centre(P.Cell.X * CellSize, P.Cell.Y * CellSize, P.Cell.Z * LevelHeight);
+	if (GetInfo(P.Piece).bStairs)
+	{
+		const FIntVector GridDirection = Dir4[P.Side % 4];
+		const FVector Start = Centre;
+		const FVector End = Centre + FVector(GridDirection.X * CellSize, GridDirection.Y * CellSize, LevelHeight);
+		const FVector RampDirection = End - Start;
+		return FTransform(FRotationMatrix::MakeFromX(RampDirection).Rotator(), (Start + End) * 0.5f);
+	}
 	switch (GetInfo(P.Piece).Slot)
 	{
 	case ESHBuildSlot::Edge:
@@ -283,6 +339,18 @@ void ASHRaft::RebuildMeshes()
 		C->SetCollisionProfileName(TEXT("BlockAll"));
 		C->SetCanEverAffectNavigation(false);
 		FTransform Xf = PieceTransform(P);
+		const FSHBuildPieceRow* Row = PieceTable ? PieceTable->FindRow<FSHBuildPieceRow>(P.Piece, TEXT("SHRaft"), false) : nullptr;
+		const FSHPieceInfo Info = GetInfo(P.Piece);
+		if (Row && Row->Flags.Contains(RaftNoCollideFlag))
+		{
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		else if (Info.bDoor && P.bDoorOpen)
+		{
+			C->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			C->SetCollisionResponseToAllChannels(ECR_Ignore);
+			C->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		}
 
 		UStaticMesh* PieceMesh = Visuals ? Visuals->LoadMesh(P.Piece) : nullptr;
 		const bool bFound = Visuals && Visuals->Find(P.Piece);
@@ -290,9 +358,10 @@ void ASHRaft::RebuildMeshes()
 		{
 			// No model yet: a box of the piece's collision size.
 			PieceMesh = Cube;
-			if (const FSHBuildPieceRow* Row = PieceTable ? PieceTable->FindRow<FSHBuildPieceRow>(P.Piece, TEXT("SHRaft"), false) : nullptr)
+			if (Row)
 			{
-				const FVector Size = Row->SizeCm.IsNearlyZero() ? FVector(CellSize, CellSize, 20.f) : Row->SizeCm;
+				const FVector DefaultStairsSize(360.f, 90.f, 18.f);
+				const FVector Size = Info.bStairs ? DefaultStairsSize : (Row->SizeCm.IsNearlyZero() ? FVector(CellSize, CellSize, 20.f) : Row->SizeCm);
 				Xf.SetScale3D(Size / 100.f);
 				Xf.AddToTranslation(FVector(0.f, 0.f, Row->OffsetZCm));
 			}
@@ -311,11 +380,71 @@ void ASHRaft::RebuildMeshes()
 
 void ASHRaft::OnRep_Pieces()
 {
+	UpdateBuoyancyPontoons();
 	bAnchored = Pieces.ContainsByPredicate([](const FSHRaftPiece& X) { return X.Piece == AnchorPiece; });
 	RebuildMeshes();
 }
 
-// ---------------------------------------------------------------- floating
+void ASHRaft::UpdateBuoyancyPontoons()
+{
+	if (!BuoyancyComponent)
+	{
+		return;
+	}
+
+	int32 MinX = 0;
+	int32 MaxX = 0;
+	int32 MinY = 0;
+	int32 MaxY = 0;
+	bool bFoundFloor = false;
+	for (const FSHRaftPiece& RaftPiece : Pieces)
+	{
+		if (GetInfo(RaftPiece.Piece).Slot != ESHBuildSlot::Floor)
+		{
+			continue;
+		}
+		if (!bFoundFloor)
+		{
+			MinX = MaxX = RaftPiece.Cell.X;
+			MinY = MaxY = RaftPiece.Cell.Y;
+			bFoundFloor = true;
+		}
+		else
+		{
+			MinX = FMath::Min(MinX, RaftPiece.Cell.X);
+			MaxX = FMath::Max(MaxX, RaftPiece.Cell.X);
+			MinY = FMath::Min(MinY, RaftPiece.Cell.Y);
+			MaxY = FMath::Max(MaxY, RaftPiece.Cell.Y);
+		}
+	}
+	if (!bFoundFloor)
+	{
+		MinX = MinY = -1;
+		MaxX = MaxY = 1;
+	}
+
+	const float Left = MinX * CellSize - CellSize * 0.5f;
+	const float Right = MaxX * CellSize + CellSize * 0.5f;
+	const float Back = MinY * CellSize - CellSize * 0.5f;
+	const float Front = MaxY * CellSize + CellSize * 0.5f;
+	BuoyancyComponent->SurfaceOffset = DeckAboveWater;
+	BuoyancyComponent->Pontoons.Reset();
+
+	const FVector Offsets[4] =
+	{
+		FVector(Left, Back, 0.f),
+		FVector(Left, Front, 0.f),
+		FVector(Right, Back, 0.f),
+		FVector(Right, Front, 0.f)
+	};
+	for (const FVector& Offset : Offsets)
+	{
+		FSHPontoon Pontoon;
+		Pontoon.Offset = Offset;
+		Pontoon.Radius = 60.f;
+		BuoyancyComponent->Pontoons.Add(Pontoon);
+	}
+}
 
 void ASHRaft::Tick(float DeltaSeconds)
 {
@@ -329,12 +458,111 @@ void ASHRaft::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	const float T = GetWorld()->GetTimeSeconds();
-	FVector Loc = GetActorLocation();
 	if (!bAnchored)
 	{
-		Loc += Drift * DeltaSeconds;
+		AddActorWorldOffset(Drift * DeltaSeconds, false, nullptr, ETeleportType::None);
 	}
-	Loc.Z = Water->GetWaterSurfaceZ(Loc) + DeckAboveWater + 3.f * FMath::Sin(T * 0.8f + Phase);
-	SetActorLocation(Loc);
+	if (BuoyancyComponent)
+	{
+		BuoyancyComponent->SurfaceOffset = DeckAboveWater;
+	}
+}
+
+float ASHRaft::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController*, AActor*)
+{
+	if (!HasAuthority() || DamageAmount <= 0.f || !DamageEvent.IsOfType(FPointDamageEvent::ClassID))
+	{
+		return 0.f;
+	}
+	const FPointDamageEvent* PointDamage = static_cast<const FPointDamageEvent*>(&DamageEvent);
+	const int32 Index = FindPieceIndex(PointDamage->HitInfo.GetComponent());
+	return DamagePiece(Index, DamageAmount);
+}
+
+float ASHRaft::DamagePiece(int32 Index, float Damage)
+{
+	if (!HasAuthority() || !Pieces.IsValidIndex(Index) || Damage <= 0.f)
+	{
+		return 0.f;
+	}
+	FSHRaftPiece& RaftPiece = Pieces[Index];
+	const FSHBuildPieceRow* Row = PieceTable ? PieceTable->FindRow<FSHBuildPieceRow>(RaftPiece.Piece, TEXT("SHRaftDamage"), false) : nullptr;
+	if (RaftPiece.Health <= 0.f)
+	{
+		RaftPiece.Health = SHBuildRules::InitialHealth(Row ? Row->MaxHealth : 100.f);
+	}
+	const float PreviousHealth = RaftPiece.Health;
+	RaftPiece.Health = SHBuildRules::ApplyDamage(RaftPiece.Health, Damage);
+	const float AppliedDamage = PreviousHealth - RaftPiece.Health;
+	if (RaftPiece.Health <= 0.f)
+	{
+		RemovePieceAt(Index);
+	}
+	else
+	{
+		ForceNetUpdate();
+		OnRaftChanged.Broadcast();
+	}
+	return AppliedDamage;
+}
+
+bool ASHRaft::FindDoorPieceUnderCrosshair(AActor* Interactor, int32& OutIndex) const
+{
+	const APawn* Pawn = Cast<APawn>(Interactor);
+	if (!Pawn)
+	{
+		return false;
+	}
+	FVector Eyes;
+	FRotator Rotation;
+	if (const AController* ViewController = Pawn->GetController())
+	{
+		ViewController->GetPlayerViewPoint(Eyes, Rotation);
+	}
+	else
+	{
+		Eyes = Pawn->GetPawnViewLocation();
+		Rotation = Pawn->GetViewRotation();
+	}
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(SHRaftDoor), false, Interactor);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eyes, Eyes + Rotation.Vector() * 350.f, ECC_Visibility, Params) || Hit.GetActor() != this)
+	{
+		return false;
+	}
+	OutIndex = FindPieceIndex(Hit.GetComponent());
+	return Pieces.IsValidIndex(OutIndex) && GetInfo(Pieces[OutIndex].Piece).bDoor;
+}
+
+FText ASHRaft::GetInteractionPrompt_Implementation(AActor* Interactor) const
+{
+	int32 Index = INDEX_NONE;
+	if (!FindDoorPieceUnderCrosshair(Interactor, Index))
+	{
+		return FText::GetEmpty();
+	}
+	return Pieces[Index].bDoorOpen
+		? NSLOCTEXT("SaltHorizon", "CloseRaftDoor", "E — закрыть дверь")
+		: NSLOCTEXT("SaltHorizon", "OpenRaftDoor", "E — открыть дверь");
+}
+
+bool ASHRaft::CanInteract_Implementation(AActor* Interactor) const
+{
+	int32 Index = INDEX_NONE;
+	return IsValid(Interactor) && FindDoorPieceUnderCrosshair(Interactor, Index);
+}
+
+void ASHRaft::Interact_Implementation(AActor* Interactor)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	int32 Index = INDEX_NONE;
+	if (FindDoorPieceUnderCrosshair(Interactor, Index))
+	{
+		Pieces[Index].bDoorOpen = !Pieces[Index].bDoorOpen;
+		RebuildMeshes();
+		ForceNetUpdate();
+	}
 }

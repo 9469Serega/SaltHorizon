@@ -19,6 +19,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|Water")
 	float GetWaterSurfaceZ(const FVector& Location) const;
 
+	/** Procedural wave height for floating bodies; gameplay swim level stays flat. */
+	UFUNCTION(BlueprintPure, Category = "Salt Horizon|Water")
+	float GetWaveSurfaceZ(const FVector& Location) const;
+
+	static float EvaluateWaveOffset(const FVector& Location, float TimeSeconds);
+
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|Water")
 	bool HasSea() const { return bHasSea; }
 
