@@ -17,7 +17,10 @@ ASHPickupActor::ASHPickupActor()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	Mesh->SetCollisionProfileName(TEXT("PhysicsActor"));
 	Mesh->SetSimulatePhysics(true);
-	Mesh->SetMassOverrideInKg(NAME_None, 2.f, true);
+	if (!HasAnyFlags(RF_ClassDefaultObject))
+	{
+		Mesh->SetMassOverrideInKg(NAME_None, 2.f, true);
+	}
 	RootComponent = Mesh;
 
 	Buoyancy = CreateDefaultSubobject<USHBuoyancyComponent>(TEXT("Buoyancy"));
@@ -41,7 +44,11 @@ void ASHPickupActor::BeginPlay()
 {
 	Super::BeginPlay();
 	UpdateMesh();
-	if (!HasAuthority())
+	if (HasAuthority())
+	{
+		Mesh->SetMassOverrideInKg(NAME_None, 2.f, true);
+	}
+	else
 	{
 		// Clients follow the replicated movement.
 		Mesh->SetSimulatePhysics(false);
