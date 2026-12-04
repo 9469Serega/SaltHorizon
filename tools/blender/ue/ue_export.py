@@ -180,6 +180,16 @@ class _BakeRig:
             em.inputs["Strength"].default_value = 1.0
             nt.links.new(em.outputs[0], out.inputs["Surface"])
 
+    def emit_const(self, v):
+        """Constant emission on every material (coverage mask)."""
+        for m, out, orig, em, tgt in self.mats:
+            nt = m.node_tree
+            for l in list(em.inputs["Color"].links):
+                nt.links.remove(l)
+            em.inputs["Color"].default_value = (v, v, v, 1.0)
+            em.inputs["Strength"].default_value = 1.0
+            nt.links.new(em.outputs[0], out.inputs["Surface"])
+
     def surface(self):
         for m, out, orig, em, tgt in self.mats:
             if orig is not None:
@@ -192,7 +202,35 @@ class _BakeRig:
             m.node_tree.nodes.remove(tgt)
 
 
-def bake_atlas(o, name, size=2048, alpha=False, margin_px=16, ao_samples=32, ao_distance=0.25):
+def fill_empty(px, mask):
+    """Push-pull fill: every texel outside the UV islands (mask == 0) gets the colour of the
+    nearest islands, so mipmaps and filtering never pull in black. px (H, W, C), mask (H, W)."""
+    h, w, ch = px.shape
+    m = (mask > 0.5).astype(np.float32)
+    levels = [(px * m[..., None], m)]
+    while levels[-1][1].shape[0] > 1 and levels[-1][1].shape[1] > 1:
+        c, wt = levels[-1]
+        hh, ww = wt.shape[0] // 2, wt.shape[1] // 2
+        c2 = c[:hh * 2, :ww * 2].reshape(hh, 2, ww, 2, ch).sum((1, 3))
+        w2 = wt[:hh * 2, :ww * 2].reshape(hh, 2, ww, 2).sum((1, 3))
+        levels.append((c2, w2))
+    c, wt = levels[-1]
+    col = c / np.maximum(wt, 1e-8)[..., None]
+    for c, wt in reversed(levels[:-1]):
+        up = np.repeat(np.repeat(col, 2, 0), 2, 1)[:wt.shape[0], :wt.shape[1]]
+        own = c / np.maximum(wt, 1e-8)[..., None]
+        col = np.where(wt[..., None] > 0, own, up)
+    out = px.copy()
+    out[m < 0.5] = col[m < 0.5]
+    return out
+
+
+def _pixels(img):
+    s = img.size[0]
+    return np.array(img.pixels[:], np.float32).reshape(s, s, 4)
+
+
+def bake_atlas(o, name, size=2048, alpha=False, margin_px=16, ao_samples=32, ao_distance=0.25, uv="smart"):
     """Bake o's materials into BC / N / ORM images on a new atlas UV. Returns dict of images."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -201,7 +239,12 @@ def bake_atlas(o, name, size=2048, alpha=False, margin_px=16, ao_samples=32, ao_
     sc.render.bake.margin_type = "EXTEND"
     sc.render.bake.use_selected_to_active = False
     _pin_source_uvs(o)
-    _make_atlas_uv(o, margin=margin_px / size * 1.5)
+    if uv == "keep" and o.data.uv_layers.get("UVMap"):
+        # The builder already unwrapped the model well (e.g. a rock unwrapped before displacement).
+        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+        o.data.uv_layers.active = o.data.uv_layers.new(name="BakeUV", do_init=True)
+    else:
+        _make_atlas_uv(o, margin=margin_px / size * 1.5)
     _select_only([o])
     rig = _BakeRig(o)
     imgs = {}
@@ -210,6 +253,15 @@ def bake_atlas(o, name, size=2048, alpha=False, margin_px=16, ao_samples=32, ao_
         sc.cycles.samples = samples
         rig.target(img)
         bpy.ops.object.bake(type=kind, margin=margin_px, use_clear=True, **kw)
+
+    # Coverage of the UV islands (no margin) for the final fill.
+    cover = _new_image(f"{name}_cover", size, noncolor=True)
+    rig.emit_const(1.0)
+    sc.cycles.samples = 1
+    rig.target(cover)
+    bpy.ops.object.bake(type="EMIT", margin=0, use_clear=True)
+    mask = _pixels(cover)[..., 0]
+    bpy.data.images.remove(cover)
 
     imgs["bc"] = _new_image(f"T_{name}_BC", size, alpha=alpha)
     rig.emit_from("Base Color", (0.5, 0.5, 0.5, 1.0))
@@ -247,9 +299,11 @@ def bake_atlas(o, name, size=2048, alpha=False, margin_px=16, ao_samples=32, ao_
     orm[:, 2] = np.array(metal.pixels[:], np.float32).reshape(-1, 4)[:, 0]
     orm[:, 3] = 1.0
     imgs["orm"] = _new_image(f"T_{name}_ORM", size, noncolor=True)
-    imgs["orm"].pixels.foreach_set(orm.ravel())
+    imgs["orm"].pixels.foreach_set(fill_empty(orm.reshape(size, size, 4), mask).ravel())
     for i in (ao, rough, metal):
         bpy.data.images.remove(i)
+    for key in ("bc", "n"):
+        imgs[key].pixels.foreach_set(fill_empty(_pixels(imgs[key]), mask).ravel())
 
     # Only the atlas UV survives, as channel 0 named UVMap.
     me = o.data
@@ -439,17 +493,17 @@ def check_fbx(path, expect_size_m):
 
 def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=False, two_sided=False,
                  nanite=True, foliage=False, collision="hull", origin="bottom", material="M_Prop",
-                 sockets=None, notes="", source="", objs=None):
+                 sockets=None, notes="", source="", objs=None, uv="smart"):
     """Bake + export the scene's mesh objects (or `objs`) as one Unreal static mesh."""
     objs = objs or mesh_objects()
     sm = f"SM_{name}"
     o = join_meshes(objs, sm)
     if origin == "bottom":
         put_origin_bottom_centre(o)
-    for p in o.data.polygons:
-        pass
     ucx = make_collision(o, collision, sm)
-    imgs = bake_atlas(o, name, size=tex, alpha=alpha)
+    for h in ucx:
+        h.hide_render = True  # hulls must not occlude the AO bake
+    imgs = bake_atlas(o, name, size=tex, alpha=alpha, uv=uv)
     final_material(o, name, imgs, alpha=alpha, two_sided=two_sided)
     d = os.path.join(out_root, category, name)
     os.makedirs(d, exist_ok=True)
@@ -463,8 +517,6 @@ def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=Fa
     ok, got = check_fbx(fbx, size)
     if not ok:
         raise RuntimeError(f"{fbx}: size after re-import {got} != {size}")
-    for h in ucx:
-        h.hide_render = True
     render_preview(o, os.path.join(d, "preview.png"))
     tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
     meta = {
