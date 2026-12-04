@@ -682,6 +682,8 @@ func _survival(dt: float) -> void:
 	m17_status(dt)   # --- M17 status effects (bleeding, food poisoning, fracture, exposure, fatigue)
 	m19_hazard_tick(dt)   # --- M19 hazards: jellyfish burn, urchin spines, lionfish venom; touch checks
 	m22_spoil_tick(dt)    # --- M22 farm: perishable food spoilage in inventory
+	if world.m23_in_land_cave(global_position):   # --- M23 biomes: rocky grotto shelters from storm & cold
+		warmth = minf(warmth + dt * 2.5, 100.0)
 	if food > 60.0 and water > 60.0 and health < 100.0 and not m17_blocks_regen():
 		health = minf(health + dt * 0.4, 100.0)
 
@@ -814,6 +816,15 @@ func _update_target() -> void:
 			else: _hint("E — зажечь сигнальный огонь (20 досок, 6 ткани, 5 верёвок, прочитано записок: %d/%d)" % [notes_read.size(), Story.NOTES_NEEDED])
 		elif col is StaticBody3D and col.has_meta("m19_clam"):   # --- M19 hazards: a giant clam (hint in _m19_update_target)
 			_target = {"type": "m19_clam", "id": int(col.get_meta("m19_clam"))}
+		elif col is StaticBody3D and col.has_meta("m23_spring"):   # --- M23 biomes: freshwater spring / waterfall
+			_target = {"type": "m23_spring", "id": int(col.get_meta("m23_spring"))}
+			_hint("E — набрать пресной воды в кружку" if count("cup") > 0 else "E — попить пресной воды из родника")
+		elif col is StaticBody3D and col.has_meta("m23_kelp"):   # --- M23 biomes: giant kelp harvest
+			_target = {"type": "m23_kelp", "id": str(col.get_meta("m23_kelp"))}
+			_hint("E — собрать морскую ламинарию")
+		elif col is StaticBody3D and col.has_meta("m23_cave_ore"):   # --- M23 biomes: land cave ore & salt vein
+			_target = {"type": "m23_cave_ore", "id": str(col.get_meta("m23_cave_ore"))}
+			_hint("E — добыть руду и каменную соль")
 		elif col is StaticBody3D and col.has_meta("res_id"):
 			var kind: String = col.get_meta("res_kind")
 			_target = {"type": "res", "id": col.get_meta("res_id"), "kind": kind}
@@ -934,6 +945,11 @@ func _interact() -> void:
 			try_signal()
 		"m19_clam":   # --- M19 hazards: reach into a giant clam
 			world.m19_clam_use(self, int(_target["id"]))
+		"m23_spring":   # --- M23 biomes: fill cup or drink directly from freshwater spring
+			m23_use_spring(int(_target["id"]))
+		"m23_kelp", "m23_cave_ore":   # --- M23 biomes: harvest kelp leaf or cave ore/salt
+			_fp_action("pick", 0.5)
+			world.rq_m23_harvest.rpc_id(1, str(_target["id"]))
 		"debris":
 			_fp_action("pick", 0.45)
 			world.rq_pickup.rpc_id(1, _target["id"])
@@ -1751,6 +1767,8 @@ const M21_FP_POSE := {
 	"coco_milk": [Vector3(-0.02, 0.02, 0.02), Vector3(12.0, -6.0, 5.0)],
 	"tropical_stew": [Vector3(-0.02, 0.02, 0.02), Vector3(10.0, -6.0, 4.0)],
 	"salt": [Vector3(-0.02, 0.01, 0.02), Vector3(8.0, -10.0, 6.0)],
+	"kelp_leaf": [Vector3(-0.02, 0.01, 0.02), Vector3(8.0, -8.0, 6.0)],      # --- M23
+	"kelp_salad": [Vector3(-0.02, 0.02, 0.02), Vector3(10.0, -6.0, 4.0)],
 }
 var _m21_equip_t := 0.0
 var _m21_pose_off := Vector3.ZERO
@@ -4164,3 +4182,18 @@ func m22_water_crop(sid: int, k: String) -> bool:
 	if hud: hud.notify("Грядка полита! Урожай растёт вдвое быстрее")
 	return true
 # --- end M22 fauna & farm
+
+# --- M23 biomes: use freshwater spring (fill empty cup or drink directly)
+func m23_use_spring(sid_i: int) -> bool:
+	if count("cup") > 0:
+		remove_item("cup", 1)
+		_fp_action("use", 0.5)
+		world.rq_m23_spring.rpc_id(1, sid_i, true)
+		if hud: hud.notify("Набрана кружка пресной родниковой воды")
+		return true
+	_fp_action("drink", 0.7)
+	Game.sfx("drink_gulp", null, -10.0, 0.04)
+	water = clampf(water + 35.0, 0.0, 100.0)
+	if hud: hud.notify("Вы напились прохладной родниковой воды (+35)")
+	return true
+# --- end M23 biomes

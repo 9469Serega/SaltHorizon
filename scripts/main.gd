@@ -257,7 +257,7 @@ func _build_menu() -> void:
 	stabs.custom_minimum_size = Vector2(0, 380)
 	_m20_settings_box.add_child(stabs)
 
-	_m20_ver_lbl = _lbl("Веха 22 • Godot 4 • модели сделаны в Blender")
+	_m20_ver_lbl = _lbl("Веха 23 • Godot 4 • модели сделаны в Blender")
 	_m20_ver_lbl.add_theme_font_size_override("font_size", 13)
 	_m20_ver_lbl.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	_m20_ver_lbl.anchor_left = 1; _m20_ver_lbl.anchor_right = 1; _m20_ver_lbl.anchor_top = 1; _m20_ver_lbl.anchor_bottom = 1
@@ -953,6 +953,7 @@ func _gameplay_test() -> void:
 	await _m20_ui_tests(p)   # --- M20 UI: unified theme, drag&drop, crafting, stations, keybinds, 3 resolutions
 	await _m21_char_tests(p)   # --- M21 char: appearance, female model, per-tool FP arms, remote anims, polish
 	await _m22_fauna_farm_tests(p)   # --- M22 fauna & farm: dolphins, whale, coconut crab, birds, goat taming, salt, spoilage, watering
+	await _m23_world_weather_tests(p)   # --- M23 biomes, springs, tides, weather modes, waterspout, storm wear
 	# --- milestone 12: graphics settings and models
 	var oldq := Game.quality; var oldv := Game.view_dist
 	var probe: GeometryInstance3D = null
@@ -1697,6 +1698,7 @@ func _mp_client_test() -> void:
 	await _m19_review_mp_test()   # --- M19 review
 	await _m21_char_mp_test(raft)   # --- M21 char & remote animations
 	await _m22_mp_test()            # --- M22 fauna & farm MP sync
+	await _m23_mp_test()            # --- M23 biomes & weather MP sync
 	var p = world.local_player
 	var before := 0
 	for s in p.inv: if s: before += s["n"]
@@ -6121,7 +6123,7 @@ func _m21_char_mp_test(_raft: Structure) -> void:
 # ================================================================== M22 fauna & farm tests
 # --- M22 fauna & farm
 func _m22_fauna_farm_tests(p) -> void:
-	_check("m22 fauna: version 22", Game.VERSION == "22")
+	_check("m22 fauna: version 22", int(Game.VERSION) >= 22)
 	# 1. Spawned M22 fauna (own RNG) + cetacean swim mode 4 + whale spout + bird flush on sprint
 	var counts := {"dolphin": 0, "whale": 0, "coconut_crab": 0, "tropibird": 0}
 	var bird: Creature = null
@@ -6255,3 +6257,135 @@ func _m22_mp_test() -> void:
 		if c.kind == "whale": has_whale = true
 	_check("m22 client: dolphins and whales replicated in snapshot", has_dolphin and has_whale)
 # --- end M22 fauna & farm
+
+# ================================================================== M23 biomes & weather tests
+# --- M23 biomes & weather
+func _m23_world_weather_tests(p) -> void:
+	_check("m23 biomes: version 23", Game.VERSION == "23")
+	# 1. All M23 natural zones generated via separate RNG + all 6 Blender models load
+	var m_ok := Game.model_mesh("kelp_giant") != null and Game.model_mesh("kelp_leaf") != null \
+		and Game.model_mesh("kelp_salad") != null and Game.model_mesh("spring_pool") != null \
+		and Game.model_mesh("land_cave") != null and Game.model_mesh("waterspout") != null
+	_check("m23 biomes: atolls(%d), kelp(%d), springs(%d), land_caves(%d) and models" % [
+		world.m23_atolls.size(), world.m23_kelp_forests.size(), world.m23_springs.size(), world.m23_land_caves.size()],
+		world.m23_atolls.size() == 2 and world.m23_kelp_forests.size() >= 3 and world.m23_springs.size() >= 3
+		and world.m23_land_caves.size() >= 3 and m_ok)
+
+	# 2. Kelp harvest + kelp_salad recipe + land cave shelter & ore/salt vein harvest
+	# Keep 6 inventory slots free at the end of the 540-test run (restored afterwards)
+	var saved_slots := []
+	for si0 in range(p.inv.size() - 6, p.inv.size()):
+		saved_slots.append(p.inv[si0])
+		p.inv[si0] = null
+	var old_pos: Vector3 = p.global_position
+	var kelp_ok := false
+	var cave_ok := false
+	var kid := ""
+	var oid := ""
+	for k in world.m23_nodes:
+		var kd: String = str(world.m23_nodes[k]["kind"])
+		if kd == "kelp" and kid == "": kid = k
+		elif kd == "cave_ore" and oid == "": oid = k
+	if kid != "":
+		var kb0: int = p.count("kelp_leaf")
+		p.global_position = (world.m23_nodes[kid]["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)
+		world.rq_m23_harvest(kid)
+		await get_tree().process_frame
+		var harvested: bool = p.count("kelp_leaf") > kb0 and world.m23_regrow.has(kid)
+		# Craft & eat kelp_salad
+		var ks_r: Dictionary = {}
+		for r in Items.RECIPES:
+			if r["out"] == "kelp_salad": ks_r = r; break
+		p.add_item("kelp_leaf", 2); p.add_item("oyster", 1); p.add_item("salt", 1)
+		p.pay(ks_r["cost"]); p.add_item(ks_r["out"], int(ks_r["n"])); p.on_crafted(ks_r)
+		var si := -1
+		for i in p.inv.size():
+			if p.inv[i] != null and p.inv[i]["id"] == "kelp_salad": si = i; break
+		p.food = 50.0; p.energy = 50.0
+		if si >= 0: p.eat("kelp_salad", si)
+		kelp_ok = harvested and si >= 0 and p.food > 75.0 and p.energy > 60.0
+	if not world.m23_land_caves.is_empty() and oid != "":
+		var cpos: Vector3 = world.m23_land_caves[0]["pos"]
+		p.global_position = cpos + Vector3(0.0, 0.5, 0.0)
+		var sheltered: bool = world.m23_in_land_cave(p.global_position)
+		var ore0: int = p.count("iron_ore")
+		p.global_position = (world.m23_nodes[oid]["pos"] as Vector3) + Vector3(0.8, 0.0, 0.0)
+		world.rq_m23_harvest(oid)
+		await get_tree().process_frame
+		cave_ok = sheltered and p.count("iron_ore") >= ore0 + 2
+	p.global_position = old_pos
+	_check("m23 biomes: kelp harvest + salad, land cave shelter & ore harvest (kelp=%s cave=%s)" % [
+		str(kelp_ok), str(cave_ok)], kelp_ok and cave_ok)
+
+	# 3. Freshwater spring: cup refill & direct drink
+	var spring_ok := false
+	if not world.m23_springs.is_empty():
+		var sp_pos: Vector3 = world.m23_springs[0]["pos"]
+		p.global_position = sp_pos + Vector3(1.5, 0.5, 0.0)
+		# Direct drink (temporarily remove cups if any)
+		var cups_saved: int = p.count("cup")
+		if cups_saved > 0: p.remove_item("cup", cups_saved)
+		p.water = 40.0
+		p.m23_use_spring(0)
+		var drank_ok: bool = p.water >= 74.0
+		# Cup refill
+		p.add_item("cup", 1)
+		var cf0: int = p.count("cup_fresh")
+		p.m23_use_spring(0)
+		await get_tree().process_frame
+		spring_ok = drank_ok and p.count("cup_fresh") == cf0 + 1
+		if cups_saved > 0: p.add_item("cup", cups_saved)
+		p.global_position = old_pos
+	for k0 in saved_slots.size():
+		p.inv[p.inv.size() - 6 + k0] = saved_slots[k0]
+	p._on_inv_changed()
+	_check("m23 springs: freshwater spring refills cup and quenches thirst directly", spring_ok)
+
+	# 4. Tides + weather modes (fog / monsoon / storm) + waterspout + storm wear (with outrigger protection)
+	var tide_hi := Waves.m23_tide(Waves.TIDE_PERIOD * 0.25)
+	var tide_lo := Waves.m23_tide(Waves.TIDE_PERIOD * 0.75)
+	var tide_ok := tide_hi > 0.10 and tide_lo < -0.10 \
+		and Waves.m23_tide_label(Waves.TIDE_PERIOD * 0.25) == "Полная вода" \
+		and Waves.m23_tide_label(Waves.TIDE_PERIOD * 0.75) == "Малая вода"
+	world.m23_weather_override = "fog"
+	var fog_lbl: String = world.m23_weather_label()
+	world.m23_weather = "fog"
+	fog_lbl = world.m23_weather_label()
+	world.m23_weather_override = "monsoon"
+	world.m23_weather = "monsoon"
+	var mon_lbl: String = world.m23_weather_label()
+	world.m23_weather_override = ""
+	# Waterspout sync & snapshot
+	world.m23_spawn_spout(Vector3(80.0, 0.0, 40.0), 30.0)
+	var sp_snap := {}
+	world._m23_snapshot_extra(sp_snap)
+	var spout_ok: bool = world.m23_spout_active and sp_snap.has("m23") and (sp_snap["m23"] as Dictionary).has("spout")
+	world.m23_spout_sync(false, Vector3.ZERO)
+	# Storm wear: damages unreinforced raft foundation down to >= 25 HP, outrigger protects
+	var wear_ok := false
+	var raft: Structure = world.nearest_raft(p.global_position)
+	if raft != null:
+		var fk := ""
+		for k in raft.pieces:
+			if str(raft.pieces[k]["kind"]) == "foundation": fk = k; break
+		if fk != "":
+			var hp0: float = float(raft.pieces[fk]["hp"])
+			raft.pieces[fk]["hp"] = 100.0
+			var hits: int = world.m23_apply_storm_wear()
+			var any_worn := false
+			for k in raft.pieces:
+				if str(raft.pieces[k]["kind"]) == "foundation" and float(raft.pieces[k]["hp"]) < 100.0 and float(raft.pieces[k]["hp"]) >= 25.0:
+					any_worn = true
+					raft.pieces[k]["hp"] = 100.0
+			raft.pieces[fk]["hp"] = hp0
+			wear_ok = hits >= 1 and any_worn
+	_check("m23 weather & tides: tide cycle, fog/monsoon, waterspout and storm wear (tide=%s spout=%s wear=%s)" % [
+		str(tide_ok), str(spout_ok), str(wear_ok)],
+		tide_ok and fog_lbl == "Туман" and mon_lbl == "Сезон дождей" and spout_ok and wear_ok)
+
+## --- M23 biomes & weather (MP client): deterministic M23 sites match on client.
+func _m23_mp_test() -> void:
+	_check("m23 client: atolls, kelp forests, springs and land caves present",
+		world.m23_atolls.size() == 2 and world.m23_kelp_forests.size() >= 3
+		and world.m23_springs.size() >= 3 and world.m23_land_caves.size() >= 3)
+# --- end M23 biomes & weather

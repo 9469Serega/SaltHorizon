@@ -106,6 +106,12 @@ const ITEMS := {
 	"spoiled_food": {"name": "Испорченная еда", "stack": 20, "kind": "food", "food": 4, "water": -2, "hp": -6, "poison_chance": 0.65, "model": "spoiled_food", "icon": Color(0.38, 0.44, 0.22),
 		"desc": "Пропавшая еда — может вызвать отравление. Годится разве что на приманку."},
 	# --- end M22 fauna & farm
+	# --- M23 biomes & weather: giant kelp harvest and kelp salad
+	"kelp_leaf": {"name": "Морская ламинария", "stack": 30, "kind": "food", "food": 10, "water": 8, "hp": 2, "model": "kelp_leaf", "icon": Color(0.22, 0.50, 0.22),
+		"desc": "Сочные листья из подводного леса ламинарий. Съедобна сырой, годится для салата и верёвок."},
+	"kelp_salad": {"name": "Салат из ламинарии", "stack": 10, "kind": "food", "food": 32, "water": 20, "hp": 12, "energy": 15, "model": "kelp_salad", "icon": Color(0.26, 0.58, 0.26),
+		"desc": "Свежий салат из морской ламинарии, устрицы и морской соли. Освежает и восстанавливает силы."},
+	# --- end M23 biomes & weather
 }
 
 # station: "" (anywhere) or "campfire"
@@ -158,6 +164,9 @@ const RECIPES := [
 	{"out": "salted_meat", "n": 1, "cost": {"raw_meat": 1, "salt": 1}, "cat": "Кухня"},
 	{"out": "tropical_stew", "n": 1, "cost": {"raw_fish": 1, "berries": 2, "cup_fresh": 1, "salt": 1}, "station": "clay_pot", "cat": "Кухня", "returns": "cup"},
 	{"out": "coco_milk", "n": 1, "cost": {"milk": 1, "coconut": 1}, "station": "clay_pot", "cat": "Кухня"},
+	# --- M23 biomes & weather: kelp recipes
+	{"out": "kelp_salad", "n": 1, "cost": {"kelp_leaf": 2, "oyster": 1, "salt": 1}, "cat": "Кухня"},
+	{"out": "rope", "n": 1, "cost": {"kelp_leaf": 3}, "cat": "Материалы"},
 ]
 
 # slot: f = cell floor, w = edge, o = object on a cell
@@ -311,6 +320,7 @@ const M22_SPOIL_SECS := {
 	"cooked_fish": 1320.0, "cooked_meat": 1320.0, "cooked_shark": 1440.0, "cooked_crab": 1200.0,
 	"cooked_cucumber": 1320.0, "coconut_open": 960.0, "berries": 1200.0, "milk": 900.0,
 	"fish_soup": 1500.0, "meat_stew": 1500.0, "tropical_stew": 1500.0, "coco_milk": 1200.0,
+	"kelp_leaf": 1080.0, "kelp_salad": 1440.0,   # --- M23
 }
 
 static func spoil_duration(id: String) -> float:

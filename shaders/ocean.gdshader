@@ -4,6 +4,7 @@ render_mode cull_disabled, depth_draw_never, specular_schlick_ggx;
 // Must match scripts/waves.gd
 uniform float wtime = 0.0;
 uniform float amp_scale = 1.0;
+uniform float tide_y = 0.0;   // --- M23 tides
 uniform vec3 deep_color : source_color = vec3(0.02, 0.16, 0.28);
 uniform vec3 shallow_color : source_color = vec3(0.08, 0.55, 0.6);
 uniform vec3 foam_color : source_color = vec3(0.92, 0.96, 0.98);
@@ -58,8 +59,8 @@ void vertex() {
 	float cam_d = length(wp.xz - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz);
 	float dfade = 1.0 - smoothstep(140.0, 330.0, cam_d);
 	h *= amp_scale * dfade; g *= amp_scale * dfade;
-	VERTEX.y += h;
-	wpos = wp + vec3(0.0, h, 0.0);
+	VERTEX.y += h + tide_y;
+	wpos = wp + vec3(0.0, h + tide_y, 0.0);
 	crest = h;
 	NORMAL = normalize(vec3(-g.x, 1.0, -g.y));
 }

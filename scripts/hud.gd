@@ -387,7 +387,9 @@ func _process(dt: float) -> void:
 	var wa := fposmod(atan2(w.x, -w.y), TAU)
 	var wi := int(round(wa / (TAU / 8))) % 8
 	var day_n := maxi(1, int(floor(maxf(Game.now(), 0.0) / world.DAY_LENGTH)) + 1)
-	compass.text = "%s   •   ветер %s   •   День %d, %s" % [dirs[di], dirs[wi], day_n, world.time_of_day_text()]
+	var wx_s: String = world.m23_weather_label()
+	var wx_part := (" · " + wx_s) if wx_s != "Ясно" else ""
+	compass.text = "%s · в.%s%s · %s · Д%d %s" % [dirs[di], dirs[wi], wx_part, Waves.m23_tide_label(Game.now()), day_n, world.time_of_day_text()]   # --- M23 compact compass (no overlap at 1280x720)
 	for c in notes.get_children():
 		c.set_meta("t", c.get_meta("t") - dt)
 		if c.get_meta("t") < 1.0: c.modulate.a = maxf(c.get_meta("t"), 0.0)
@@ -2274,6 +2276,24 @@ func _draw_map() -> void:
 		var rr: float = maxf(isl.radius * scale * 1.15, 6.0)
 		_m18_text(c, font, p + Vector2(-50, rr + 14.0), M18_BIOME_RU.get(isl.biome, ""), 13, M18_INK, 100.0, HORIZONTAL_ALIGNMENT_CENTER)
 		occ.append(p); occ.append(p + Vector2(0, rr + 10.0))
+	# --- M23 biomes: ring atolls, freshwater springs (on charted islands) and kelp forests
+	for at in world.m23_atolls:
+		var ap: Vector2 = to_map.call(Vector2((at["pos"] as Vector3).x, (at["pos"] as Vector3).z))
+		if chart.has_point(ap):
+			var ar := maxf(float(at["rad"]) * scale, 5.0)
+			c.draw_circle(ap, ar * 0.72, Color(0.24, 0.72, 0.72, 0.45))
+			c.draw_arc(ap, ar, 0.0, TAU, 24, Color(0.76, 0.65, 0.42), 2.2, true)
+			_m18_text(c, font, ap + Vector2(-40, ar + 12.0), "атолл", 11, M18_INK, 80.0, HORIZONTAL_ALIGNMENT_CENTER)
+	for sp in world.m23_springs:
+		if not player.discovered.has(str(sp["isl"])): continue
+		var spp: Vector2 = to_map.call(Vector2((sp["pos"] as Vector3).x, (sp["pos"] as Vector3).z))
+		if chart.has_point(spp):
+			c.draw_circle(spp, 4.0, Color(0.18, 0.64, 0.88))
+			c.draw_arc(spp, 4.0, 0.0, TAU, 12, M18_INK, 1.0, true)
+	for kf in world.m23_kelp_forests:
+		var kp: Vector2 = to_map.call(Vector2((kf["pos"] as Vector3).x, (kf["pos"] as Vector3).z))
+		if chart.has_point(kp):
+			c.draw_circle(kp, 4.5, Color(0.16, 0.46, 0.24, 0.72))
 	# wrecks and the lighthouse: only once discovered
 	var nw := 0
 	for wi in world.wrecks.size():

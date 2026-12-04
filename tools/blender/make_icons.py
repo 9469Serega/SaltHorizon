@@ -21,6 +21,7 @@ ITEMS = {
     "spyglass": "spyglass",                  # M19
     "milk": "milk", "salt": "salt", "tropical_stew": "tropical_stew", "coco_milk": "coco_milk",
     "salted_fish": "salted_food", "salted_meat": "salted_food", "spoiled_food": "spoiled_food",   # M22
+    "kelp_leaf": "kelp_leaf", "kelp_salad": "kelp_salad",                                          # M23
 }
 PIECES = ["foundation", "floor", "roof", "wall", "wall_window", "wall_door", "railing", "stairs", "sail", "helm",
           "anchor", "campfire", "chest", "bed", "crop_plot", "smelter", "desalinator", "net", "research_table", "motor", "rain_catcher", "door", "torch", "lantern", "stone_floor", "stone_wall", "stone_wall_window", "stone_wall_door", "clay_pot", "drying_rack", "plank_hull", "hull_bow", "hull_stern", "outrigger", "big_sail"]

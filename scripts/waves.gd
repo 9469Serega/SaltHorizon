@@ -9,6 +9,20 @@ const W := [
 	[0.9, -0.6, 0.06, 4.1, 1.3],
 ]
 static var amp_scale := 1.0
+# --- M23 tides: gentle semi-diurnal ocean tide (matches ocean.gdshader tide_y uniform)
+const TIDE_PERIOD := 450.0
+const TIDE_AMP := 0.14
+static var tide_scale := 1.0
+
+static func m23_tide(t: float) -> float:
+	return sin(t * TAU / TIDE_PERIOD) * TIDE_AMP * tide_scale
+
+static func m23_tide_label(t: float) -> String:
+	var s := sin(t * TAU / TIDE_PERIOD)
+	var c := cos(t * TAU / TIDE_PERIOD)
+	if s > 0.65: return "Полная вода"
+	if s < -0.65: return "Малая вода"
+	return "Прилив" if c >= 0.0 else "Отлив"
 
 static func height(x: float, z: float, t: float) -> float:
 	var h := 0.0
@@ -16,4 +30,4 @@ static func height(x: float, z: float, t: float) -> float:
 		var d := Vector2(w[0], w[1]).normalized()
 		var k: float = TAU / w[3]
 		h += w[2] * sin(k * (d.x * x + d.y * z) - k * w[4] * t)
-	return h * amp_scale
+	return h * amp_scale + m23_tide(t)

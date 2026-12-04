@@ -201,9 +201,13 @@ func wind_strength() -> float:
 	return 1.0 + storm * 0.7
 
 func _update_weather(t: float, dt: float, cam_pos: Vector3, under: bool) -> void:
+	m23_weather = m23_weather_at(t)   # --- M23 weather: clear / fog / monsoon / storm
 	storm = storm_level(t)
+	if m23_weather == "monsoon": storm = maxf(storm, 0.58)
+	elif m23_weather == "storm": storm = maxf(storm, 0.85)
 	Waves.amp_scale = 1.0 + 1.5 * storm
 	ocean_mat.set_shader_parameter("amp_scale", Waves.amp_scale)
+	ocean_mat.set_shader_parameter("tide_y", Waves.m23_tide(t))   # --- M23 tides
 	rain.emitting = storm > 0.2 and not under
 	rain.amount_ratio = clampf((storm - 0.2) * 1.6, 0.05, 1.0)
 	rain.global_position = cam_pos + Vector3(0, 14, 0)
@@ -475,7 +479,8 @@ func _process(dt: float) -> void:
 			_fog_col = sky_mat.sky_horizon_color
 			sun.light_energy *= 1.0 - storm * 0.65
 			if not get_viewport().get_camera_3d() or get_viewport().get_camera_3d().global_position.y > 0.0:
-				_set_fog(lerpf(FOG_MAX, 0.97, storm), FOG_BEGIN * (1.0 - storm), lerpf(FOG_END, 260.0, storm), lerpf(FOG_CURVE, 0.5, storm), 0.5, 0.12 + storm * 0.2)
+				var fog_k := maxf(storm, 0.72 if m23_weather == "fog" else 0.0)   # --- M23 weather: foggy day
+				_set_fog(lerpf(FOG_MAX, 0.97, fog_k), FOG_BEGIN * (1.0 - fog_k), lerpf(FOG_END, 260.0, fog_k), lerpf(FOG_CURVE, 0.5, fog_k), 0.5, 0.12 + fog_k * 0.2)
 			if _flash > 0.0:
 				_m18_flash_light()   # --- M18 sky: the flash follows the bolt's return strokes, from the bolt's side
 	# debris bobbing
@@ -487,7 +492,9 @@ func _process(dt: float) -> void:
 		n.global_position = p
 		n.rotation.z = sin(t * 1.3 + id) * 0.12
 	_m17_apex_client(dt)   # --- M17 apex: octopus hold, trophy quests (local player)
-	if not Game.dedicated: _m19_hazards_client(dt)   # --- M19 hazards: clam valves, a clam's hold, jellyfish glow
+	if not Game.dedicated:
+		_m19_hazards_client(dt)   # --- M19 hazards: clam valves, a clam's hold, jellyfish glow
+		_m23_client_tick(dt)      # --- M23 weather: waterspout rotation & spray
 	if Game.is_server() and ready_for_play:
 		_server_tick(dt)
 
@@ -843,6 +850,7 @@ func generate(seed_: int) -> void:
 		add_child(fs)
 	_m17_make_apex_lairs(seed_)   # --- M17 apex: lairs of the crocodiles, groupers and octopuses + their notes
 	_m19_hazards_generate(seed_)   # --- M19 hazards: urchins, lionfish patches, giant clams, the note (own RNG)
+	_m23_generate(seed_)           # --- M23 biomes: atolls, kelp forests, freshwater springs, land caves (own RNG)
 	# --- M19 reef: reef decoration streaming, reef fish, the sea-depth map of the shallows for the sea shader and the
 	# under-water upwelling light (scripts/reef_life.gd); cosmetic only, nothing of it on the dedicated server
 	if not Game.dedicated and m19_reef == null:
@@ -1145,6 +1153,7 @@ func start_server(load_save: bool) -> void:
 	_m19_hazards_load(data)   # --- M19 hazards: clams kept shut (optional save field)
 	_spawn_initial_creatures()
 	_m22_load(data)   # --- M22 fauna: restore tamed goats (optional save field)
+	_m23_load(data)   # --- M23 biomes: restore kelp/cave regrow timers (optional save field)
 	ready_for_play = true
 	if not Game.dedicated: _spawn_player_node(1)
 	world_ready.emit()
@@ -1190,6 +1199,7 @@ func _snapshot() -> Dictionary:
 	_m18_snapshot_extra(snap)   # --- M18 boats: who sits in which canoe
 	_m19_snapshot_extra(snap)   # --- M19 hazards: jellyfish release data, clams kept shut
 	_m22_snapshot_extra(snap)   # --- M22 fauna: tamed goats & milk cooldowns
+	_m23_snapshot_extra(snap)   # --- M23 biomes & weather: harvested kelp/ore & waterspout
 	return snap
 
 @rpc("authority", "reliable")
@@ -1212,6 +1222,7 @@ func load_snapshot(data: Dictionary) -> void:
 	_m18_snapshot_loaded(data)   # --- M18 boats: canoe seats
 	_m19_snapshot_loaded(data)   # --- M19 hazards: jellyfish drift from their release data, clams kept shut
 	_m22_snapshot_loaded(data)   # --- M22 fauna: tamed goats
+	_m23_snapshot_loaded(data)   # --- M23 biomes & weather: kelp/ore & waterspout
 	_net_snapshot_loaded(data)   # --- M17 net: helm holders; tell the server the world is here (motion may start)
 	ready_for_play = true
 	for id in Game.players:
@@ -1317,6 +1328,7 @@ func _server_tick(dt: float) -> void:
 		save_world()
 	_m17_cook_tick(dt)   # --- M17 cooking: fish / crab traps fill up
 	_m19_hazards_server(dt)   # --- M19 hazards: jellyfish blooms
+	_m23_server_tick(dt)      # --- M23 biomes & weather: kelp regrow, waterspout, storm wear
 
 @rpc("authority", "unreliable")
 func time_sync(t: float) -> void:
@@ -2040,6 +2052,7 @@ func save_world() -> void:
 	data["apex"] = _m17_apex_save()   # --- M17 apex
 	_m19_hazards_save(data)   # --- M19 hazards: clams kept shut
 	_m22_save(data)   # --- M22 fauna: tamed goats (optional save field)
+	_m23_save(data)   # --- M23 biomes: kelp/cave regrow timers (optional save field)
 	if not _gifts.is_empty(): data["gifts"] = _gifts   # --- M17 net: items not yet confirmed by their client
 	var f := FileAccess.open(SAVE_DIR + Game.save_slot + ".json", FileAccess.WRITE)
 	if f:
@@ -3813,3 +3826,395 @@ func _m22_load(data: Dictionary) -> void:
 				c.m22_milk_t = now + float(e.get("cd", 0.0))
 				break
 # --- end M22 fauna
+
+# ================================================================== M23 biomes, fresh water & live weather
+# --- M23 biomes & weather
+var m23_atolls: Array = []          # [{"pos": Vector3, "rad": float}]
+var m23_kelp_forests: Array = []    # [{"pos": Vector3, "rad": float}]
+var m23_springs: Array = []         # [{"pos": Vector3, "isl": int, "node": Node3D}]
+var m23_land_caves: Array = []      # [{"pos": Vector3, "isl": int, "node": Node3D}]
+var m23_nodes := {}                 # id -> {"node": StaticBody3D, "pos": Vector3, "kind": "kelp" | "cave_ore"}
+var m23_regrow := {}                # id -> Game.now() timestamp when node reappears
+var m23_weather := "clear"          # "clear", "fog", "monsoon", "storm"
+var m23_weather_override := ""      # optional override for tests / screenshots
+var m23_spout_active := false
+var m23_spout_pos := Vector3.ZERO
+var _m23_spout_dir := Vector2(1.0, 0.0)
+var _m23_spout_left := 0.0
+var _m23_spout_cd := 45.0
+var _m23_spout_send := 0.0
+var _m23_spout_wear := 0.0
+var _m23_storm_wear_acc := 0.0
+var _m23_spout_node: Node3D = null
+var _m23_root: Node3D = null
+
+func m23_weather_at(t: float) -> String:
+	if m23_weather_override != "": return m23_weather_override
+	var sl := storm_level(t)
+	if sl > 0.72: return "storm"
+	if sl > 0.18: return "monsoon"   # steady tropical monsoon rain aligned with storm_level front
+	var seg := floori(maxf(t, 0.0) / 300.0)
+	if seg >= 2:
+		var h := fposmod(sin(float(seg) * 31.713 + float(Game.world_seed) * 0.61) * 43758.5453, 1.0)
+		var tod := fposmod(t, DAY_LENGTH) / DAY_LENGTH
+		if h > 0.76 and (tod < 0.22 or tod > 0.68): return "fog"   # coastal fog outside bright midday
+	return "clear"
+
+func m23_weather_label() -> String:
+	if m23_spout_active: return "Смерч!"
+	match m23_weather:
+		"fog": return "Туман"
+		"monsoon": return "Сезон дождей"
+		"storm": return "Шторм"
+		_: return "Ясно"
+
+func m23_in_land_cave(p: Vector3) -> bool:
+	for cv in m23_land_caves:
+		var cp: Vector3 = cv["pos"]
+		if Vector2(p.x - cp.x, p.z - cp.z).length() < 4.5 and absf(p.y - cp.y) < 4.5:
+			return true
+	return false
+
+## Separate RNG seeded from seed_ ^ 0x23B10E so existing 24 islands, wrecks, caves and resources are untouched.
+func _m23_generate(seed_: int) -> void:
+	if _m23_root != null and is_instance_valid(_m23_root): _m23_root.queue_free()
+	_m23_root = Node3D.new(); _m23_root.name = "M23World"; add_child(_m23_root)
+	m23_atolls.clear(); m23_kelp_forests.clear(); m23_springs.clear(); m23_land_caves.clear()
+	m23_nodes.clear(); m23_regrow.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = int(seed_) ^ 0x23B10E
+
+	# 1. Two ring atolls with calm turquoise lagoons in open sea (>= 140 m from origin and existing islands)
+	var sand_mat: StandardMaterial3D = null
+	if not Game.dedicated:
+		sand_mat = StandardMaterial3D.new()
+		sand_mat.albedo_color = Color(0.93, 0.87, 0.71)
+		sand_mat.roughness = 0.88
+	var palm_m := Game.model_mesh("palm0")
+	var tries := 0
+	while m23_atolls.size() < 2 and tries < 200:
+		tries += 1
+		var ang := r.randf() * TAU
+		var dist := r.randf_range(260.0, 720.0)
+		var pos := Vector3(cos(ang) * dist, 0.0, sin(ang) * dist)
+		var ok := true
+		for isl in islands:
+			if Vector2(pos.x - isl.position.x, pos.z - isl.position.z).length() < isl.radius + 95.0:
+				ok = false; break
+		for a2 in m23_atolls:
+			if pos.distance_to(a2["pos"]) < 200.0: ok = false; break
+		if not ok: continue
+		var rad := 26.0
+		var ring_n := Node3D.new(); ring_n.position = pos; _m23_root.add_child(ring_n)
+		for k in 10:
+			if k == 0: continue   # boat channel opening into the lagoon
+			var ka := float(k) * TAU / 10.0
+			var sp := Vector3(cos(ka) * rad, 0.0, sin(ka) * rad)
+			var sb := StaticBody3D.new(); sb.position = sp; ring_n.add_child(sb)
+			var cs := CollisionShape3D.new(); var cyl := CylinderShape3D.new()
+			cyl.radius = 7.2; cyl.height = 2.4; cs.shape = cyl; cs.position.y = -0.35; sb.add_child(cs)
+			if not Game.dedicated:
+				var mi := MeshInstance3D.new()
+				var cm := CylinderMesh.new()
+				cm.top_radius = 6.5; cm.bottom_radius = 9.5; cm.height = 2.6; cm.radial_segments = 14
+				mi.mesh = cm; mi.material_override = sand_mat; mi.position.y = -0.45
+				mi.visibility_range_end = 900.0; sb.add_child(mi)
+				if k % 2 == 1 and palm_m != null:
+					var pm := MeshInstance3D.new(); pm.mesh = palm_m
+					pm.position = Vector3(r.randf_range(-1.8, 1.8), 0.78, r.randf_range(-1.8, 1.8))
+					pm.rotation.y = r.randf() * TAU; pm.visibility_range_end = 650.0
+					sb.add_child(pm)
+		m23_atolls.append({"pos": pos, "rad": rad})
+
+	# 2. Four giant kelp forests (MultiMesh visual + 4 harvestable kelp clusters per forest)
+	var kelp_m := Game.model_mesh("kelp_giant")
+	for fi in 4:
+		if fi + 1 >= islands.size(): break
+		var isl: Island = islands[(fi * 3 + 1) % islands.size()]
+		var fpos := Vector3.ZERO
+		var found := false
+		for _t in 50:
+			var a := r.randf() * TAU
+			var d := isl.radius * r.randf_range(1.08, 1.75) + 3.0
+			var p := isl.position + Vector3(cos(a) * d, 0.0, sin(a) * d)
+			var gh := terrain_height(p.x, p.z)
+			if gh < -3.5 and gh > -20.0:
+				fpos = Vector3(p.x, gh, p.z); found = true; break
+		if not found: continue
+		m23_kelp_forests.append({"pos": fpos, "rad": 16.0})
+		if not Game.dedicated and kelp_m != null:
+			var mmi := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = kelp_m; mm.instance_count = 28
+			for j in 28:
+				var a := r.randf() * TAU
+				var dd := sqrt(r.randf()) * 14.0
+				var wx := fpos.x + cos(a) * dd; var wz := fpos.z + sin(a) * dd
+				var wy := terrain_height(wx, wz)
+				var sc := r.randf_range(0.75, 1.25)
+				var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * sc)
+				mm.set_instance_transform(j, Transform3D(b, Vector3(wx - fpos.x, wy - fpos.y, wz - fpos.z)))
+			mmi.multimesh = mm; mmi.position = fpos; mmi.visibility_range_end = 140.0
+			_m23_root.add_child(mmi)
+		for k in 4:
+			var a := float(k) * TAU / 4.0 + r.randf_range(-0.3, 0.3)
+			var wx := fpos.x + cos(a) * 5.5; var wz := fpos.z + sin(a) * 5.5
+			var wy := terrain_height(wx, wz)
+			var kid := "m23k_%d_%d" % [fi, k]
+			var kb := StaticBody3D.new(); kb.position = Vector3(wx, wy, wz)
+			kb.set_meta("m23_kelp", kid)
+			var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 3.6, 1.1)
+			cs.shape = bx; cs.position.y = 1.8; kb.add_child(cs)
+			if not Game.dedicated and kelp_m != null:
+				var mi := MeshInstance3D.new(); mi.mesh = kelp_m; mi.scale = Vector3.ONE * 0.72
+				mi.visibility_range_end = 120.0; kb.add_child(mi)
+			_m23_root.add_child(kb)
+			m23_nodes[kid] = {"node": kb, "pos": Vector3(wx, wy + 1.5, wz), "kind": "kelp"}
+
+	# 3. Four freshwater springs / waterfalls on islands (endless drinking & cup_fresh refill)
+	var spr_m := Game.model_mesh("spring_pool")
+	for i in islands.size():
+		if m23_springs.size() >= 4: break
+		var isl: Island = islands[i]
+		if not (isl.biome in ["jungle", "rocky", "beach"]) or isl.spawn_points.is_empty(): continue
+		var sp: Vector3 = isl.position + isl.spawn_points[r.randi() % isl.spawn_points.size()]
+		sp.y = isl.height_world(sp.x, sp.z) - 0.15
+		var sid_i := m23_springs.size()
+		var sb := StaticBody3D.new(); sb.position = sp; sb.rotation.y = r.randf() * TAU
+		sb.set_meta("m23_spring", sid_i)
+		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(3.0, 2.2, 3.0)
+		cs.shape = bx; cs.position.y = 1.0; sb.add_child(cs)
+		if not Game.dedicated and spr_m != null:
+			var mi := MeshInstance3D.new(); mi.mesh = spr_m; mi.visibility_range_end = 350.0; sb.add_child(mi)
+			var gp := GPUParticles3D.new(); gp.amount = 24; gp.lifetime = 0.85
+			gp.position = Vector3(0, 1.55, 0.85)
+			var pm := ParticleProcessMaterial.new()
+			pm.direction = Vector3(0, -1, 0.25); pm.spread = 14.0
+			pm.initial_velocity_min = 1.2; pm.initial_velocity_max = 2.4; pm.gravity = Vector3(0, -4.5, 0)
+			gp.process_material = pm
+			var q := QuadMesh.new(); q.size = Vector2(0.18, 0.18)
+			var qm := StandardMaterial3D.new(); qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			qm.albedo_color = Color(0.85, 0.96, 1.0, 0.6); q.material = qm; gp.draw_pass_1 = q
+			sb.add_child(gp)
+		_m23_root.add_child(sb)
+		m23_springs.append({"pos": sp, "isl": i, "node": sb})
+
+	# 4. Four rocky land caves on rocky/volcanic/jungle islands (weather shelter + ore/salt veins inside)
+	var lc_m := Game.model_mesh("land_cave")
+	var ore_m := Game.model_mesh("ore")
+	for i in range(islands.size() - 1, -1, -1):
+		if m23_land_caves.size() >= 4: break
+		var isl: Island = islands[i]
+		if not (isl.biome in ["rocky", "volcanic", "jungle"]) or isl.spawn_points.is_empty(): continue
+		var cp: Vector3 = isl.position + isl.spawn_points[r.randi() % isl.spawn_points.size()]
+		cp.y = isl.height_world(cp.x, cp.z) - 0.2
+		var cb := StaticBody3D.new(); cb.position = cp; cb.rotation.y = r.randf() * TAU
+		if not Game.dedicated and lc_m != null:
+			var mi := MeshInstance3D.new(); mi.mesh = lc_m; mi.visibility_range_end = 420.0; cb.add_child(mi)
+		_m23_root.add_child(cb)
+		var cidx := m23_land_caves.size()
+		m23_land_caves.append({"pos": cp, "isl": i, "node": cb})
+		for oi in 2:
+			var oid := "m23o_%d_%d" % [cidx, oi]
+			var op := cp + Vector3(-1.1 + float(oi) * 2.2, 0.35, -0.8)
+			var ob := StaticBody3D.new(); ob.position = op; ob.set_meta("m23_cave_ore", oid)
+			var ocs := CollisionShape3D.new(); var obx := BoxShape3D.new(); obx.size = Vector3(0.85, 0.85, 0.85)
+			ocs.shape = obx; ob.add_child(ocs)
+			if not Game.dedicated and ore_m != null:
+				var omi := MeshInstance3D.new(); omi.mesh = ore_m; omi.scale = Vector3.ONE * 1.4
+				omi.visibility_range_end = 140.0; ob.add_child(omi)
+			_m23_root.add_child(ob)
+			m23_nodes[oid] = {"node": ob, "pos": op, "kind": "cave_ore"}
+
+func _m23_set_node(id: String, on: bool) -> void:
+	if not m23_nodes.has(id): return
+	var n: StaticBody3D = m23_nodes[id]["node"]
+	if n == null or not is_instance_valid(n): return
+	n.visible = on
+	for c in n.get_children():
+		if c is CollisionShape3D: (c as CollisionShape3D).disabled = not on
+
+@rpc("authority", "reliable", "call_local")
+func m23_node_set(id: String, on: bool) -> void:
+	_m23_set_node(id, on)
+
+## Client -> Server: harvest giant kelp leaf or cave ore/salt vein (checks reach <= 8 m).
+@rpc("any_peer", "reliable", "call_local")
+func rq_m23_harvest(id: String) -> void:
+	if not Game.is_server(): return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0: sender = 1
+	if not m23_nodes.has(id) or m23_regrow.has(id): return
+	var entry: Dictionary = m23_nodes[id]
+	if not _m18_near(sender, entry["pos"], 8.5): return
+	m23_regrow[id] = Game.now() + 180.0
+	m23_node_set.rpc(id, false)
+	if str(entry["kind"]) == "kelp":
+		give(sender, {"kelp_leaf": _rng.randi_range(2, 3)})
+	else:
+		give(sender, {"iron_ore": 2, "salt": 2, "stone": 1})
+
+## Client -> Server: fill cup at a freshwater spring (checks reach <= 6.5 m).
+@rpc("any_peer", "reliable", "call_local")
+func rq_m23_spring(sid_i: int, fill_cup: bool) -> void:
+	if not Game.is_server(): return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0: sender = 1
+	if sid_i < 0 or sid_i >= m23_springs.size(): return
+	if not _m18_near(sender, m23_springs[sid_i]["pos"], 6.5): return
+	if fill_cup:
+		give(sender, {"cup_fresh": 1})
+
+## Server: trigger a waterspout at a given open-sea position (also callable from autotests).
+func m23_spawn_spout(pos: Vector3, dur := 42.0) -> void:
+	if not Game.is_server(): return
+	m23_spout_active = true
+	m23_spout_pos = Vector3(pos.x, 0.0, pos.z)
+	_m23_spout_dir = wind_dir().normalized()
+	_m23_spout_left = dur
+	m23_spout_sync.rpc(true, m23_spout_pos)
+	notify_all.rpc("На горизонте поднялся водяной смерч! Держитесь подальше на плоту")
+
+@rpc("authority", "reliable", "call_local")
+func m23_spout_sync(active: bool, pos: Vector3) -> void:
+	m23_spout_active = active
+	m23_spout_pos = pos
+	if not active and _m23_spout_node != null and is_instance_valid(_m23_spout_node):
+		_m23_spout_node.visible = false
+
+## Server: regrow M23 kelp/ore nodes, manage waterspout motion/raft pull, and apply severe storm wear.
+func _m23_server_tick(dt: float) -> void:
+	var t := Game.now()
+	for id in m23_regrow.keys():
+		if t >= float(m23_regrow[id]):
+			m23_regrow.erase(id)
+			m23_node_set.rpc(id, true)
+	# Waterspout lifecycle during strong storms
+	_m23_spout_cd -= dt
+	if not m23_spout_active and storm > 0.72 and _m23_spout_cd <= 0.0:
+		var raft := nearest_raft(Vector3.ZERO)
+		var base := raft.global_position if raft else Vector3.ZERO
+		var a := _rng.randf() * TAU
+		var sp := base + Vector3(cos(a) * 75.0, 0.0, sin(a) * 75.0)
+		if terrain_height(sp.x, sp.z) < -5.0:
+			m23_spawn_spout(sp, 40.0)
+	if m23_spout_active:
+		_m23_spout_left -= dt
+		m23_spout_pos += Vector3(_m23_spout_dir.x, 0.0, _m23_spout_dir.y) * 3.8 * dt
+		_m23_spout_send += dt
+		if _m23_spout_send >= 0.45:
+			_m23_spout_send = 0.0
+			m23_spout_sync.rpc(true, m23_spout_pos)
+		_m23_spout_wear += dt
+		for s in structures.values():
+			if not is_instance_valid(s) or s.is_land or s.m18_is_canoe(): continue
+			var diff := Vector2(m23_spout_pos.x - s.global_position.x, m23_spout_pos.z - s.global_position.z)
+			var dist := diff.length()
+			if dist < 26.0 and dist > 0.5:
+				s.vel += diff.normalized() * (1.0 - dist / 26.0) * 1.4 * dt
+				if dist < 14.0 and _m23_spout_wear >= 4.0:
+					_m23_spout_wear = 0.0
+					_m23_wear_raft_edge(s, 8.0, "Водяной смерч повредил край плота!")
+		if _m23_spout_left <= 0.0 or storm < 0.25:
+			m23_spout_active = false
+			_m23_spout_cd = 140.0
+			m23_spout_sync.rpc(false, m23_spout_pos)
+	# Storm wear on unreinforced rafts during severe storms (floor at 25 HP so rafts never sink outright)
+	if storm > 0.78:
+		_m23_storm_wear_acc += dt
+		if _m23_storm_wear_acc >= 18.0:
+			_m23_storm_wear_acc = 0.0
+			m23_apply_storm_wear()
+	else:
+		_m23_storm_wear_acc = 0.0
+
+func m23_apply_storm_wear() -> int:
+	if not Game.is_server(): return 0
+	var hit_n := 0
+	for s in structures.values():
+		if not is_instance_valid(s) or s.is_land or s.m18_is_canoe(): continue
+		if _m23_raft_reinforced(s): continue
+		if _m23_wear_raft_edge(s, 6.0, "Шторм треплет плот! Почините молотком или поставьте дощатый корпус/аутригер"):
+			hit_n += 1
+	return hit_n
+
+func _m23_raft_reinforced(s: Structure) -> bool:
+	var has_out := false
+	var plain_f := 0
+	for pc in s.pieces.values():
+		var k: String = str(pc["kind"])
+		if k == "outrigger": has_out = true
+		if k == "foundation": plain_f += 1
+	return has_out or plain_f == 0
+
+func _m23_wear_raft_edge(s: Structure, dmg: float, msg: String) -> bool:
+	var cands := []
+	for k in s.pieces:
+		var pc: Dictionary = s.pieces[k]
+		if str(pc["kind"]) == "foundation" and float(pc["hp"]) > 25.0:
+			cands.append(k)
+	if cands.is_empty(): return false
+	var pick: String = cands[_rng.randi() % cands.size()]
+	var new_hp := maxf(25.0, float(s.pieces[pick]["hp"]) - dmg)
+	s.pieces[pick]["hp"] = new_hp
+	piece_hurt.rpc(s.sid, pick, new_hp)
+	notify_all.rpc(msg)
+	return true
+
+## Client cosmetic: spin waterspout funnel mesh on the ocean surface.
+func _m23_client_tick(dt: float) -> void:
+	if not m23_spout_active:
+		if _m23_spout_node != null and is_instance_valid(_m23_spout_node): _m23_spout_node.visible = false
+		return
+	if _m23_spout_node == null or not is_instance_valid(_m23_spout_node):
+		_m23_spout_node = Node3D.new(); _m23_spout_node.name = "Waterspout"
+		var mi := MeshInstance3D.new(); mi.mesh = Game.model_mesh("waterspout")
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(0.70, 0.78, 0.84, 0.52)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sm.roughness = 0.65
+		mi.material_override = sm
+		mi.visibility_range_end = 900.0
+		_m23_spout_node.add_child(mi)
+		add_child(_m23_spout_node)
+	_m23_spout_node.visible = true
+	var wy := Waves.height(m23_spout_pos.x, m23_spout_pos.z, Game.now()) - 0.5
+	_m23_spout_node.global_position = Vector3(m23_spout_pos.x, wy, m23_spout_pos.z)
+	_m23_spout_node.rotation.y += dt * 2.6
+
+func _m23_snapshot_extra(snap: Dictionary) -> void:
+	var m23 := {}
+	if not m23_regrow.is_empty(): m23["off"] = m23_regrow.keys()
+	if m23_spout_active: m23["spout"] = [m23_spout_pos.x, m23_spout_pos.z]
+	if not m23.is_empty(): snap["m23"] = m23
+
+func _m23_snapshot_loaded(data: Dictionary) -> void:
+	var m23 = data.get("m23", {})
+	if not (m23 is Dictionary): return
+	for id in m23.get("off", []):
+		_m23_set_node(str(id), false)
+	if m23.has("spout"):
+		var sp: Array = m23["spout"]
+		if sp.size() >= 2: m23_spout_sync(true, Vector3(float(sp[0]), 0.0, float(sp[1])))
+
+func _m23_save(data: Dictionary) -> void:
+	if m23_regrow.is_empty(): return
+	var out := {}
+	var now := Game.now()
+	for id in m23_regrow:
+		var left := float(m23_regrow[id]) - now
+		if left > 1.0: out[id] = left
+	if not out.is_empty(): data["m23_regrow"] = out
+
+func _m23_load(data: Dictionary) -> void:
+	var raw = data.get("m23_regrow", {})
+	if not (raw is Dictionary): return
+	var now := Game.now()
+	for id in raw:
+		var sid := str(id)
+		m23_regrow[sid] = now + float(raw[id])
+		_m23_set_node(sid, false)
+# --- end M23 biomes & weather
