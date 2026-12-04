@@ -79,6 +79,11 @@ float USHSurvivalComponent::StepVitals(FSHVitals& V, const FSHSurvivalTuning& T,
 	{
 		AddDamage(T.DrownDamagePerSecond, CauseDrowned);
 	}
+	if (V.PoisonSeconds > 0.f)
+	{
+		V.PoisonSeconds = FMath::Max(V.PoisonSeconds - Dt, 0.f);
+		AddDamage(T.PoisonDamagePerSecond, CausePoison);
+	}
 
 	if (Damage > 0.f)
 	{
@@ -138,22 +143,41 @@ void USHSurvivalComponent::ApplyDamage(float Amount, FName Cause)
 	}
 }
 
+float USHSurvivalComponent::ApplyConsumableToVitals(FSHVitals& V, const FSHItemRow& Item, const FSHSurvivalTuning& T, float PoisonRoll)
+{
+	static const FName CurePoison(TEXT("poison"));
+
+	V.Food = FMath::Clamp(V.Food + Item.Food, 0.f, 100.f);
+	V.Water = FMath::Clamp(V.Water + Item.Water, 0.f, 100.f);
+	V.Energy = FMath::Clamp(V.Energy + Item.Energy, 0.f, 100.f);
+	if (Item.Cures.Contains(CurePoison))
+	{
+		V.PoisonSeconds = 0.f;
+	}
+	if (Item.PoisonChance > 0.f && PoisonRoll < Item.PoisonChance)
+	{
+		V.PoisonSeconds += T.FoodPoisonSeconds;
+	}
+	if (Item.Health < 0.f)
+	{
+		return -Item.Health;
+	}
+	V.Health = FMath::Min(V.Health + Item.Health, 100.f);
+	return 0.f;
+}
+
 void USHSurvivalComponent::ApplyConsumable(const FSHItemRow& Item)
 {
 	if (bDead || !GetOwner() || !GetOwner()->HasAuthority())
 	{
 		return;
 	}
-	Vitals.Food = FMath::Clamp(Vitals.Food + Item.Food, 0.f, 100.f);
-	Vitals.Water = FMath::Clamp(Vitals.Water + Item.Water, 0.f, 100.f);
-	Vitals.Energy = FMath::Clamp(Vitals.Energy + Item.Energy, 0.f, 100.f);
-	if (Item.Health < 0.f)
-	{
-		ApplyDamage(-Item.Health, CausePoison);
-		return;
-	}
-	Vitals.Health = FMath::Min(Vitals.Health + Item.Health, 100.f);
+	const float Damage = ApplyConsumableToVitals(Vitals, Item, Tuning, FMath::FRand());
 	OnVitalsChanged.Broadcast(Vitals);
+	if (Damage > 0.f)
+	{
+		ApplyDamage(Damage, CausePoison);
+	}
 }
 
 void USHSurvivalComponent::Revive()
@@ -167,9 +191,15 @@ void USHSurvivalComponent::Revive()
 	Vitals.Water = FMath::Max(Vitals.Water, 40.f);
 	Vitals.Oxygen = 100.f;
 	Vitals.Energy = FMath::Max(Vitals.Energy, 60.f);
+	Vitals.PoisonSeconds = 0.f;
+	const bool bWasDead = bDead;
 	bDead = false;
 	DeathCause = NAME_None;
 	OnVitalsChanged.Broadcast(Vitals);
+	if (bWasDead)
+	{
+		OnRevived.Broadcast();
+	}
 }
 
 void USHSurvivalComponent::SetVitals(const FSHVitals& NewVitals)
@@ -203,5 +233,9 @@ void USHSurvivalComponent::OnRep_Dead()
 	if (bDead)
 	{
 		OnDied.Broadcast(DeathCause);
+	}
+	else
+	{
+		OnRevived.Broadcast();
 	}
 }

@@ -5,6 +5,10 @@
 #include "Interaction/SHInteractionComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USHCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -27,6 +31,7 @@ void ASHCharacter::BeginPlay()
 	if (Survival)
 	{
 		Survival->OnDied.AddDynamic(this, &ASHCharacter::HandleDied);
+		Survival->OnRevived.AddDynamic(this, &ASHCharacter::HandleRevived);
 	}
 }
 
@@ -52,6 +57,14 @@ void ASHCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	if (InteractAction)
 	{
 		Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ASHCharacter::InteractStarted);
+	}
+	if (UseAction)
+	{
+		Input->BindAction(UseAction, ETriggerEvent::Started, this, &ASHCharacter::UseStarted);
+	}
+	if (DropAction)
+	{
+		Input->BindAction(DropAction, ETriggerEvent::Started, this, &ASHCharacter::DropStarted);
 	}
 	if (HotbarScrollAction)
 	{
@@ -177,6 +190,22 @@ void ASHCharacter::InteractStarted()
 	}
 }
 
+void ASHCharacter::UseStarted()
+{
+	if (Inventory && Survival && !Survival->IsDead() && Inventory->IsSlotConsumable(Inventory->GetSelectedSlot()))
+	{
+		Inventory->ServerUseSelected();
+	}
+}
+
+void ASHCharacter::DropStarted()
+{
+	if (Inventory && Survival && !Survival->IsDead())
+	{
+		Inventory->ServerDropSlot(Inventory->GetSelectedSlot(), 1);
+	}
+}
+
 void ASHCharacter::HotbarScroll(const FInputActionValue& Value)
 {
 	const float Axis = Value.Get<float>();
@@ -197,4 +226,44 @@ void ASHCharacter::HandleDied(FName Cause)
 	bSwimUpHeld = false;
 	bSwimDownHeld = false;
 	BP_OnDied(Cause);
+
+	if (HasAuthority())
+	{
+		GetWorldTimerManager().SetTimer(RespawnTimer, this, &ASHCharacter::Respawn, RespawnDelay, false);
+	}
+}
+
+void ASHCharacter::Respawn()
+{
+	if (!HasAuthority() || !Survival)
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(RespawnTimer);
+
+	FVector Location = GetActorLocation();
+	FRotator Rotation = GetActorRotation();
+	if (AGameModeBase* GameMode = GetWorld()->GetAuthGameMode())
+	{
+		if (AActor* Start = GameMode->FindPlayerStart(GetController()))
+		{
+			Location = Start->GetActorLocation();
+			Rotation = FRotator(0.f, Start->GetActorRotation().Yaw, 0.f);
+		}
+	}
+	TeleportTo(Location, Rotation);
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->ClientSetRotation(Rotation);
+	}
+	Survival->Revive(); // -> HandleRevived on server and clients
+}
+
+void ASHCharacter::HandleRevived()
+{
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+		Move->SetMovementMode(MOVE_Walking);
+	}
 }

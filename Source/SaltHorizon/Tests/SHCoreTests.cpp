@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
+#include "World/SHBuoyancyComponent.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -150,6 +151,59 @@ bool FSHInventoryMoveTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("move to empty"), USHInventoryComponent::MoveInSlots(Slots, 0, 3, SHTests::MaxStack5));
 	TestTrue(TEXT("source empty"), Slots[0].IsEmpty());
 	TestFalse(TEXT("moving an empty slot does nothing"), USHInventoryComponent::MoveInSlots(Slots, 0, 1, SHTests::MaxStack5));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHSurvivalConsumeTest, "SaltHorizon.Survival.Consume", SHTests::Flags)
+bool FSHSurvivalConsumeTest::RunTest(const FString& Parameters)
+{
+	FSHSurvivalTuning T;
+
+	FSHItemRow CoconutOpen;
+	CoconutOpen.Food = 6.f;
+	CoconutOpen.Water = 22.f;
+	FSHVitals V;
+	V.Food = 50.f;
+	V.Water = 90.f;
+	TestEqual(TEXT("no damage from coconut"), USHSurvivalComponent::ApplyConsumableToVitals(V, CoconutOpen, T, 0.5f), 0.f);
+	TestNearlyEqual(TEXT("food +6"), V.Food, 56.f, 0.001f);
+	TestNearlyEqual(TEXT("water capped at 100"), V.Water, 100.f, 0.001f);
+
+	FSHItemRow RawFish;
+	RawFish.Food = 6.f;
+	RawFish.Health = -4.f;
+	FSHVitals Fish;
+	TestNearlyEqual(TEXT("raw fish hurts 4"), USHSurvivalComponent::ApplyConsumableToVitals(Fish, RawFish, T, 0.5f), 4.f, 0.001f);
+
+	FSHItemRow Spoiled;
+	Spoiled.PoisonChance = 0.65f;
+	FSHVitals Lucky;
+	USHSurvivalComponent::ApplyConsumableToVitals(Lucky, Spoiled, T, 0.9f);
+	TestNearlyEqual(TEXT("roll above chance: not poisoned"), Lucky.PoisonSeconds, 0.f, 0.001f);
+	FSHVitals Sick;
+	USHSurvivalComponent::ApplyConsumableToVitals(Sick, Spoiled, T, 0.1f);
+	TestNearlyEqual(TEXT("roll below chance: poisoned"), Sick.PoisonSeconds, T.FoodPoisonSeconds, 0.001f);
+
+	FName Cause;
+	const float Damage = SHTests::Simulate(Sick, T, 5.f, FSHSurvivalContext(), Cause);
+	TestNearlyEqual(TEXT("poison 0.9/s"), Damage, 4.5f, 0.05f);
+	TestTrue(TEXT("cause poison"), Cause == USHSurvivalComponent::CausePoison);
+
+	FSHItemRow Tea;
+	Tea.Water = 30.f;
+	Tea.Cures.Add(TEXT("poison"));
+	USHSurvivalComponent::ApplyConsumableToVitals(Sick, Tea, T, 0.5f);
+	TestNearlyEqual(TEXT("herbal tea cures"), Sick.PoisonSeconds, 0.f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHBuoyancyFractionTest, "SaltHorizon.World.BuoyancyFraction", SHTests::Flags)
+bool FSHBuoyancyFractionTest::RunTest(const FString& Parameters)
+{
+	TestNearlyEqual(TEXT("above water"), USHBuoyancyComponent::SubmergedFraction(-20.f, 10.f), 0.f, 0.001f);
+	TestNearlyEqual(TEXT("half under"), USHBuoyancyComponent::SubmergedFraction(0.f, 10.f), 0.5f, 0.001f);
+	TestNearlyEqual(TEXT("deep under"), USHBuoyancyComponent::SubmergedFraction(30.f, 10.f), 1.f, 0.001f);
+	TestNearlyEqual(TEXT("quarter"), USHBuoyancyComponent::SubmergedFraction(-5.f, 10.f), 0.25f, 0.001f);
 	return true;
 }
 

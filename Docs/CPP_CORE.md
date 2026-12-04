@@ -33,6 +33,23 @@
 - Shift — бег, тратит бодрость; при 0 бег отключается.
 - Сеть: два окна (Net Mode = Listen Server, 2 игрока) — плавание и бег клиента без рывков.
 
-## Что дальше (T12)
+## T12: подбор, еда, плавучесть, возрождение
 
-Подбор и использование предметов (`ISHInteractable` на предметах), еда/питьё через `ApplyConsumable`, плавучесть по волнам Water plugin (заменить `USHWaterSubsystem::GetWaterSurfaceZ`), возрождение (`Revive` + `SetMovementMode(MOVE_Walking)`).
+| Класс | Файл | Что делает |
+|---|---|---|
+| `ASHPickupActor` | `Interaction/SHPickupActor.h` | Предмет в мире: `Item` (строка `DT_Items`) + `Count`. E — в инвентарь (не влезло — остаток лежит). Физика, плавает. Меш берётся из `MeshByItem` по имени предмета |
+| `USHBuoyancyComponent` | `World/SHBuoyancyComponent.h` | Плавучесть физических актёров по понтонам-сферам; в воде сильнее демпфирование. Для кокосов, коряг, позже плота |
+| `USHInventoryComponent` | +`ServerUseSelected`, `ServerDropSlot`, `SpawnPickup`, `OnItemUsed` | ЛКМ — съесть/выпить/применить предмет в руке (Food/Drink/Heal), пустая тара (`cup`) возвращается. G — выбросить 1 штуку |
+| `USHSurvivalComponent` | +`PoisonSeconds`, `OnRevived` | Отравление (сырое/испорченное по `PoisonChance`, 0,9 урона/с 20 с), травяной чай лечит |
+| `ASHCharacter` | +`UseAction`, `DropAction`, `Respawn` | Через 6 с после смерти — у `PlayerStart`, 60 здоровья |
+
+Настройка (Antigravity):
+1. `BP_Pickup` от `SHPickupActor`: заполнить `Mesh By Item` (`coconut` → `SM_Coconut_A`, позже нож, копьё, рыба), `Fallback Mesh` — любой маленький меш. В BP персонажа `Inventory → Pickup Class = BP_Pickup`.
+2. `IA_Use` (ЛКМ), `IA_Drop` (G) → в BP персонажа `Use Action`, `Drop Action`.
+3. Расставить на острове `BP_Pickup` с `coconut` под пальмами, `stick` и `rock` на пляже; кинуть пару кокосов в воду — должны плавать.
+4. В UI (T15): `OnItemUsed` — анимация/звук еды; `OnRevived` — убрать экран смерти.
+5. Тесты: + `SaltHorizon.Survival.Consume`, `SaltHorizon.World.BuoyancyFraction` (всего 7).
+
+## Что дальше
+
+Инструменты и удары (нож, копьё), открывание кокоса ножом, рыбалка и рыбы (U1/T11 модели), плавучесть по волнам Water plugin (заменить `USHWaterSubsystem::GetWaterSurfaceZ`), возрождение у кровати/плота.
