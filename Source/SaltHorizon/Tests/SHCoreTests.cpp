@@ -340,6 +340,7 @@ bool FSHRaftRulesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("floor on a wall"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 0, 1), Info));
 	Raft.Add(Piece(TEXT("floor"), 0, 0, 1));
 	TestTrue(TEXT("floor next to a floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("floor"), 0, 1, 1), Info));
+	Raft.Add(Piece(TEXT("floor"), 0, 1, 1));
 
 	// Stairs connect a lower floor to the upper floor in their facing direction.
 	TestTrue(TEXT("stairs connect the upper floor"), ASHRaft::CanPlaceRule(Raft, Piece(TEXT("stairs"), 0, 0, 0, 1), Info));
