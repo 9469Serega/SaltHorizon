@@ -81,6 +81,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Build")
 	void TryRemove();
 
+	/** Debug and screenshot tools (server): spawn a raft from a piece list without costs; dropped pieces are
+	 *  logged. Returns the raft or null. */
+	UFUNCTION(BlueprintCallable, Category = "Build|Debug")
+	ASHRaft* DebugSpawnRaft(FVector Location, float Yaw, const TArray<FSHRaftPiece>& Pieces);
+
+	/** Debug: place a free-standing piece on the ground at Location without costs. */
+	UFUNCTION(BlueprintCallable, Category = "Build|Debug")
+	ASHBuildable* DebugSpawnFree(FName Piece, FVector Location, float Yaw);
+
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:

@@ -1,5 +1,6 @@
 #include "Building/SHBuildComponent.h"
 #include "Building/SHBuildable.h"
+#include "Building/SHRaft.h"
 #include "Building/SHBuildRules.h"
 #include "Inventory/SHCraftingComponent.h"
 #include "Inventory/SHCraftingRules.h"
@@ -503,4 +504,55 @@ void USHBuildComponent::ServerRemove_Implementation(ASHRaft* Raft, int32 Index)
 			}
 		}
 	}
+}
+
+ASHRaft* USHBuildComponent::DebugSpawnRaft(FVector Location, float Yaw, const TArray<FSHRaftPiece>& Pieces)
+{
+	UWorld* World = GetWorld();
+	if (!World || !GetOwner() || !GetOwner()->HasAuthority() || !PieceTable)
+	{
+		return nullptr;
+	}
+	UClass* RaftActorClass = RaftClass ? RaftClass.Get() : ASHRaft::StaticClass();
+	const FTransform Xf(FRotator(0.f, Yaw, 0.f), Location);
+	ASHRaft* NewRaft = World->SpawnActorDeferred<ASHRaft>(RaftActorClass, Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!NewRaft)
+	{
+		return nullptr;
+	}
+	if (!NewRaft->PieceTable)
+	{
+		NewRaft->PieceTable = PieceTable;
+	}
+	if (!NewRaft->Visuals)
+	{
+		NewRaft->Visuals = Visuals;
+	}
+	NewRaft->FinishSpawning(Xf);
+	if (!NewRaft->RestoreSavedState(Pieces, FVector::ZeroVector, NewRaft->DeckAboveWater))
+	{
+		NewRaft->Destroy();
+		return nullptr;
+	}
+	UE_LOG(LogTemp, Display, TEXT("DebugSpawnRaft: %d of %d pieces kept"), NewRaft->GetPieces().Num(), Pieces.Num());
+	return NewRaft;
+}
+
+ASHBuildable* USHBuildComponent::DebugSpawnFree(FName Piece, FVector Location, float Yaw)
+{
+	UWorld* World = GetWorld();
+	if (!World || !GetOwner() || !GetOwner()->HasAuthority() || !PieceTable)
+	{
+		return nullptr;
+	}
+	const FTransform Xf(FRotator(0.f, Yaw, 0.f), Location);
+	UClass* BuildableClass = FreeBuildableClass ? FreeBuildableClass.Get() : ASHBuildable::StaticClass();
+	ASHBuildable* Buildable = World->SpawnActorDeferred<ASHBuildable>(BuildableClass, Xf, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Buildable)
+	{
+		return nullptr;
+	}
+	Buildable->InitialiseBuildable(Piece, PieceTable, Visuals);
+	Buildable->FinishSpawning(Xf);
+	return Buildable;
 }
