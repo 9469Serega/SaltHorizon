@@ -37,7 +37,7 @@ using namespace SHUI;
 namespace
 {
 	const int32 GridColumns = 9;
-	const float SlotSize = 64.f;
+	const float InvSlotSize = 64.f;
 
 	FButtonStyle GlassButtonStyle(float Radius, const FLinearColor& Normal, const FLinearColor& Hovered, const FLinearColor& Pressed)
 	{
@@ -153,7 +153,7 @@ void USHInventoryScreen::BuildTree()
 	Right->AddChildToVerticalBox(CraftTitle)->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
 	USizeBox* ListBox = Tree->ConstructWidget<USizeBox>();
 	ListBox->SetWidthOverride(400.f);
-	ListBox->SetHeightOverride(SlotSize * 4.f + 6.f * 4.f);
+	ListBox->SetHeightOverride(InvSlotSize * 4.f + 6.f * 4.f);
 	RecipeList = Tree->ConstructWidget<UScrollBox>();
 	ListBox->AddChild(RecipeList);
 	Right->AddChildToVerticalBox(ListBox);
@@ -252,8 +252,8 @@ void USHInventoryScreen::RebuildSlots()
 		Button->SetToolTipText(Row ? Row->DisplayName : FText::GetEmpty());
 
 		USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
-		Box->SetWidthOverride(SlotSize);
-		Box->SetHeightOverride(SlotSize);
+		Box->SetWidthOverride(InvSlotSize);
+		Box->SetHeightOverride(InvSlotSize);
 		UOverlay* Content = WidgetTree->ConstructWidget<UOverlay>();
 		Box->AddChild(Content);
 		Button->AddChild(Box);

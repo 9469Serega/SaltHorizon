@@ -64,6 +64,10 @@ namespace
 		{
 			return NSLOCTEXT("SaltHorizonHUD", "DeathBarracuda", "Барракуда");
 		}
+		if (Cause == USHSurvivalComponent::CauseShark)
+		{
+			return NSLOCTEXT("SaltHorizonHUD", "DeathShark", "Акула");
+		}
 		return NSLOCTEXT("SaltHorizonHUD", "DeathUnknown", "Вы погибли");
 	}
 }
