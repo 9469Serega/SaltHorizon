@@ -492,6 +492,16 @@ def board(acc, p0, p1, up, w, t, seed, colfn=None, edge=0.004, chop=(0.0, 0.0)):
 
 def finish(acc, name, notes, tex, out, collision="hull", ao=0.25, piece=None, size_cm=None, prefix="Station",
            cat="Stations"):
+    if size_cm is not None:
+        # squeeze the few pieces that overhang their build cell by a few cm (non-uniform, at most ~10 %)
+        Vall = np.concatenate(acc.v)
+        ext = np.maximum(np.abs(Vall.min(0)), np.abs(Vall.max(0)))[:2] * 200
+        k = np.minimum(1.0, (np.asarray(size_cm[:2], float) - 0.6) / ext)
+        ktop = min(1.0, (size_cm[2] - 0.6) / (Vall[:, 2].max() * 100))
+        if k.min() < 1.0 or ktop < 1.0:
+            print(f"[{name}] fit to SizeCm: scale x {k[0]:.3f} y {k[1]:.3f} z {ktop:.3f}")
+            for i in range(len(acc.v)):
+                acc.v[i] = acc.v[i] * np.array([k[0], k[1], ktop])
     mats = [station_material(f"{name}_mat"), station_material(f"{name}_open")]
     o = acc.build(name, mats)
     acc.pack_uv(o, margin=0.0015)
