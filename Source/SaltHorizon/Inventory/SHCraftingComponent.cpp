@@ -123,6 +123,25 @@ bool USHCraftingComponent::IsResearchUnlocked(FName Research) const
 	return SHCraftingRules::IsUnsetName(Research) || UnlockedResearch.Contains(Research);
 }
 
+bool USHCraftingComponent::RestoreUnlockedResearchFromSave(const TArray<FName>& SavedResearch)
+{
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor || !OwnerActor->HasAuthority() || !ResearchTable
+		|| !SHCraftingRules::IsSafeResearchCount(SavedResearch.Num()))
+	{
+		return false;
+	}
+
+	const TArray<FName> KnownResearch = ResearchTable->GetRowNames();
+	TArray<FName> SafeResearch = SHCraftingRules::NormalizeResearchNames(SavedResearch, KnownResearch);
+	if (UnlockedResearch != SafeResearch)
+	{
+		UnlockedResearch = MoveTemp(SafeResearch);
+		NotifyResearchChanged();
+	}
+	return true;
+}
+
 bool USHCraftingComponent::GetResearchData(FName Research, FSHResearchRow& OutRow) const
 {
 	if (const FSHResearchRow* Row = FindResearch(Research))
@@ -229,7 +248,8 @@ void USHCraftingComponent::ServerUnlockResearch_Implementation(FName Research)
 	USHInventoryComponent* Inventory = OwnerActor ? OwnerActor->FindComponentByClass<USHInventoryComponent>() : nullptr;
 	const FSHResearchRow* Row = FindResearch(Research);
 	if (!OwnerActor || !OwnerActor->HasAuthority() || !Inventory || !Row
-		|| UnlockedResearch.Contains(Research) || SHCraftingRules::IsUnsetName(ResearchStation)
+		|| UnlockedResearch.Contains(Research) || !SHCraftingRules::IsSafeResearchCount(UnlockedResearch.Num() + 1)
+		|| SHCraftingRules::IsUnsetName(ResearchStation)
 		|| !IsAtStation(ResearchStation))
 	{
 		return;

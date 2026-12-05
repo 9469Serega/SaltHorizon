@@ -98,6 +98,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Research")
 	bool IsResearchUnlocked(FName Research) const;
 
+	/** Returns the research state for the owning player's save record. */
+	TArray<FName> GetUnlockedResearch() const { return UnlockedResearch; }
+
+	/** Server: restore validated research names from a player save record. */
+	bool RestoreUnlockedResearchFromSave(const TArray<FName>& SavedResearch);
+
 	UFUNCTION(BlueprintCallable, Category = "Research")
 	bool GetResearchData(FName Research, FSHResearchRow& OutRow) const;
 

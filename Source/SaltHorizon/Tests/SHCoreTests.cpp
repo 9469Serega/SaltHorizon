@@ -447,6 +447,16 @@ bool FSHCraftingRulesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("empty research items ignored"), ResearchCost.Num(), 2);
 	TestTrue(TEXT("None data sentinel recognized"), SHCraftingRules::IsUnsetName(TEXT("None")));
 
+	const TArray<FName> KnownResearch = { TEXT("raft_sail"), TEXT("water_still"), TEXT("clay_pot") };
+	const TArray<FName> SavedResearch = { TEXT("water_still"), TEXT("unknown_research"), TEXT("water_still"), NAME_None, TEXT("None"), TEXT("raft_sail") };
+	const TArray<FName> SafeResearch = SHCraftingRules::NormalizeResearchNames(SavedResearch, KnownResearch);
+	TestEqual(TEXT("unknown and repeated research is filtered"), SafeResearch.Num(), 2);
+	TestEqual(TEXT("research order is retained"), SafeResearch.IsValidIndex(0) ? SafeResearch[0] : NAME_None, FName(TEXT("water_still")));
+	TestEqual(TEXT("known research is retained"), SafeResearch.IsValidIndex(1) ? SafeResearch[1] : NAME_None, FName(TEXT("raft_sail")));
+	TestTrue(TEXT("empty research list is safe"), SHCraftingRules::IsSafeResearchCount(0));
+	TestTrue(TEXT("research count boundary is safe"), SHCraftingRules::IsSafeResearchCount(SHCraftingRules::MaxUnlockedResearchCount));
+	TestFalse(TEXT("oversized research list is rejected"), SHCraftingRules::IsSafeResearchCount(SHCraftingRules::MaxUnlockedResearchCount + 1));
+
 	TestTrue(TEXT("batch duration scales with count"), FMath::IsNearlyEqual(SHCraftingRules::CraftDuration(2.5f, 3), 7.5f));
 	TestTrue(TEXT("zero duration remains schedulable"), FMath::IsNearlyEqual(SHCraftingRules::CraftDuration(0.f, 1), 0.05f));
 	TestTrue(TEXT("invalid duration rejected"), FMath::IsNearlyZero(SHCraftingRules::CraftDuration(-1.f, 1)));

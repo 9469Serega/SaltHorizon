@@ -7,6 +7,7 @@
 namespace SHCraftingRules
 {
 	constexpr int32 MaxBatchCount = 10;
+	constexpr int32 MaxUnlockedResearchCount = 128;
 
 	inline bool IsUnsetName(FName Name)
 	{
@@ -45,6 +46,31 @@ namespace SHCraftingRules
 			}
 		}
 		return Cost;
+	}
+
+	inline bool IsSafeResearchCount(int32 Count)
+	{
+		return Count >= 0 && Count <= MaxUnlockedResearchCount;
+	}
+
+	inline TArray<FName> NormalizeResearchNames(const TArray<FName>& SavedNames, const TArray<FName>& KnownNames)
+	{
+		TArray<FName> SafeNames;
+		if (!IsSafeResearchCount(SavedNames.Num()))
+		{
+			return SafeNames;
+		}
+
+		SafeNames.Reserve(SavedNames.Num());
+		for (const FName SavedName : SavedNames)
+		{
+			if (IsUnsetName(SavedName) || !KnownNames.Contains(SavedName) || SafeNames.Contains(SavedName))
+			{
+				continue;
+			}
+			SafeNames.Add(SavedName);
+		}
+		return SafeNames;
 	}
 
 	inline float CraftDuration(float SecondsPerBatch, int32 BatchCount)

@@ -26,6 +26,12 @@ struct SALTHORIZON_API FSHSavedPlayerRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	int32 SelectedSlot = 0;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	bool bHasResearchData = false;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	TArray<FName> UnlockedResearch;
 };
 
 USTRUCT(BlueprintType)
