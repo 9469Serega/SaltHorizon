@@ -817,7 +817,19 @@ def skin_maps(P, N, H, seed=1):
     rough = 0.56 + 0.05 * value_noise3(P, 60, seed + 15, 2) + 0.05 * palm * hand + 0.06 * dors * hand
     rough = rough + 0.10 * np.clip(crease, 0, 1) + 0.04 * pores + 0.05 * np.clip(joint_red, 0, 1)
     rough = rough * (1 - nail) + 0.34 * nail
-    return h, np.clip(col, 0, 1), np.clip(rough, 0.25, 0.92)
+    return h, skin_tone(col), np.clip(rough, 0.25, 0.92)
+
+
+# Tone measured in game (T68, PC thread): the skin read dark brown under the island light; MI_FPArms needed a
+# linear tint of (1.22, 1.13, 1.07). It is baked into the albedo here so the material Tint stays 1.
+SKIN_TINT = np.array([1.22, 1.13, 1.07])
+
+
+def skin_tone(col_srgb):
+    c = np.clip(col_srgb, 0, 1)
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) * SKIN_TINT
+    lin = np.clip(lin, 0, 1)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
 
 
 def _geo_material(name, what, lo, scale):
