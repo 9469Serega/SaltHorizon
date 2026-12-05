@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_Crate",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    94.4,
+    63.2,
+    59.2
+  ],
+  "triangles": 36804,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_ShipwreckWood",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_Crate_BC.png (sRGB)",
+    "N": "T_Wreck_Crate_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_Crate_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Грузовой ящик из трюма 90 × 60 × 57 см: стойки, доски с щелями, провалившаяся крышка, одной доски нет — внутри ил. Начало — низ в центре. Коллизия — hull."
+}

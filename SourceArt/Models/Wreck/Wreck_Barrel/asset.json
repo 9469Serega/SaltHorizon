@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_Barrel",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    97.3,
+    122.7,
+    64.6
+  ],
+  "triangles": 53254,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_ShipwreckWood",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_Barrel_BC.png (sRGB)",
+    "N": "T_Wreck_Barrel_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_Barrel_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Дубовая бочка ~200 л, лежит на боку вдоль X: 22 клёпки (одной нет), ржавые железные обручи, один лопнул и лежит рядом. Начало — низ в центре. Коллизия — hull."
+}
