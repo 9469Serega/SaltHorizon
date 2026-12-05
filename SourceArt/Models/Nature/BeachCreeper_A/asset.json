@@ -1,0 +1,29 @@
+{
+  "name": "BeachCreeper_A",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    330.3,
+    247.5,
+    13.4
+  ],
+  "triangles": 272128,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Foliage"
+  ],
+  "textures": {
+    "BC": "T_BeachCreeper_A_BC.png (sRGB)",
+    "N": "T_BeachCreeper_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_BeachCreeper_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Пляжный вьюнок «козья нога» (Ipomoea pes-caprae): 9 плетей по песку (~3,5 м пятно), двулопастные листья с выемкой на поднятых черешках, розово-лиловые воронки цветов. Сажать на верхнем пляже между гребнем и линией прибоя, пятнами; можно поворачивать и масштабировать 0,7–1,3. Без коллизии."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "PalmSprout_A",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    93.8,
+    84.8,
+    73.6
+  ],
+  "triangles": 44080,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Foliage"
+  ],
+  "textures": {
+    "BC": "T_PalmSprout_A_BC.png (sRGB)",
+    "N": "T_PalmSprout_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_PalmSprout_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Проросший кокос: выветренный волокнистый орех на боку, на треть в песке, корни в песок, чехол ростка и четыре гофрированных двулопастных листа (~0,8 м). Сажать под пальмами и на верхнем пляже по 1–3, рядом с упавшими кокосами. Без коллизии."
+}
