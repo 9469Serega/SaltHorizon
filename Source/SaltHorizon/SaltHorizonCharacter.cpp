@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "SaltHorizonCharacter.h"
+#include "UI/SHSettings.h"
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -92,9 +93,10 @@ void ASaltHorizonCharacter::DoAim(float Yaw, float Pitch)
 {
 	if (GetController())
 	{
-		// pass the rotation inputs
-		AddControllerYawInput(Yaw);
-		AddControllerPitchInput(Pitch);
+		// pass the rotation inputs, scaled by the player's mouse settings
+		const FSHPlayerSettings& Settings = FSHPlayerSettings::Get();
+		AddControllerYawInput(Yaw * Settings.MouseSensitivity);
+		AddControllerPitchInput(Pitch * Settings.MouseSensitivity * (Settings.bInvertY ? -1.f : 1.f));
 	}
 }
 

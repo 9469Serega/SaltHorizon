@@ -19,9 +19,11 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 REF = "SourceArt/Reference/FPArms/SKM_Manny_Simple.fbx"
 FINGERS = ("index", "middle", "ring", "pinky")
-RAD = {"index": (0.0108, 0.0101, 0.0093, 0.0089), "middle": (0.0111, 0.0104, 0.0095, 0.0091),
-       "ring": (0.0105, 0.0098, 0.0090, 0.0086), "pinky": (0.0094, 0.0088, 0.0081, 0.0077),
-       "thumb": (0.0140, 0.0127, 0.0115, 0.0108)}
+# finger half-widths (m) at the knuckle, PIP, DIP and tip; T68: slimmer than T18, natural adult male hand
+RAD = {"index": (0.0103, 0.0097, 0.0089, 0.0083), "middle": (0.0106, 0.0100, 0.0092, 0.0085),
+       "ring": (0.0100, 0.0094, 0.0087, 0.0080), "pinky": (0.0089, 0.0083, 0.0077, 0.0071),
+       "thumb": (0.0132, 0.0116, 0.0106, 0.0096)}
+TIP_LEN = {"index": 0.86, "middle": 0.86, "ring": 0.88, "pinky": 0.88, "thumb": 0.80}
 
 
 # ---------------------------------------------------------------- skeleton
@@ -53,10 +55,10 @@ class Hand:
         for f in FINGERS:
             m, p1, p2, p3 = g(f + "_metacarpal"), g(f + "_01"), g(f + "_02"), g(f + "_03")
             d3 = nrm(p3 - p2)
-            tip = p3 + d3 * np.linalg.norm(p3 - p2) * 0.86
+            tip = p3 + d3 * np.linalg.norm(p3 - p2) * TIP_LEN[f]
             self.fing[f] = [m, p1, p2, p3, tip]
         t1, t2, t3 = g("thumb_01"), g("thumb_02"), g("thumb_03")
-        self.fing["thumb"] = [t1, t1, t2, t3, t3 + nrm(t3 - t2) * np.linalg.norm(t3 - t2) * 1.05]
+        self.fing["thumb"] = [t1, t1, t2, t3, t3 + nrm(t3 - t2) * np.linalg.norm(t3 - t2) * TIP_LEN["thumb"]]
         # palm normal (points out of the palm)
         a = self.fing["index"][1] - self.fing["pinky"][1]
         b = self.fing["middle"][1] - self.wrist
@@ -122,6 +124,139 @@ def squash(p, c, axis, f):
     return p + np.outer(d * (f - 1.0), axis)
 
 
+
+def ell_capsule(p, a, b, rw, rd, rp, dn, rend=None):
+    """Finger phalanx a->b with an elliptical cross-section: half-width rw(t) across, rd(t) towards the
+    back of the hand (dn), rp(t) towards the palm; rounded ends of radius rend. Returns a lower bound of the
+    distance (safe for marching cubes), negative inside."""
+    ab = b - a
+    L = np.linalg.norm(ab)
+    ax = ab / L
+    dv = nrm(dn - (dn @ ax) * ax)
+    lt = np.cross(ax, dv)
+    q = p - a
+    s = q @ ax
+    t = np.clip(s / L, 0, 1)
+    over = np.where(s < 0, s, np.where(s > L, s - L, 0.0))
+    xd = q @ dv
+    xl = q @ lt
+    w = rw(t)
+    side = np.where(xd > 0, rd(t), rp(t))
+    re = w if rend is None else rend
+    e = np.sqrt((xl / w) ** 2 + (xd / side) ** 2 + (over / re) ** 2)
+    return (e - 1.0) * np.minimum(np.minimum(w, side), re)
+
+
+def catmull_path(ctrl, n):
+    """Dense centreline through the control points (centripetal-free uniform Catmull-Rom)."""
+    P = np.asarray(ctrl, float)
+    P = np.concatenate([P[:1] * 2 - P[1:2], P, P[-1:] * 2 - P[-2:-1]])
+    out = []
+    per = max(2, n // (len(ctrl) - 1))
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for t in np.linspace(0, 1, per, endpoint=False):
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    out.append(P[-2])
+    return np.array(out)
+
+
+def finger_sdf(p, H, f):
+    """One finger as a continuous tube along a smooth centreline: elliptical cross-section, slight waist on
+    every phalanx, low bony bumps on the back of the joints, fleshy pads and creases on the palm side, a
+    flat nail bed and a rounded pulp at the tip."""
+    pts = H.fing[f]
+    r = RAD[f]
+    dn = -H.palm_n
+    thumb = f == "thumb"
+    if thumb:
+        ctrl = [pts[0] + nrm(pts[2] - pts[0]) * 0.004, pts[2], pts[3], pts[4]]
+        jr = [r[0] * 0.98, r[1], r[2], r[3]]
+    else:
+        ctrl = [pts[1] - nrm(pts[1] - pts[0]) * 0.010, pts[1], pts[2], pts[3], pts[4]]
+        jr = [r[0] * 1.02, r[0], r[1], r[2], r[3]]
+    C = catmull_path(ctrl, 48)
+    seg = np.linalg.norm(np.diff(C, axis=0), axis=1)
+    S = np.r_[0, np.cumsum(seg)]
+    js = [S[np.argmin(np.linalg.norm(C - c, axis=1))] for c in ctrl]   # arc length at every joint
+    Ltot = S[-1]
+    s_tipj = js[-2]                                                      # DIP joint (IP for the thumb)
+    rw = np.interp(S, js, jr)
+    # waist on each phalanx shaft
+    for a, b in zip(js[-4 if not thumb else -3:-1], js[-3 if not thumb else -2:]):
+        u = np.clip((S - a) / (b - a), 0, 1)
+        rw = rw * (1 - 0.03 * np.sin(np.pi * u) ** 1.5)
+    rd = rw * 0.80
+    rp = rw * 0.88
+    joints = js[1:-1] if not thumb else js[1:-1]
+    for k, sj in enumerate(joints):
+        rd = rd + rw * (0.05 if k < len(joints) - 1 else 0.035) * np.exp(-((S - sj) / 0.0055) ** 2)   # knuckle
+        rp = rp - rw * 0.07 * np.exp(-((S - sj) / 0.0028) ** 2)                                        # crease
+    # pads between creases
+    for a, b in zip(joints[:-1] + [joints[-1]], joints[1:] + [Ltot]):
+        u = np.clip((S - a) / (b - a), 0, 1)
+        rp = rp + rw * 0.06 * np.sin(np.pi * u) * ((S > a) & (S < b))
+    # distal phalanx: flatter nail bed, fuller pulp, rounded tip
+    u = np.clip((S - s_tipj) / (Ltot - s_tipj), 0, 1)
+    rd = rd * (1 - 0.06 * u ** 1.5)
+    rp = rp * (1 + 0.06 * np.sin(np.pi * np.clip(u * 0.9 + 0.1, 0, 1)))
+    lo, hi = C.min(0) - 0.045, C.max(0) + 0.045
+    near = np.all((p > lo) & (p < hi), axis=1)
+    out = np.full(len(p), 0.03)
+    if not near.any():
+        return out
+    q0 = p[near]
+    best = np.full(len(q0), 1e9)
+    n = len(C) - 1
+    for i in range(n):
+        a, b = C[i], C[i + 1]
+        L = seg[i]
+        ax = (b - a) / L
+        dv = nrm(dn - (dn @ ax) * ax)
+        lt = np.cross(ax, dv)
+        q = q0 - a
+        sx = q @ ax
+        t = np.clip(sx / L, 0, 1)
+        over = np.where(sx < 0, sx, np.where(sx > L, sx - L, 0.0))
+        w = rw[i] + (rw[i + 1] - rw[i]) * t
+        sd = rd[i] + (rd[i + 1] - rd[i]) * t
+        sp = rp[i] + (rp[i + 1] - rp[i]) * t
+        xd = q @ dv
+        side = np.where(xd > 0, sd, sp)
+        re = w * (0.95 if i == n - 1 else 1.0)
+        e = np.sqrt(((q @ lt) / w) ** 2 + (xd / side) ** 2 + (over / re) ** 2)
+        best = np.minimum(best, (e - 1.0) * np.minimum(np.minimum(w, side), re))
+    out[near] = best
+    return out
+
+
+def palm_sdf(p, H):
+    """The palm as one lofted, slightly arched slab from the wrist to the knuckle line: narrow and
+    thick at the wrist, wide and thinner at the knuckles, flatter on the back than on the palm side."""
+    W, fwd, lat, pn = H.wrist, H.fwd, H.lat, H.palm_n
+    k1 = [H.fing[f][1] for f in FINGERS]
+    L = np.mean([(k - W) @ fwd for k in k1]) - 0.006
+    lat_i, lat_k = (k1[0] - W) @ lat, (k1[3] - W) @ lat
+    q = p - W
+    s = q @ fwd
+    t = np.clip(s / L, 0, 1)
+    over = np.where(s < 0, s, np.where(s > L, s - L, 0.0))
+    c_lat = (0.0 + ((lat_i + lat_k) / 2 - 0.0) * t) - 0.002
+    half_w = 0.030 + (abs(lat_k - lat_i) / 2 + 0.0085 - 0.030) * t ** 0.8
+    xl = q @ lat - c_lat
+    # back of the hand arches over the metacarpals: centre line sits higher than the edges
+    arch = 0.0035 * (1 - (xl / np.maximum(half_w, 1e-4)) ** 2).clip(0, 1) * np.sin(np.pi * np.clip(t * 0.9 + 0.1, 0, 1))
+    xn = q @ pn - (0.0015 - 0.0015 * t)          # + toward the palm
+    tb = 0.0150 - 0.0040 * t + arch              # back (dorsal) half-thickness
+    tp = 0.0160 - 0.0030 * t                     # palm half-thickness (thenar/hypothenar added separately)
+    side = np.where(xn < 0, tb, tp)
+    # superellipse cross-section (flat back and palm, rounded edges)
+    e = ((np.abs(xl) / half_w) ** 2.6 + (np.abs(xn) / side) ** 2.6) ** (1 / 2.6)
+    e = np.sqrt(e ** 2 + (over / 0.014) ** 2)
+    return (e - 1.0) * np.minimum(np.minimum(half_w, side), 0.014)
+
+
 def arm_sdf(p, H):
     """Signed distance (approx.) of the right arm skin at points p (N,3)."""
     S, E, W = H.shoulder, H.elbow, H.wrist
@@ -149,50 +284,29 @@ def arm_sdf(p, H):
     Rf = frame_from(fa, -H.palm_n)
     d = smin(d, ellipsoid(p, E + fa * 0.075 - H.palm_n * 0.008 + H.lat * 0.004, Rf, np.array([0.085, 0.041, 0.036])), 0.03)   # extensors / brachioradialis
     d = smin(d, ellipsoid(p, E + fa * 0.085 + H.palm_n * 0.010, Rf, np.array([0.08, 0.034, 0.03])), 0.03)                      # flexors
-    # palm: metacarpals merged into a slab, thinner along the palm normal
-    dq = (p - W) @ H.palm_n
-    pp = p + np.outer(dq * 0.45, H.palm_n)
-    dp = None
-    for f, (r0, r1) in zip(FINGERS, ((0.0115, 0.0108), (0.0118, 0.011), (0.011, 0.0104), (0.0102, 0.0094))):
-        m, p1 = H.fing[f][0], H.fing[f][1]
-        start = W + (m - W) * 0.4
-        dd = round_cone(pp, start, p1, r0 + 0.002, r1)
-        dp = dd if dp is None else smin(dp, dd, 0.012)
-    dp = smin(dp, round_cone(pp, W - H.fwd * 0.01, W + H.fwd * 0.03, 0.026, 0.026), 0.018)
-    d = smin(d, dp, 0.016)
+    # palm: lofted slab, then the thenar (thumb) and hypothenar (little finger) pads
+    d = smin(d, palm_sdf(p, H), 0.014)
     Rh = frame_from(H.fwd, H.palm_n)
-    # thenar and hypothenar pads on the palm side
     t1, t2 = H.fing["thumb"][0], H.fing["thumb"][2]
-    d = smin(d, ellipsoid(p, t1 * 0.55 + t2 * 0.45 + H.palm_n * 0.004 + H.lat * 0.0, frame_from(nrm(t2 - t1), H.palm_n),
-                          np.array([0.024, 0.015, 0.0125])), 0.012)
+    d = smin(d, ellipsoid(p, t1 * 0.52 + t2 * 0.48 + H.palm_n * 0.003, frame_from(nrm(t2 - t1), H.palm_n),
+                          np.array([0.026, 0.0145, 0.0120])), 0.012)
     pm, pk = H.fing["pinky"][0], H.fing["pinky"][1]
-    d = smin(d, ellipsoid(p, pm * 0.5 + pk * 0.5 + H.palm_n * 0.007 - H.fwd * 0.012, Rh, np.array([0.03, 0.011, 0.0095])), 0.012)
+    d = smin(d, ellipsoid(p, pm * 0.55 + pk * 0.45 + H.palm_n * 0.006 - H.fwd * 0.010 + H.lat * 0.004, Rh,
+                          np.array([0.030, 0.0105, 0.0095])), 0.012)
+    # thumb web (first dorsal interosseous) between the thumb metacarpal and the index knuckle
+    ti, t2_, im = H.fing["thumb"][0], H.fing["thumb"][2], H.fing["index"][1]
+    wc = t2_ * 0.45 + im * 0.25 + ti * 0.30 - H.palm_n * 0.002
+    d = smin(d, ellipsoid(p, wc, frame_from(nrm(t2_ - H.fing["index"][0]), H.palm_n), np.array([0.024, 0.013, 0.0075])), 0.012)
     # fingers
-    rad = RAD
-    for f, pts in H.fing.items():
-        r = rad[f]
-        df = None
-        segs = ((pts[1], pts[2], r[0], r[1]), (pts[2], pts[3], r[1], r[2]), (pts[3], pts[4], r[2], r[3]))
-        if f == "thumb":
-            segs = ((pts[0] + nrm(pts[2] - pts[0]) * 0.004, pts[2], r[0] * 0.92, r[1]),) + segs[1:]
-        for a, b, ra, rb in segs:
-            ax = nrm(b - a)
-            dn = H.palm_n - (H.palm_n @ ax) * ax
-            dn = nrm(dn)
-            q = p + np.outer(((p - a) @ dn) * 0.16, dn)       # fingers ~15% thinner dorso-palmar
-            dd = round_cone(q, a, b, ra, rb)
-            df = dd if df is None else smin(df, dd, 0.0015)
-        # joint knuckles (slightly wider)
-        # finger pad on the palm side of the distal segment
-        a, b = pts[3], pts[4]
-        df = smin(df, ellipsoid(p, a * 0.45 + b * 0.55 + H.palm_n * 0.0028, frame_from(nrm(b - a), H.palm_n),
-                                np.array([r[3] * 1.1, r[3] * 0.85, r[3] * 0.7])), 0.004)
-        k = 0.016 if f == "thumb" else 0.0075
-        d = smin(d, df, k)
-    # metacarpal heads (big knuckles) on the back of the hand
-    for f in FINGERS:
+    for f in H.fing:
+        k = 0.014 if f == "thumb" else 0.0065
+        d = smin(d, finger_sdf(p, H, f), k)
+    # metacarpal heads: low, bony knuckles on the back of the hand
+    for f, rr in zip(FINGERS, (0.0062, 0.0066, 0.0060, 0.0054)):
+        if os.environ.get("T68_NOKN"):
+            break
         p1 = H.fing[f][1]
-        d = smin(d, np.linalg.norm(p - (p1 - H.palm_n * 0.0025 - H.fwd * 0.004), axis=1) - 0.0070, 0.010)
+        d = smin(d, np.linalg.norm(p - (p1 + H.palm_n * 0.0010 - H.fwd * 0.0045), axis=1) - rr, 0.0065)
     # cut above the shoulder joint (hidden by the sleeve / camera)
     cut = ((p - (S - ua * 0.035)) @ (-ua))
     d = np.maximum(d, cut)
@@ -437,6 +551,436 @@ def surface_detail(P, N, H, seed=1):
     return disp, col, np.clip(rough, 0.2, 0.9)
 
 
+# ---------------------------------------------------------------- T68: per-texel skin
+
+
+def sdf_ao(P, N, H, steps=(0.0015, 0.004, 0.008, 0.015, 0.026), k=0.55):
+    """Ambient occlusion from the arm's own distance field (no bake rays, so no blotches)."""
+    occ = np.zeros(len(P))
+    for i, hgt in enumerate(steps):
+        d = arm_sdf(P + N * hgt, H)
+        occ += np.clip(hgt - d, 0, None) / hgt * 0.5 ** i
+    return np.clip(1.0 - k * occ, 0.25, 1.0)
+
+
+def fingerprint(s, a, c, period=0.00048):
+    """Ridges of a loop-and-whorl print around centre c in (along, around) metres."""
+    ds, da = s - c[0], a - c[1]
+    r = np.sqrt((ds / 1.25) ** 2 + da ** 2)
+    ang = np.arctan2(ds, da)
+    return np.sin(2 * np.pi * (r + 0.0003 * np.sin(2 * ang)) / period)
+
+
+
+def _hash3(c, seed, k):
+    """k uniform floats in [0, 1) per integer cell (vectorised integer hash)."""
+    h = (c[:, 0].astype(np.uint64) * np.uint64(73856093)) ^ (c[:, 1].astype(np.uint64) * np.uint64(19349663)) ^ \
+        (c[:, 2].astype(np.uint64) * np.uint64(83492791)) ^ np.uint64(seed * 2654435761 % (1 << 32))
+    out = []
+    for i in range(k):
+        h = h ^ (h >> np.uint64(15))
+        h = (h * np.uint64(0x2C1B3C6D)) & np.uint64(0xFFFFFFFF)
+        h = h ^ (h >> np.uint64(12))
+        h = (h * np.uint64(0x297A2D39)) & np.uint64(0xFFFFFFFF)
+        h = h ^ (h >> np.uint64(15)) ^ np.uint64(i * 0x9E3779B9 % (1 << 32))
+        out.append((h & np.uint64(0xFFFFFF)).astype(np.float64) / float(1 << 24))
+    return out
+
+
+def worley3(P, cell, seed, keep=1.0):
+    """Distance (m) to the nearest jittered feature point (one per grid cell, each kept with probability
+    `keep`) and that point's own random value: round freckles, pores and spots instead of blocky noise."""
+    q = P / cell
+    base = np.floor(q).astype(np.int64)
+    best = np.full(len(P), 9.0)
+    val = np.zeros(len(P))
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                c = base + np.array([dx, dy, dz])
+                jx, jy, jz, kp, v = _hash3(c + 1000000, seed, 5)
+                fp = c + np.stack([jx, jy, jz], 1)
+                d = np.linalg.norm(q - fp, axis=1)
+                d = np.where(kp < keep, d, 9.0)
+                upd = d < best
+                best[upd] = d[upd]
+                val[upd] = v[upd]
+    return best * cell, val
+
+
+def skin_maps(P, N, H, seed=1):
+    """Height (m, + outwards), sRGB colour and roughness of the skin at surface points P with normals N.
+    Every random feature is drawn from `seed` alone, so any subset of texels gives the same answer."""
+    from scipy.spatial import cKDTree as KD
+    from reef_real import mix, smooth, value_noise3
+    rng = np.random.default_rng(seed)
+    n = len(P)
+    h = np.zeros(n)
+    crease = np.zeros(n)
+    pn, fwd, lat = H.palm_n, H.fwd, H.lat
+    W, E, S = H.wrist, H.elbow, H.shoulder
+    fa = nrm(W - E)
+    Lf = np.linalg.norm(W - E)
+    dors = smooth(-0.15, 0.45, N @ (-pn))
+    palm = smooth(-0.15, 0.45, N @ pn)
+    t_fore = ((P - E) @ fa) / Lf
+    hand = smooth(-0.02, 0.01, (P - W) @ fwd)
+    FF = finger_frames(H)
+    names = list(FF)
+    owner = np.full(n, -1)
+    best = np.full(n, 1e9)
+    for i, f in enumerate(names):
+        for a, b, ra, rb in FF[f]:
+            t, d, ax, _ = seg_param(P, a, b)
+            dd = d - (ra + (rb - ra) * np.clip(t, 0, 1))
+            ok = (dd < best) & (dd < 0.005) & (t > -0.15)
+            best[ok] = dd[ok]
+            owner[ok] = i
+    nail = np.zeros(n)
+    nail_t = np.zeros(n)
+    tip_pad = np.zeros(n)
+    joint_red = np.zeros(n)
+    fold = np.zeros(n)
+    for i, f in enumerate(names):
+        own = owner == i
+        if not own.any():
+            continue
+        Po = P[own]
+        a, b, ra, rb = FF[f][2]
+        t, d, ax, foot = seg_param(Po, a, b)
+        L = np.linalg.norm(b - a)
+        dv = nrm(-pn - (-pn @ ax) * ax)
+        lt = np.cross(ax, dv)
+        q = Po - foot
+        th = np.arctan2(q @ lt, q @ dv)                      # 0 = back of the finger, +-pi = pad
+        wide = 0.92 if f == "thumb" else 0.80
+        m = smooth(0.36, 0.42, t) * smooth(1.10, 1.03, t) * smooth(wide + 0.12, wide - 0.06, np.abs(th))
+        plate = 0.00026 * m + 0.000012 * np.cos(th * 34) * m   # plate + faint lengthwise ridges
+        h[own] += plate
+        h[own] -= 0.00030 * np.exp(-((t - 0.375) / 0.022) ** 2) * smooth(wide + 0.25, wide - 0.1, np.abs(th))   # cuticle
+        lat_g = np.exp(-((np.abs(th) - wide - 0.03) / 0.06) ** 2) * smooth(0.36, 0.45, t) * smooth(1.06, 0.98, t)
+        h[own] -= 0.00022 * lat_g                                # lateral nail folds
+        nail[own] = np.maximum(nail[own], m)
+        nail_t[own] = np.where(m > 0.01, t, nail_t[own])
+        fold[own] = np.maximum(fold[own], lat_g + np.exp(-((t - 0.375) / 0.02) ** 2) * (np.abs(th) < wide + 0.2))
+        # fingerprint on the pad
+        pad = smooth(2.0, 2.5, np.abs(th)) * smooth(0.05, 0.3, t) * smooth(1.08, 0.95, t)
+        sx = t * L
+        arc = th * (ra + rb) / 2
+        fp = fingerprint(sx, np.sign(arc) * (np.pi * (ra + rb) / 2 - np.abs(arc)), (L * 0.62, 0.0))
+        h[own] += 0.000014 * fp * pad
+        tip_pad[own] = np.maximum(tip_pad[own], smooth(1.6, 2.6, np.abs(th)) * smooth(0.2, 0.7, t))
+        # joints: dorsal wrinkle rings, palmar flexion creases
+        pts = H.fing[f]
+        jl = [(1, 2, 1.0, 2), (2, 3, 0.75, 1), (0, 1, 0.5, 2)] if f != "thumb" else [(2, 3, 1.0, 2), (1, 2, 0.6, 1)]
+        for j0, j1, strength, ncr in jl:
+            j = pts[j1]
+            axj = nrm(pts[min(4, j1 + 1)] - j)
+            sj = (Po - j) @ axj
+            qj = Po - j - np.outer(sj, axj)
+            dvj = nrm(-pn - (-pn @ axj) * axj)
+            thj = np.arctan2(qj @ np.cross(axj, dvj), qj @ dvj)
+            dorsal_j = smooth(1.35, 0.5, np.abs(thj))
+            palm_j = smooth(1.9, 2.5, np.abs(thj))
+            env = np.exp(-(sj / 0.0050) ** 2)
+            curved = sj + 0.0040 * (thj / 1.2) ** 2 * 0.5
+            wr = (0.5 + 0.5 * np.cos(2 * np.pi * curved / 0.00105)) ** 5
+            wr2 = (0.5 + 0.5 * np.cos(2 * np.pi * (curved * 1.7 + 0.0002 * np.sin(thj * 7)) / 0.0011)) ** 8
+            h[own] -= (0.00006 * wr + 0.00003 * wr2) * strength * env * dorsal_j
+            crease[own] += 0.45 * strength * wr * env * dorsal_j
+            joint_red[own] += strength * np.exp(-(sj / 0.0065) ** 2) * dorsal_j
+            for c in range(ncr):
+                off = (c - (ncr - 1) / 2) * 0.0022
+                line = np.exp(-((sj - off) / 0.00045) ** 2) * palm_j
+                h[own] -= 0.00022 * line
+                crease[own] += line
+    # palm: main lines, fine lines, finger-base pads
+    palm_reg = palm * hand * (owner < 0)
+    I1, M1, R1, K1 = (H.fing[f][1] for f in FINGERS)
+    T1 = H.fing["thumb"][0]
+    toward_thumb = nrm((T1 - W) - ((T1 - W) @ pn) * pn - ((T1 - W) @ fwd) * fwd)
+    A = W + (I1 - W) * 0.66 + toward_thumb * 0.009
+    life = bezier(A, W + (T1 - W) * 0.55 + (I1 - W) * 0.25, W + fwd * 0.012 + toward_thumb * 0.004)
+    head = bezier(A, W + (M1 - W) * 0.58, W + (K1 - W) * 0.52 - toward_thumb * 0.012)
+    heart = bezier(W + (K1 - W) * 0.80 - toward_thumb * 0.012, W + (R1 - W) * 0.80, W + (I1 - W) * 0.84 - toward_thumb * 0.006)
+    curves = [(wiggle(c, 0.0012, s_, 120), w_, dep) for c, w_, dep, s_ in
+              ((life, 0.00055, 0.00035, 500), (head, 0.0005, 0.0003, 450), (heart, 0.0005, 0.0003, 450))]
+    fine = []
+    for k in range(14):
+        a = W + fwd * rng.uniform(0.01, 0.075) + toward_thumb * rng.uniform(-0.03, 0.03)
+        b = a + nrm(rng.normal(0, 1, 3) - (rng.normal(0, 1, 3) @ pn) * pn) * rng.uniform(0.006, 0.02)
+        fine.append(wiggle(np.stack([a, b]), 0.001, 50 + k, 16))
+    sel = palm_reg > 0.01
+    if sel.any():
+        Ps = P[sel]
+        hs = np.zeros(len(Ps))
+        cs = np.zeros(len(Ps))
+        for pl, w_, dep in curves:
+            line = np.exp(-(polyline_dist(Ps, pl, pn) / w_) ** 2)
+            hs -= dep * line
+            cs += line
+        for pl in fine:
+            line = np.exp(-(polyline_dist(Ps, pl, pn) / 0.00028) ** 2)
+            hs -= 0.00008 * line
+            cs += 0.35 * line
+        h[sel] += hs * palm_reg[sel]
+        crease[sel] += cs * palm_reg[sel]
+    # palm dermal ridges (very fine)
+    h += 0.000006 * np.sin(value_noise3(P, 90, seed + 21, 2) * 60 + (P @ lat) * 2 * np.pi / 0.0005) * palm * hand
+    # back of the hand: extensor tendons, veins
+    tend = np.zeros(n)
+    veins = np.zeros(n)
+    selh = (hand > 0.01) & (dors > 0.01) & (owner < 0)
+    if selh.any():
+        Ph = P[selh]
+        for f in FINGERS:
+            p1 = H.fing[f][1]
+            base = W + fwd * 0.004 + ((p1 - W) - ((p1 - W) @ fwd) * fwd - ((p1 - W) @ pn) * pn) * 0.35
+            t, _, _, _ = seg_param(Ph, base, p1 - fwd * 0.006)
+            d2 = polyline_dist(Ph, np.stack([base, p1 - fwd * 0.006]), pn)
+            tend[selh] += np.exp(-(d2 / 0.0022) ** 2) * smooth(0.0, 0.3, t) * smooth(1.05, 0.8, t)
+    for k, (fa_, fb_) in enumerate(((I1, M1), (M1, R1), (R1, K1))):
+        st = W + ((fa_ + fb_) / 2 - W) * 0.78 - pn * 0.004
+        en = W + fwd * 0.002 + lat * rng.uniform(-0.012, 0.012) - pn * 0.01
+        mid = (st + en) / 2 + lat * rng.uniform(-0.01, 0.01)
+        pl = wiggle(bezier(st, mid, en, 24), 0.002, 70 + k, 60)
+        if selh.any():
+            veins[selh] = np.maximum(veins[selh], np.exp(-(polyline_dist(P[selh], pl, pn) / 0.0016) ** 2))
+    back_f = nrm(-pn - (-pn @ fa) * fa)
+    side_f = np.cross(fa, back_f)
+    q = P - E - np.outer(t_fore * Lf, fa)
+    ang = np.arctan2(q @ side_f, q @ back_f)
+    fore = smooth(0.02, 0.1, t_fore) * smooth(1.02, 0.95, t_fore) * (1 - hand)
+    Y = np.stack([t_fore * Lf, ang * 0.033], 1)
+    for k in range(4):
+        a0 = rng.uniform(-1.4, 1.4)
+        aa = a0 + np.cumsum(rng.normal(0, 0.035, 40))
+        ts = np.linspace(0.08, 1.0, 600)
+        aa = np.interp(ts, np.linspace(0.08, 1.0, 40), aa)
+        dd, _ = KD(np.stack([ts * Lf, aa * 0.033], 1)).query(Y)
+        veins = np.maximum(veins, np.exp(-(dd / 0.0019) ** 2) * fore * rng.uniform(0.35, 0.7))
+    h += 0.00030 * tend * dors + 0.00018 * veins
+    # micro relief: pores, criss-cross lines on the back, soft lumps
+    dpore, _ = worley3(P, 0.00048, seed + 3, 0.8)
+    pores = smooth(0.00013, 0.00004, dpore)
+    h -= 0.000016 * pores * (1 - 0.6 * palm)
+    hatch = (1 - np.abs(value_noise3(P * np.array([1.0, 3.2, 1.0]), 650, seed + 4, 2))) ** 7 + \
+            (1 - np.abs(value_noise3(P * np.array([3.2, 1.0, 1.0]), 650, seed + 5, 2))) ** 7
+    h -= 0.000022 * hatch * (0.3 + 0.7 * dors) * (1 - tip_pad)
+    h += 0.00005 * value_noise3(P, 160, seed + 6, 2)
+    # ---------------- colour (sRGB): tanned castaway, not orange
+    c_back = np.array([0.64, 0.45, 0.34])
+    c_side = np.array([0.72, 0.53, 0.43])
+    c_palm = np.array([0.79, 0.60, 0.52])
+    col = mix(c_side, c_back, dors)
+    col = mix(col, c_palm, palm * (0.6 + 0.4 * hand))
+    up = ((P - S) @ nrm(E - S)) / np.linalg.norm(E - S)
+    col = mix(col, np.array([0.78, 0.60, 0.50]), smooth(0.75, 0.45, up) * (up < 1.2) * 0.8)   # paler under the sleeve
+    mel = value_noise3(P, 14, seed + 7, 3)
+    col = col * (1 + 0.07 * mel[:, None])
+    red = smooth(0.0, 0.6, value_noise3(P, 32, seed + 8, 3))
+    col = mix(col, np.array([0.70, 0.42, 0.36]), red * 0.16)
+    col = col * (1 + 0.035 * value_noise3(P, 420, seed + 9, 2)[:, None])
+    col = mix(col, np.array([0.66, 0.38, 0.33]), np.clip(joint_red, 0, 1) * 0.40)
+    col = mix(col, np.array([0.80, 0.52, 0.47]), tip_pad * 0.45)
+    col = mix(col, np.array([0.52, 0.50, 0.55]), veins * 0.10)
+    warp = np.stack([value_noise3(P, 900, seed + 30 + k, 1) for k in range(3)], 1) * 0.00018
+    dfr, vfr = worley3(P + warp, 0.0026, seed + 10, 0.45)
+    rfr = 0.00018 + 0.00042 * vfr
+    frk = smooth(rfr, rfr * 0.45, dfr) * smooth(-0.2, 0.45, value_noise3(P, 22, seed + 11, 2)) * (0.45 + 0.55 * vfr)
+    col = mix(col, np.array([0.50, 0.33, 0.24]), frk * dors * (1 - nail) * 0.38)
+    dsp, vsp = worley3(P + warp * 3, 0.009, seed + 12, 0.18)
+    rsp = 0.0008 + 0.0012 * vsp
+    spots = smooth(rsp, rsp * 0.3, dsp)
+    col = mix(col, np.array([0.55, 0.38, 0.29]), spots * dors * 0.18)
+    col = col * (1 - 0.05 * pores[:, None] * (1 - palm[:, None]))
+    grime = smooth(0.0, 0.7, value_noise3(P, 25, seed + 14, 3))
+    col = mix(col, np.array([0.45, 0.35, 0.27]), np.clip(crease, 0, 1) * 0.22)
+    col = mix(col, np.array([0.52, 0.43, 0.35]), grime * palm * hand * 0.22)
+    col = mix(col, np.array([0.42, 0.32, 0.24]), np.clip(fold, 0, 1) * 0.25)
+    # healed scratches and a small scab on the forearm
+    for k in range(4):
+        a0, t0 = rng.uniform(-0.8, 0.8), rng.uniform(0.25, 0.85)
+        L = rng.uniform(0.012, 0.035)
+        ts = np.linspace(t0 * Lf, t0 * Lf + L, 40)
+        aa = (a0 + np.linspace(0, rng.normal(0, 0.4), 40)) * 0.033
+        dd, _ = KD(np.stack([ts, aa], 1)).query(Y)
+        sc = np.exp(-(dd / 0.00028) ** 2) * fore
+        col = mix(col, np.array([0.68, 0.40, 0.34]), sc * 0.45)
+        h -= 0.00002 * sc
+    # nails: pink bed, small pale lunula, short off-white free edge with dirt under it
+    nc = np.array([0.78, 0.58, 0.54])
+    nc = mix(nc, np.array([0.86, 0.74, 0.70]), smooth(0.47, 0.40, nail_t) * 0.7)
+    nc = mix(nc, np.array([0.82, 0.76, 0.66]), smooth(0.975, 1.0, nail_t))
+    nc = mix(nc, np.array([0.33, 0.26, 0.20]), np.exp(-((nail_t - 0.97) / 0.007) ** 2) * 0.55)
+    col = mix(col, nc, nail)
+    rough = 0.56 + 0.05 * value_noise3(P, 60, seed + 15, 2) + 0.05 * palm * hand + 0.06 * dors * hand
+    rough = rough + 0.10 * np.clip(crease, 0, 1) + 0.04 * pores + 0.05 * np.clip(joint_red, 0, 1)
+    rough = rough * (1 - nail) + 0.34 * nail
+    return h, skin_tone(col), np.clip(rough, 0.25, 0.92)
+
+
+# Tone measured in game (T68, PC thread): the skin read dark brown under the island light; MI_FPArms needed a
+# linear tint of (1.22, 1.13, 1.07). It is baked into the albedo here so the material Tint stays 1.
+SKIN_TINT = np.array([1.22, 1.13, 1.07])
+
+
+def skin_tone(col_srgb):
+    c = np.clip(col_srgb, 0, 1)
+    lin = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) * SKIN_TINT
+    lin = np.clip(lin, 0, 1)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+
+
+def _geo_material(name, what, lo, scale):
+    """Emission = (Position - lo) * scale  or  Normal * 0.5 + 0.5, for float bakes of the high surface."""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    g = nt.nodes.new("ShaderNodeNewGeometry")
+    vm = nt.nodes.new("ShaderNodeVectorMath")
+    vm.operation = "MULTIPLY_ADD"
+    if what == "pos":
+        nt.links.new(g.outputs["Position"], vm.inputs[0])
+        vm.inputs[1].default_value = (scale, scale, scale)
+        vm.inputs[2].default_value = tuple(-np.asarray(lo) * scale)
+    else:
+        nt.links.new(g.outputs["Normal"], vm.inputs[0])
+        vm.inputs[1].default_value = (0.5, 0.5, 0.5)
+        vm.inputs[2].default_value = (0.5, 0.5, 0.5)
+    e = nt.nodes.new("ShaderNodeEmission")
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(vm.outputs[0], e.inputs["Color"])
+    nt.links.new(e.outputs[0], o.inputs[0])
+    return m
+
+
+def _float_image(name, size):
+    img = bpy.data.images.new(name, size, size, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    return img
+
+
+def bake_skin(low, high, H, size, chunk=600000, ext=0.003, dist=0.008):
+    """Skin textures of the arm evaluated per texel: the high (smooth) surface is baked into position and
+    normal maps, then colour, roughness and the micro height are computed at every texel's true 3D point,
+    so pores, wrinkles and nails are as sharp as the texture allows. AO comes from the distance field."""
+    from ue_export import _new_image, _pixels, fill_empty
+    from reef_real import set_scalar
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 1
+    sc.render.bake.margin = 0
+    # per-vertex AO on the high surface (cheap, smooth), baked like a colour
+    Vh = np.array([v.co for v in high.data.vertices])
+    Nh = np.array([v.normal for v in high.data.vertices])
+    set_scalar(high, sdf_ao(Vh, Nh, H), "AO")
+    lo3, hi3 = Vh.min(0) - 0.01, Vh.max(0) + 0.01
+    scale = 1.0 / float((hi3 - lo3).max())
+    tm = bpy.data.materials.new("skin_target")
+    tm.use_nodes = True
+    tn = tm.node_tree.nodes.new("ShaderNodeTexImage")
+    tm.node_tree.nodes.active = tn
+    low.data.materials.clear()
+    low.data.materials.append(tm)
+
+    def run(img, kind, mat=None, **kw):
+        tn.image = img
+        if mat is not None:
+            high.data.materials.clear()
+            high.data.materials.append(mat)
+        bpy.ops.object.select_all(action="DESELECT")
+        high.select_set(True)
+        low.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bpy.ops.object.bake(type=kind, use_selected_to_active=True, cage_extrusion=ext, max_ray_distance=dist,
+                            margin=0, use_clear=True, **kw)
+
+    pos = _float_image("skin_pos", size)
+    run(pos, "EMIT", _geo_material("g_pos", "pos", lo3, scale))
+    nor = _float_image("skin_nor", size)
+    run(nor, "EMIT", _geo_material("g_nor", "nor", lo3, scale))
+    ao = _float_image("skin_ao", size)
+    run(ao, "EMIT", emit_material("hi_ao", "AO", False))
+    tsn = _float_image("skin_tsn", size)
+    run(tsn, "NORMAL", None, normal_space="TANGENT", normal_r="POS_X", normal_g="POS_Y", normal_b="POS_Z")
+    # coverage
+    cover = _float_image("skin_cover", size)
+    em = bpy.data.materials.new("cover_m")
+    em.use_nodes = True
+    em.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 1, 1, 1)
+    em.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0
+    ct = em.node_tree.nodes.new("ShaderNodeTexImage")
+    ct.image = cover
+    em.node_tree.nodes.active = ct
+    low.data.materials.clear()
+    low.data.materials.append(em)
+    bpy.ops.object.select_all(action="DESELECT")
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+    bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=0, use_clear=True)
+    mask = _pixels(cover)[..., 0] > 0.5
+    Pimg = _pixels(pos)[..., :3] / scale + lo3
+    Nimg = _pixels(nor)[..., :3] * 2 - 1
+    valid = mask & (np.abs(Nimg).sum(-1) > 0.5)
+    print("SKIN texels", int(valid.sum()), "covered", int(mask.sum()), "of", size * size)
+    ii = np.flatnonzero(valid.ravel())
+    Pf = Pimg.reshape(-1, 3)[ii]
+    Nf = nrm(Nimg.reshape(-1, 3)[ii])
+    hgt = np.zeros(size * size, np.float32)
+    col = np.zeros((size * size, 3), np.float32)
+    rou = np.zeros(size * size, np.float32)
+    for c0 in range(0, len(ii), chunk):
+        sl = slice(c0, c0 + chunk)
+        hh, cc, rr = skin_maps(Pf[sl], Nf[sl], H)
+        hgt[ii[sl]] = hh
+        col[ii[sl]] = cc
+        rou[ii[sl]] = rr
+        print("  skin chunk", c0 // chunk + 1, "/", (len(ii) + chunk - 1) // chunk, flush=True)
+    hgt = hgt.reshape(size, size)
+    # height -> tangent-space detail normal (metric slopes from the position map)
+    def dd(img, axis):
+        f = np.roll(img, -1, axis)
+        b = np.roll(img, 1, axis)
+        vf = np.roll(valid, -1, axis)
+        vb = np.roll(valid, 1, axis)
+        both = vf & vb
+        out = np.where(both[..., None] if img.ndim == 3 else both, (f - b) / 2, 0)
+        one_f = vf & ~vb
+        one_b = vb & ~vf
+        c = img
+        out = np.where(one_f[..., None] if img.ndim == 3 else one_f, f - c, out)
+        out = np.where(one_b[..., None] if img.ndim == 3 else one_b, c - b, out)
+        return out
+    du_m = np.linalg.norm(dd(Pimg, 1), axis=-1)
+    dv_m = np.linalg.norm(dd(Pimg, 0), axis=-1)
+    med = np.median(du_m[valid])
+    du_m = np.where(du_m > med * 0.05, du_m, med)
+    dv_m = np.where(dv_m > med * 0.05, dv_m, med)
+    gx = dd(hgt, 1) / du_m
+    gy = dd(hgt, 0) / dv_m
+    gx = np.clip(gx, -1.5, 1.5)
+    gy = np.clip(gy, -1.5, 1.5)
+    nb = _pixels(tsn)[..., :3] * 2 - 1
+    nx = nb[..., 0] - gx
+    ny = nb[..., 1] - gy
+    nz = nb[..., 2]
+    ln = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9
+    nmap = np.stack([nx / ln * 0.5 + 0.5, 1.0 - (ny / ln * 0.5 + 0.5), nz / ln * 0.5 + 0.5, np.ones_like(nx)], -1)   # DirectX
+    aoi = _pixels(ao)[..., 0]
+    orm = np.stack([np.where(valid, aoi, 1.0), rou.reshape(size, size), np.zeros_like(aoi), np.ones_like(aoi)], -1)
+    bc = np.concatenate([col.reshape(size, size, 3), np.ones((size, size, 1), np.float32)], -1)   # byte sRGB image: raw values
+    imgs = {}
+    for k, px, nc in (("bc", bc, False), ("n", nmap, True), ("orm", orm, True)):
+        im = _new_image(f"T_FPArms_{k.upper()}", size, noncolor=nc)
+        im.pixels.foreach_set(fill_empty(px.astype(np.float32), valid.astype(np.float32)).ravel())
+        imgs[k] = im
+    low.data.materials.clear()
+    return imgs
+
+
 # ---------------------------------------------------------------- bake high -> low
 
 
@@ -454,7 +998,7 @@ def emit_material(name, attr, color=True):
     return m
 
 
-def bake_selected(pairs, name, size, ext=0.0025, dist=0.006):
+def bake_selected(pairs, name, size, ext=0.0025, dist=0.006, ao_bake=True):
     """pairs: [(low, [highs])] sharing one UV atlas; each low only sees its own highs."""
     from ue_export import _new_image, _pixels, fill_empty
     sc = bpy.context.scene
@@ -500,9 +1044,12 @@ def bake_selected(pairs, name, size, ext=0.0025, dist=0.006):
     run(rough, "EMIT")
     setmat(diffuse)
     ao = _new_image(f"{name}_ao", size, noncolor=True)
-    sc.world = sc.world or bpy.data.worlds.new("bake_world")
-    sc.world.light_settings.distance = 0.03
-    run(ao, "AO", samples=48)
+    if ao_bake:
+        sc.world = sc.world or bpy.data.worlds.new("bake_world")
+        sc.world.light_settings.distance = 0.03
+        run(ao, "AO", samples=48)
+    else:
+        ao.pixels.foreach_set(np.ones(size * size * 4, np.float32))
     imgs["n"] = _new_image(f"T_{name}_N", size, noncolor=True)
     run(imgs["n"], "NORMAL", normal_space="TANGENT", normal_r="POS_X", normal_g="NEG_Y", normal_b="POS_Z")
     em = bpy.data.materials.new("cover_m")
@@ -522,7 +1069,7 @@ def bake_selected(pairs, name, size, ext=0.0025, dist=0.006):
         bpy.ops.object.bake(type="EMIT", use_selected_to_active=False, margin=0, use_clear=(i == 0))
     mask = _pixels(cover)[..., 0]
     orm = np.zeros((size * size, 4), np.float32)
-    orm[:, 0] = np.array(ao.pixels[:], np.float32).reshape(-1, 4)[:, 0] * 0.6 + 0.4
+    orm[:, 0] = np.array(ao.pixels[:], np.float32).reshape(-1, 4)[:, 0] * (0.6 if ao_bake else 0.0) + (0.4 if ao_bake else 1.0)
     orm[:, 1] = np.array(rough.pixels[:], np.float32).reshape(-1, 4)[:, 0]
     orm[:, 3] = 1
     imgs["orm"] = _new_image(f"T_{name}_ORM", size, noncolor=True)
@@ -775,8 +1322,9 @@ def preview(objs, path, H, res=700):
     cam.data.clip_start = 0.005
     sc.camera = cam
     tiles = []
-    hc = (H.wrist + H.fing["middle"][2]) / 2
-    views = ((hc, -H.palm_n, 0.32), (hc, H.palm_n, 0.32), (hc, nrm(-H.palm_n + H.lat * 0.8 + H.fwd * 0.5), 0.2),
+    hc = (H.wrist + H.fing["middle"][4]) / 2
+    kn = H.fing["middle"][1]
+    views = ((hc, -H.palm_n, 0.30), (hc, H.palm_n, 0.30), (kn, nrm(-H.palm_n - H.lat * 0.9 + H.fwd * 0.6), 0.20),
              ((H.shoulder + H.wrist) / 2, np.array([-0.3, -1.0, 0.2]), 1.0))
     for c, d, dist in views:
         t = Vector(c)
@@ -821,12 +1369,7 @@ def build_right(H, vox, tex, name="FPArms"):
     sub.levels = 1
     bpy.context.view_layer.objects.active = base
     bpy.ops.object.modifier_apply(modifier="sub")
-    P = verts_of(base)
-    N = normals_of(base)
-    disp, col, rough = surface_detail(P, N, H)
-    set_verts(base, P + N * disp[:, None])
-    set_colors(base, col)
-    set_scalar(base, rough, "Rough")
+    # T68: the high stays smooth; pores, wrinkles, nails and colour are evaluated per texel (bake_skin)
     for o in (base, low):
         for p in o.data.polygons:
             p.use_smooth = True
@@ -870,11 +1413,13 @@ def assemble(V, faces, loops, keep_parts, part, mirror=False):
 
 
 def build_final_mesh(name, parts):
+    """parts: (V, faces, loops, part); faces of part 0 (skin) use slot 0, gear uses slot 1."""
     V = np.concatenate([p[0] for p in parts])
-    F, L, base = [], [], 0
+    F, L, base, slot = [], [], 0, []
     for p in parts:
         F += [[i + base for i in f] for f in p[1]]
         L += p[2]
+        slot += [0 if p[3][f[0]] == 0 else 1 for f in p[1]]
         base += len(p[0])
     me = bpy.data.meshes.new(name)
     me.from_pydata(V.tolist(), [], F)
@@ -883,6 +1428,7 @@ def build_final_mesh(name, parts):
     uvl.data.foreach_set("uv", np.array(flat, np.float32).ravel())
     for pg in me.polygons:
         pg.use_smooth = True
+    me["slots"] = slot          # material indices; set again once the slots exist (see main)
     me.update()
     return me, V
 
@@ -896,7 +1442,8 @@ def tag_part(o, k):
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="SourceArt/Models")
-    ap.add_argument("--tex", type=int, default=2048)
+    ap.add_argument("--tex", type=int, default=4096, help="skin texture size (T68: 4K)")
+    ap.add_argument("--gear-tex", type=int, default=2048, help="sleeve/bracelet/bandage texture size")
     ap.add_argument("--stage", default="shape")
     ap.add_argument("--vox", type=float, default=0.0015)
     ap.add_argument("--preview", default="/tmp/arms_shape.png")
@@ -918,21 +1465,20 @@ def main(argv):
         preview([o], a.preview, H)
         return
     from jungle_real import Acc
-    from reef_real import smart_uv, vcol_material
+    from reef_real import vcol_material
     from ue_export import _save_png, final_material
     lod0.hide_render = True
     hi, lo = build_right(H, a.vox, a.tex)
     tag_part(lo, 0)
     lo.data.materials.append(vcol_material("skin"))
-    gear = []
+    arm_uv(lo, H)
+    gear, highs = [], []
     for k, fn in ((1, build_sleeve), (2, build_bracelet), (3, build_bandage)):
         acc = Acc()
         fn(acc, H)
         g = acc.build(f"gear{k}", [vcol_material(f"g{k}")])
         tag_part(g, k)
         gear.append(g)
-    highs = [hi]
-    for g in gear:
         gh = g.copy()
         gh.data = g.data.copy()
         bpy.context.scene.collection.objects.link(gh)
@@ -941,28 +1487,27 @@ def main(argv):
     bpy.ops.object.select_all(action="DESELECT")
     for g in gear:
         g.select_set(True)
+    bpy.context.view_layer.objects.active = gear[0]
+    bpy.ops.object.join()
+    gobj = gear[0]
+    uv_pack(gobj, 66, 0.004)
+    # bake copies (the originals are joined below and keep their material names for the part codes)
+    lo_b = lo.copy()
+    lo_b.data = lo.data.copy()
+    g_b = gobj.copy()
+    g_b.data = gobj.data.copy()
+    for o in (lo_b, g_b):
+        bpy.context.scene.collection.objects.link(o)
+    imgs = bake_skin(lo_b, hi, H, a.tex)
+    gimgs = bake_selected([(g_b, highs)], "FPArmsGear", a.gear_tex, ao_bake=False)
+    for o in (lo_b, g_b, hi, *highs):
+        o.hide_render = True
+    bpy.ops.object.select_all(action="DESELECT")
+    gobj.select_set(True)
     lo.select_set(True)
     bpy.context.view_layer.objects.active = lo
     bpy.ops.object.join()
-    smart_uv(lo, 80, 0.002)
     V, faces, loops, part = obj_arrays(lo)
-    import bmesh
-    lows = []
-    for keep_gear in (False, True):
-        o = lo.copy()
-        o.data = lo.data.copy()
-        bpy.context.scene.collection.objects.link(o)
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        bm.verts.ensure_lookup_table()
-        kill = [bm.verts[i] for i in range(len(V)) if (part[i] == 0) == keep_gear]
-        bmesh.ops.delete(bm, geom=kill, context="VERTS")
-        bm.to_mesh(o.data)
-        bm.free()
-        lows.append(o)
-    imgs = bake_selected([(lows[0], highs[:1]), (lows[1], highs[1:])], "FPArms", a.tex)
-    for o in lows:
-        o.hide_render = True
     right = assemble(V, faces, loops, [0, 1, 2], part)
     left = assemble(V, faces, loops, [0, 1, 3], part, mirror=True)
     me, Vw = build_final_mesh("SK_FPArms", [right, left])
@@ -978,9 +1523,6 @@ def main(argv):
     idx[rigid] = br
     w[rigid] = 0
     w[rigid, 0] = 1
-    # replace the mannequin LOD0 mesh, keep its parent/armature modifier
-    for h in highs:
-        h.hide_render = True
     lo.hide_render = True
     inv = np.array(lod0.matrix_world.inverted())
     Vl = Vw @ inv[:3, :3].T + inv[:3, 3]
@@ -1000,16 +1542,142 @@ def main(argv):
             g = groups.get(bn) or lod0.vertex_groups.new(name=bn)
             groups[bn] = g
             g.add([i], float(w[i, j]), "REPLACE")
+    # slot 0 skin (MI_FPArms), slot 1 sleeve / bracelet / bandage (MI_FPArmsGear)
+    mg = final_material(lod0, "FPArmsGear", gimgs)
     final_material(lod0, "FPArms", imgs)
+    lod0.data.materials.append(mg)
+    lod0.data.polygons.foreach_set("material_index", np.array(lod0.data["slots"], np.int32))
+    lod0.data.update()
+    print("SLOTS", np.bincount(np.array(lod0.data["slots"])))
     lod0.hide_render = False
     out_dir = os.path.join(a.out, "Characters", "FPArms")
     os.makedirs(out_dir, exist_ok=True)
     for k, suffix in (("bc", "BC"), ("n", "N"), ("orm", "ORM")):
         _save_png(imgs[k], os.path.join(out_dir, f"T_FPArms_{suffix}.png"))
+        _save_png(gimgs[k], os.path.join(out_dir, f"T_FPArmsGear_{suffix}.png"))
     print("FINAL", len(Vw), "verts", sum(len(p.vertices) - 2 for p in me.polygons), "tris", len(groups), "bones")
     export_skeletal(arm, lod0, os.path.join(out_dir, "SK_FPArms.fbx"))
     check_skeleton(os.path.join(out_dir, "SK_FPArms.fbx"), J)
     posed_preview(arm, lod0, a.preview, H)
+
+
+
+def arm_uv_regions(C, H):
+    """UV chart of every face centre C: the arm in a back and a front half (the part under the sleeve in two
+    small halves of its own), the hand in a back and a palm sheet, every finger in a back and a front strip.
+    Seams run along the sides of the arm and fingers, where the first-person view rarely looks."""
+    W, E, S = H.wrist, H.elbow, H.shoulder
+    fa, ua = nrm(W - E), nrm(E - S)
+    back = -H.palm_n
+    reg = np.zeros(len(C), np.int32)
+    on_hand = (C - W) @ H.fwd > -0.012
+    # arm halves
+    t_up = (C - S) @ ua / np.linalg.norm(E - S)
+    lower = (C - E) @ fa >= 0
+    bf = nrm(back - (back @ fa) * fa)
+    bu = nrm(back - (back @ ua) * ua)
+    axis_pt = np.where(lower[:, None], E + np.outer((C - E) @ fa, fa), S + np.outer((C - S) @ ua, ua))
+    bdir = np.where(lower[:, None], bf, bu)
+    dors = ((C - axis_pt) * bdir).sum(1) > 0
+    reg[:] = np.where(dors, 0, 1)
+    hidden = (~lower) & (t_up < 0.42)
+    reg[hidden] = np.where(dors[hidden], 4, 5)
+    # hand sheets
+    reg[on_hand] = np.where(((C[on_hand] - W) @ H.palm_n) > 0, 3, 2)
+    # finger strips (ownership by distance to the finger's bones, beyond its knuckle)
+    FF = finger_frames(H)
+    best = np.full(len(C), 1e9)
+    for i, f in enumerate(FF):
+        segs = FF[f] if f != "thumb" else FF[f][1:]
+        dv0 = back if f != "thumb" else nrm(back * 0.45 - H.lat)
+        for k, (a, b, ra, rb) in enumerate(segs):
+            t, d, ax, foot = seg_param(C, a, b)
+            dd = d - (ra + (rb - ra) * np.clip(t, 0, 1))
+            lo_t = -0.05 if k == 0 else -0.3
+            ok = on_hand & (dd < 0.004) & (t > lo_t) & (dd < best)
+            if not ok.any():
+                continue
+            dv = nrm(dv0 - (dv0 @ ax) * ax)
+            front = ((C[ok] - foot[ok]) @ dv) < 0
+            best[ok] = dd[ok]
+            reg[ok] = 10 + 2 * i + front.astype(np.int32)
+    return reg
+
+
+def arm_uv(o, H, margin=0.003, hidden_scale=0.25):
+    """Seams from arm_uv_regions, angle-based unwrap, equal texel density (the skin under the sleeve gets a
+    quarter), tight packing with rotation."""
+    import bmesh
+    me = o.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name="UVMap")
+    C = np.array([p.center for p in me.polygons])
+    reg = arm_uv_regions(C, H)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    for e in bm.edges:
+        fs = e.link_faces
+        e.seam = bool(len(fs) == 2 and reg[fs[0].index] != reg[fs[1].index])
+    bm.to_mesh(me)
+    bm.free()
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0)
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uv = np.zeros(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    li = np.zeros(len(me.loops), np.int32)
+    for p in me.polygons:
+        li[p.loop_start:p.loop_start + p.loop_total] = reg[p.index]
+    for r in (4, 5):
+        m = li == r
+        if m.any():
+            c = uv[m].mean(0)
+            uv[m] = c + (uv[m] - c) * hidden_scale
+    me.uv_layers.active.data.foreach_set("uv", uv.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", shape_method="CONCAVE", margin_method="FRACTION", margin=margin)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uv = np.zeros(len(me.loops) * 2, np.float32)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    area = 0.0
+    for p in me.polygons:
+        q = uv[p.loop_start:p.loop_start + p.loop_total]
+        area += 0.5 * abs(np.dot(q[:, 0], np.roll(q[:, 1], 1)) - np.dot(q[:, 1], np.roll(q[:, 0], 1)))
+    print("UV", o.name, "charts", len(np.unique(reg)), "cover", round(area * 100, 1), "% of the atlas")
+    return reg
+
+def uv_pack(o, angle, margin):
+    """Smart-project, then pack the islands tightly with rotation (smart_project alone wastes half the atlas)."""
+    from reef_real import smart_uv
+    smart_uv(o, angle, margin)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.pack_islands(rotate=True, margin=margin)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uv = np.zeros(len(o.data.loops) * 2, np.float32)
+    o.data.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 2)
+    area = 0.0
+    for p in o.data.polygons:
+        q = uv[p.loop_start:p.loop_start + p.loop_total]
+        area += 0.5 * abs(np.dot(q[:, 0], np.roll(q[:, 1], 1)) - np.dot(q[:, 1], np.roll(q[:, 0], 1)))
+    print("UV", o.name, "islands cover", round(area * 100, 1), "% of the atlas")
 
 
 def export_skeletal(arm, mesh, path):

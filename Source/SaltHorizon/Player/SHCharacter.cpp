@@ -1,5 +1,8 @@
 #include "Player/SHCharacter.h"
+#include "UI/SHSettings.h"
+#include "Camera/CameraComponent.h"
 #include "Player/SHCharacterMovementComponent.h"
+#include "Player/SHFPArmsAnimInstance.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Interaction/SHInteractionComponent.h"
@@ -18,6 +21,85 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DamageEvents.h"
 #include "CollisionQueryParams.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Inventory/SHCraftingComponent.h"
+#include "Building/SHRaft.h"
+#include "Building/SHBuildable.h"
+#include "Engine/StaticMesh.h"
+
+namespace
+{
+	// What a footstep or a tool hit touched (T63).
+	enum ESHSurface : uint8 { Surf_None = 0, Surf_Sand, Surf_Grass, Surf_Wood, Surf_Rock, Surf_Leaves };
+
+	uint8 ClassifySurface(const FHitResult& Hit, float GrassMinZ)
+	{
+		const AActor* A = Hit.GetActor();
+		if (!A)
+		{
+			return Surf_None;
+		}
+		if (A->IsA<ASHRaft>() || A->IsA<ASHBuildable>())
+		{
+			return Surf_Wood;
+		}
+		FString Name;
+		if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(Hit.GetComponent()))
+		{
+			if (const UStaticMesh* Mesh = SMC->GetStaticMesh())
+			{
+				Name = Mesh->GetName();
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Rock"), TEXT("Stone"), TEXT("Boulder"), TEXT("Coral"), TEXT("Cliff") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Rock;
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Palm"), TEXT("Wood"), TEXT("Log"), TEXT("Plank"), TEXT("Raft"), TEXT("Wreck"), TEXT("Hull"), TEXT("Crate"), TEXT("Barrel"), TEXT("Trunk") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Wood;
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Bush"), TEXT("Banana"), TEXT("Fern"), TEXT("Grass"), TEXT("Leaf"), TEXT("Litter") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Leaves;
+			}
+		}
+		return Hit.ImpactPoint.Z > GrassMinZ ? Surf_Grass : Surf_Sand;
+	}
+
+	void PlayFeedback2D(const UObject* Ctx, USoundBase* Sound)
+	{
+		if (Sound)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("SHSound 2D %s"), *Sound->GetName());
+			UGameplayStatics::PlaySound2D(Ctx, Sound);
+		}
+	}
+
+	void PlayFeedbackAt(const UObject* Ctx, USoundBase* Sound, const FVector& At, float Volume = 1.f)
+	{
+		if (Sound)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("SHSound 3D %s"), *Sound->GetName());
+			UGameplayStatics::PlaySoundAtLocation(Ctx, Sound, At, Volume);
+		}
+	}
+}
 
 ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USHCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -41,6 +123,58 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	HeldItemTP->SetCollisionProfileName(FName("NoCollision"));
 	HeldItemTP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	HeldItemTP->SetOwnerNoSee(true);
+
+	// Default animation/sound assets (T51 montages, T27/T50 cues); the Blueprint may override them.
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> StrikeFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Strike.AM_FP_Strike"));
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> SwimFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Swim.AM_FP_Swim"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StepFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Sand.SC_Step_Sand"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StepWaterFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Water.SC_Step_Water"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StrokeFinder(TEXT("/Game/SaltHorizon/Audio/Underwater/SC_Swim_Stroke.SC_Swim_Stroke"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SwingFinder(TEXT("/Game/SaltHorizon/Audio/SC_Tool_Swing.SC_Tool_Swing"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SplashFinder(TEXT("/Game/SaltHorizon/Audio/SC_Water_Splash.SC_Water_Splash"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> UnderwaterFinder(TEXT("/Game/SaltHorizon/Audio/Underwater/SC_Underwater_Ambience.SC_Underwater_Ambience"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> StrikeSeqFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/A_FP_Strike.A_FP_Strike"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwimSeqFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/A_FP_Swim.A_FP_Swim"));
+	StrikeAnimFP = StrikeSeqFinder.Object;
+	SwimAnimFP = SwimSeqFinder.Object;
+	StrikeMontage = StrikeFinder.Object;
+	SwimStrokeMontage = SwimFinder.Object;
+	FootstepSound = StepFinder.Object;
+	FootstepWaterSound = StepWaterFinder.Object;
+	SwimStrokeSound = StrokeFinder.Object;
+	ToolSwingSound = SwingFinder.Object;
+	WaterSplashSound = SplashFinder.Object;
+	UnderwaterAmbienceSound = UnderwaterFinder.Object;
+
+	// T63 action sounds
+	static ConstructorHelpers::FObjectFinder<USoundBase> GrassFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Grass.SC_Step_Grass"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> WoodFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Wood.SC_Step_Wood"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> RockFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Rock.SC_Step_Rock"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> PickupFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Item_Pickup.SC_Item_Pickup"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> EatFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Eat.SC_Eat"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> DrinkFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Drink.SC_Drink"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> CraftFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Craft_Done.SC_Craft_Done"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> PlaceFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Build_Place.SC_Build_Place"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> DiveFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Dive_Under.SC_Dive_Under"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> GaspFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Surface_Gasp.SC_Surface_Gasp"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> ClickFinder(TEXT("/Game/SaltHorizon/Audio/UI/SC_UI_Click.SC_UI_Click"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitWoodFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Chop_Wood.SC_Chop_Wood"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitStoneFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Hit_Stone.SC_Hit_Stone"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitLeavesFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Harvest_Leaves.SC_Harvest_Leaves"));
+	FootstepGrassSound = GrassFinder.Object;
+	FootstepWoodSound = WoodFinder.Object;
+	FootstepRockSound = RockFinder.Object;
+	PickupSound = PickupFinder.Object;
+	EatSound = EatFinder.Object;
+	DrinkSound = DrinkFinder.Object;
+	CraftDoneSound = CraftFinder.Object;
+	BuildPlaceSound = PlaceFinder.Object;
+	DiveUnderSound = DiveFinder.Object;
+	SurfaceGaspSound = GaspFinder.Object;
+	HotbarSelectSound = ClickFinder.Object;
+	HitWoodSound = HitWoodFinder.Object;
+	HitStoneSound = HitStoneFinder.Object;
+	HitLeavesSound = HitLeavesFinder.Object;
 }
 
 void ASHCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -57,6 +191,10 @@ USHCharacterMovementComponent* ASHCharacter::GetSHMovement() const
 void ASHCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (UCameraComponent* Camera = GetFirstPersonCameraComponent())
+	{
+		Camera->SetFieldOfView(FSHPlayerSettings::Get().FieldOfView);
+	}
 	if (Survival)
 	{
 		Survival->OnDied.AddDynamic(this, &ASHCharacter::HandleDied);
@@ -69,7 +207,21 @@ void ASHCharacter::BeginPlay()
 	{
 		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
 		HandleHeldItemChanged(Inventory->GetHeldItem());
+		Inventory->OnInventoryChanged.AddDynamic(this, &ASHCharacter::HandleInventoryChanged);
+		Inventory->OnItemUsed.AddDynamic(this, &ASHCharacter::HandleItemUsed);
+		Inventory->OnSelectedSlotChanged.AddDynamic(this, &ASHCharacter::HandleSelectedSlotChanged);
 	}
+	if (USHCraftingComponent* Crafting = FindComponentByClass<USHCraftingComponent>())
+	{
+		Crafting->OnCraftQueueChanged.AddDynamic(this, &ASHCharacter::HandleCraftQueueChanged);
+	}
+	if (USHCharacterMovementComponent* Move = GetSHMovement())
+	{
+		Move->OnSwimStroke.AddDynamic(this, &ASHCharacter::HandleSwimStroke);
+		Move->OnSwimmingChanged.AddDynamic(this, &ASHCharacter::HandleSwimmingChanged);
+		Move->OnHeadUnderwaterChanged.AddDynamic(this, &ASHCharacter::HandleHeadUnderwaterChanged);
+	}
+	LastControlRot = GetControlRotation();
 }
 
 void ASHCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -201,10 +353,14 @@ void ASHCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	UpdateFootsteps(DeltaSeconds);
 	if (!IsLocallyControlled())
 	{
 		return;
 	}
+	UpdateViewFeel(DeltaSeconds);
+	UpdateFPArmsMode();
+	UpdateActionSounds();
 	USHCharacterMovementComponent* Move = GetSHMovement();
 	if (!Move)
 	{
@@ -324,7 +480,7 @@ void ASHCharacter::ServerThrowHook_Implementation(float Charge)
 	const float Speed = FMath::Lerp(HookSpeedMin, HookSpeedMax, FMath::Clamp(Charge, 0.f, 1.f));
 	Hook->Launch(Dir * Speed + GetVelocity() * 0.5f);
 	ActiveHook = Hook;
-	MulticastToolSwing(HookItem, false, Start);
+	MulticastToolSwing(HookItem, false, Start, Surf_None);
 }
 
 void ASHCharacter::ServerSetReel_Implementation(bool bReel)
@@ -382,7 +538,7 @@ void ASHCharacter::ServerUseTool_Implementation()
 		{
 			Inventory->SpawnPickup(CoconutOpen, Left);
 		}
-		MulticastToolSwing(Item, false, GetActorLocation());
+		MulticastToolSwing(Item, false, GetActorLocation(), Surf_None);
 		return;
 	}
 
@@ -399,12 +555,297 @@ void ASHCharacter::ServerUseTool_Implementation()
 	{
 		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Row->Damage, Rot.Vector(), Hit, GetController(), this, nullptr);
 	}
-	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach);
+	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach, bHit ? ClassifySurface(Hit, GrassMinZ) : uint8(Surf_None));
 }
 
-void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation)
+void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation, uint8 HitSurface)
 {
+	PlayArmsMontage(StrikeMontage, false);
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		if (IsLocallyControlled())
+		{
+			Arms->PlayStrike(Item);
+		}
+	}
+	else
+	{
+		PlayFPOneShot(StrikeAnimFP);
+	}
+	if (ToolSwingSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ToolSwingSound, GetPawnViewLocation());
+	}
+	if (bHit)
+	{
+		if (USoundBase* HitSound = GetSurfaceSound(HitSurface, false))
+		{
+			// The blade lands a moment after the swing starts.
+			FTimerHandle Unused;
+			TWeakObjectPtr<ASHCharacter> Self(this);
+			const FVector At = HitLocation;
+			GetWorldTimerManager().SetTimer(Unused, [Self, HitSound, At]()
+			{
+				if (Self.IsValid())
+				{
+					PlayFeedbackAt(Self.Get(), HitSound, At);
+				}
+			}, 0.16f, false);
+		}
+	}
 	BP_OnToolSwing(Item, bHit, HitLocation);
+}
+
+// ---------------------------------------------------------------- first person feel (T62/T63)
+
+void ASHCharacter::PlayArmsMontage(UAnimMontage* Montage, bool bOnlyIfIdle)
+{
+	if (!Montage)
+	{
+		return;
+	}
+	// Third person body (ABP_Unarmed has DefaultSlot).
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (Anim && !(bOnlyIfIdle && Anim->Montage_IsPlaying(nullptr)))
+	{
+		Anim->Montage_Play(Montage, 1.f);
+	}
+}
+
+void ASHCharacter::PlayFPOneShot(UAnimSequence* AnimSeq)
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	if (!AnimSeq || !FP || !IsLocallyControlled())
+	{
+		return;
+	}
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		Arms->PlayAction(AnimSeq);   // T67 arms blend it themselves; never swap them out for a single node
+		return;
+	}
+	bFPOneShot = true;
+	bFPSwimLoop = false;
+	FP->PlayAnimation(AnimSeq, false);
+	GetWorldTimerManager().SetTimer(FPOneShotTimer, this, &ASHCharacter::RestoreFPAnimBlueprint, FMath::Max(AnimSeq->GetPlayLength() - 0.05f, 0.1f), false);
+}
+
+void ASHCharacter::RestoreFPAnimBlueprint()
+{
+	bFPOneShot = false;
+	bFPSwimLoop = false;
+	if (USkeletalMeshComponent* FP = GetFirstPersonMesh())
+	{
+		FP->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	}
+	UpdateFPArmsMode();
+}
+
+USHFPArmsAnimInstance* ASHCharacter::GetFPArms() const
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	return FP ? Cast<USHFPArmsAnimInstance>(FP->GetAnimInstance()) : nullptr;
+}
+
+void ASHCharacter::UpdateFPArmsMode()
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (GetFPArms())
+	{
+		return; // T67: swimming, walking, jumping are blended by USHFPArmsAnimInstance
+	}
+	if (!FP || !Move || bFPOneShot || !SwimAnimFP)
+	{
+		return;
+	}
+	const bool bSwim = Move->IsSwimmingInWater();
+	if (bSwim && !bFPSwimLoop)
+	{
+		bFPSwimLoop = true;
+		FP->PlayAnimation(SwimAnimFP, true);
+	}
+	else if (!bSwim && bFPSwimLoop)
+	{
+		bFPSwimLoop = false;
+		FP->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	}
+	if (bFPSwimLoop)
+	{
+		// Slow treading when floating, full strokes when swimming at speed.
+		const float Rel = GetVelocity().Size() / FMath::Max(Move->MaxSwimSpeed, 1.f);
+		FP->SetPlayRate(FMath::Lerp(0.35f, 1.15f, FMath::Clamp(Rel, 0.f, 1.f)));
+	}
+}
+
+void ASHCharacter::HandleSwimStroke()
+{
+	PlayArmsMontage(SwimStrokeMontage, true);
+	if (SwimStrokeSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SwimStrokeSound, GetActorLocation(), 0.8f);
+	}
+}
+
+void ASHCharacter::HandleSwimmingChanged(bool bSwimming)
+{
+	if (WaterSplashSound && GetWorld() && GetWorld()->GetTimeSeconds() > 2.f)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, WaterSplashSound, GetActorLocation(), bSwimming ? 1.f : 0.6f);
+	}
+	if (!bSwimming && SwimStrokeMontage)
+	{
+		for (USkeletalMeshComponent* SkelMesh : { GetFirstPersonMesh(), GetMesh() })
+		{
+			if (UAnimInstance* Anim = SkelMesh ? SkelMesh->GetAnimInstance() : nullptr)
+			{
+				Anim->Montage_Stop(0.2f, SwimStrokeMontage);
+			}
+		}
+	}
+	StepAccumCm = 0.f;
+}
+
+void ASHCharacter::HandleHeadUnderwaterChanged(bool bUnderwater)
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (bUnderwater)
+	{
+		HeadUnderSince = Now;
+		if (DiveUnderSound && Now > 2.f)
+		{
+			PlayFeedback2D(this, DiveUnderSound);
+		}
+	}
+	else
+	{
+		if (SurfaceGaspSound && HeadUnderSince >= 0.f && Now - HeadUnderSince > 3.f)
+		{
+			PlayFeedback2D(this, SurfaceGaspSound);
+		}
+		HeadUnderSince = -1.f;
+	}
+	if (!UnderwaterAmbienceSound)
+	{
+		return;
+	}
+	if (bUnderwater)
+	{
+		if (!UnderwaterAudio)
+		{
+			UnderwaterAudio = UGameplayStatics::SpawnSound2D(this, UnderwaterAmbienceSound, 1.f, 1.f, 0.f, nullptr, false, false);
+		}
+		if (UnderwaterAudio)
+		{
+			UnderwaterAudio->FadeIn(0.35f, 1.f);
+		}
+	}
+	else if (UnderwaterAudio)
+	{
+		UnderwaterAudio->FadeOut(0.5f, 0.f);
+	}
+}
+
+void ASHCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	const float FallSpeed = FMath::Abs(GetVelocity().Z);
+	LandDipCm = FMath::Clamp(FallSpeed / 120.f, 0.f, 6.f);
+	USoundBase* LandSound = GetSurfaceSound(ClassifySurface(Hit, GrassMinZ), true);
+	if (LandSound && FallSpeed > 250.f)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, LandSound, Hit.ImpactPoint, 1.2f, 0.9f);
+	}
+}
+
+void ASHCharacter::UpdateFootsteps(float DeltaSeconds)
+{
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (!Move || !Move->IsMovingOnGround() || (Survival && Survival->IsDead()))
+	{
+		StepAccumCm = 0.f;
+		return;
+	}
+	const float Speed = GetVelocity().Size2D();
+	if (Speed < 60.f)
+	{
+		StepAccumCm = FMath::Min(StepAccumCm, StepLengthCm * 0.5f);
+		return;
+	}
+	// Running strides are longer, but come faster.
+	const float Stride = StepLengthCm * (Speed > 450.f ? 1.25f : 1.f);
+	StepAccumCm += Speed * DeltaSeconds;
+	if (StepAccumCm < Stride)
+	{
+		return;
+	}
+	StepAccumCm -= Stride;
+	const bool bWet = Move->GetImmersionDepth() > 6.f;
+	USoundBase* Sound = nullptr;
+	if (bWet && FootstepWaterSound)
+	{
+		Sound = FootstepWaterSound;
+	}
+	else
+	{
+		Sound = GetSurfaceSound(ClassifySurface(Move->CurrentFloor.HitResult, GrassMinZ), true);
+	}
+	if (Sound)
+	{
+		const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const float Volume = FMath::GetMappedRangeValueClamped(FVector2D(100.f, 600.f), FVector2D(0.45f, 0.95f), Speed);
+		PlayFeedbackAt(this, Sound, Feet, Volume);
+	}
+}
+
+void ASHCharacter::UpdateViewFeel(float DeltaSeconds)
+{
+	UCameraComponent* Cam = GetFirstPersonCameraComponent();
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (!Cam || !Move || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	const float Time = GetWorld()->GetTimeSeconds();
+
+	// Arms trail the look direction: the view leads a little, the arms (attached to the body) follow.
+	const FRotator Control = GetControlRotation();
+	const FRotator Delta = (Control - LastControlRot).GetNormalized();
+	LastControlRot = Control;
+	const FVector2D Rate(Delta.Yaw / DeltaSeconds, Delta.Pitch / DeltaSeconds);
+	const FVector2D Target(FMath::Clamp(Rate.X / 360.f, -1.f, 1.f) * LookSwayDeg, FMath::Clamp(Rate.Y / 360.f, -1.f, 1.f) * LookSwayDeg * 0.6f);
+	SwayDeg = FMath::Vector2DInterpTo(SwayDeg, Target, DeltaSeconds, 7.f);
+
+	// Walk bob (two dips per stride), stronger when sprinting; gentle float while swimming.
+	const float Speed = GetVelocity().Size2D();
+	const bool bWalking = Move->IsMovingOnGround() && Speed > 60.f;
+	BobBlend = FMath::FInterpTo(BobBlend, bWalking ? 1.f : 0.f, DeltaSeconds, 6.f);
+	if (bWalking)
+	{
+		BobPhase += Speed * DeltaSeconds / FMath::Max(StepLengthCm, 1.f) * PI;
+	}
+	const float Sprint = Speed > 450.f ? 1.7f : 1.f;
+	float Z = (FMath::Cos(2.f * BobPhase) - 1.f) * 0.5f * WalkBobCm * Sprint * BobBlend;
+	float Y = FMath::Sin(BobPhase) * WalkBobCm * 0.55f * Sprint * BobBlend;
+	float Roll = FMath::Sin(BobPhase) * 0.25f * Sprint * BobBlend;
+	if (Move->IsSwimmingInWater() && !Move->IsHeadUnderwater())
+	{
+		Z += FMath::Sin(Time * 1.7f) * 1.6f;
+		Roll += FMath::Sin(Time * 0.9f) * 0.7f;
+	}
+	else
+	{
+		Z += FMath::Sin(Time * 1.6f) * 0.15f; // breathing
+	}
+	LandDipCm = FMath::FInterpTo(LandDipCm, 0.f, DeltaSeconds, 7.f);
+	Z -= LandDipCm;
+
+	Cam->ClearAdditiveOffset();
+	Cam->AddAdditiveOffset(FTransform(FRotator(SwayDeg.Y, SwayDeg.X, Roll), FVector(0.f, Y, Z)), 0.f);
 }
 
 void ASHCharacter::DropStarted()
@@ -512,6 +953,10 @@ void ASHCharacter::HandleHeldItemChanged(FName Item)
 			Held->SetVisibility(ItemMesh != nullptr);
 		}
 	}
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		Arms->SetHeldItem(Item);
+	}
 }
 
 void ASHCharacter::HandleRevived()
@@ -520,5 +965,146 @@ void ASHCharacter::HandleRevived()
 	{
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Walking);
+	}
+}
+
+// ---------------------------------------------------------------- action sounds (T63)
+
+USoundBase* ASHCharacter::GetSurfaceSound(uint8 Surface, bool bStep) const
+{
+	switch (Surface)
+	{
+	case Surf_Grass:  return bStep ? FootstepGrassSound.Get() : HitLeavesSound.Get();
+	case Surf_Wood:   return bStep ? FootstepWoodSound.Get() : HitWoodSound.Get();
+	case Surf_Rock:   return bStep ? FootstepRockSound.Get() : HitStoneSound.Get();
+	case Surf_Leaves: return bStep ? FootstepGrassSound.Get() : HitLeavesSound.Get();
+	case Surf_Sand:   return bStep ? FootstepSound.Get() : HitLeavesSound.Get();
+	default:          return bStep ? FootstepSound.Get() : nullptr;
+	}
+}
+
+int32 ASHCharacter::CountAllItems() const
+{
+	int32 Total = 0;
+	if (Inventory)
+	{
+		for (const FSHItemStack& Stack : Inventory->GetSlots())
+		{
+			Total += Stack.IsEmpty() ? 0 : Stack.Count;
+		}
+	}
+	return Total;
+}
+
+int32 ASHCharacter::CountCraftQueue() const
+{
+	const USHCraftingComponent* Crafting = FindComponentByClass<USHCraftingComponent>();
+	return Crafting ? Crafting->GetCraftQueue().Num() : 0;
+}
+
+void ASHCharacter::HandleInventoryChanged()
+{
+	bInventoryDirty = true;
+}
+
+void ASHCharacter::HandleCraftQueueChanged()
+{
+	bInventoryDirty = true;
+}
+
+void ASHCharacter::HandleItemUsed(FName Item)
+{
+	if (!IsLocallyControlled() || !Inventory)
+	{
+		return;
+	}
+	FSHItemRow Row;
+	if (!Inventory->GetItemData(Item, Row))
+	{
+		return;
+	}
+	USoundBase* Sound = Row.Water > Row.Food ? DrinkSound.Get() : (Row.Food > 0.f || Row.Health > 0.f ? EatSound.Get() : nullptr);
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		if (Row.Water > Row.Food)
+		{
+			Arms->PlayDrink();
+		}
+		else if (Row.Food > 0.f || Row.Health > 0.f)
+		{
+			Arms->PlayEat();
+		}
+	}
+	if (Sound)
+	{
+		PlayFeedback2D(this, Sound);
+	}
+}
+
+void ASHCharacter::HandleSelectedSlotChanged(int32 SlotIndex)
+{
+	if (IsLocallyControlled() && HotbarSelectSound && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f)
+	{
+		PlayFeedback2D(this, HotbarSelectSound);
+	}
+}
+
+void ASHCharacter::UpdateActionSounds()
+{
+	if (!Inventory)
+	{
+		return;
+	}
+	if (LastItemTotal < 0)
+	{
+		LastItemTotal = CountAllItems();
+		LastQueueLen = CountCraftQueue();
+		bInventoryDirty = false;
+		return;
+	}
+	if (!bInventoryDirty)
+	{
+		return;
+	}
+	bInventoryDirty = false;
+	const int32 Total = CountAllItems();
+	const int32 QueueLen = CountCraftQueue();
+	const int32 Before = LastItemTotal;
+	const int32 QueueBefore = LastQueueLen;
+	LastItemTotal = Total;
+	LastQueueLen = QueueLen;
+	if (!GetWorld() || GetWorld()->GetTimeSeconds() < 1.f || FMath::Abs(Total - Before) > 20)
+	{
+		return; // start of play or a save being loaded: no sound
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (QueueLen < QueueBefore && Total > Before - 1)
+	{
+		// A craft finished (the output went into the bag).
+		if (CraftDoneSound)
+		{
+			PlayFeedback2D(this, CraftDoneSound);
+		}
+		return;
+	}
+	if (QueueLen > QueueBefore)
+	{
+		return; // queued a craft: the cost left the bag
+	}
+	if (Total > Before && PickupSound && Now - LastPickupSoundTime > 0.12f)
+	{
+		LastPickupSoundTime = Now;
+		PlayFeedback2D(this, PickupSound);
+		if (USHFPArmsAnimInstance* Arms = GetFPArms())
+		{
+			if (!Arms->IsPlayingAction())
+			{
+				Arms->PlayPickUp();
+			}
+		}
+	}
+	else if (Total < Before && Build && Build->IsBuilding() && BuildPlaceSound)
+	{
+		PlayFeedbackAt(this, BuildPlaceSound, GetActorLocation() + GetActorForwardVector() * 150.f);
 	}
 }

@@ -9,6 +9,10 @@
 class UInputMappingContext;
 class UUserWidget;
 class USHHUDWidget;
+class UInputAction;
+class USHInventoryScreen;
+class USHPauseMenu;
+class USHSettingsMenu;
 
 /**
  *  Simple first person Player Controller
@@ -33,6 +37,20 @@ public:
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Salt Horizon|Save")
 	void ServerRequestLoad(const FString& SlotName);
 
+	/** T64 menus: inventory with crafting (Tab), pause (Esc). */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void ToggleInventory();
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void OpenPauseMenu();
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void CloseMenus();
+	/** Settings screen, opened from the pause menu; Back returns to the pause menu. */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void OpenSettings();
+	/** True while a full-screen menu has the mouse (inventory or pause). */
+	UFUNCTION(BlueprintPure, Category = "Salt Horizon|UI")
+	bool IsMenuOpen() const;
+
 protected:
 
 	/** Input Mapping Contexts */
@@ -50,6 +68,25 @@ protected:
 	/** HUD class assigned by BP_FirstPersonPlayerController. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
 	TSubclassOf<USHHUDWidget> HUDWidgetClass;
+
+	/** T64: use the modern HUD laid out in C++ (USHHUDWidget builds its own tree) instead of HUDWidgetClass. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
+	bool bUseNativeHUD = true;
+
+	/** T64: Tab opens the inventory with crafting, Esc the pause menu (actions in /Game/Input/Actions). */
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TObjectPtr<UInputAction> InventoryAction;
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	TObjectPtr<UInputAction> PauseAction;
+	UPROPERTY(Transient)
+	TObjectPtr<USHInventoryScreen> InventoryScreen;
+	UPROPERTY(Transient)
+	TObjectPtr<USHPauseMenu> PauseMenu;
+	UPROPERTY(Transient)
+	TObjectPtr<USHSettingsMenu> SettingsMenu;
+	void FocusMenu(class UUserWidget* Widget);
+	void BackFromSettings();
+
 
 	/** Pointer to the mobile controls widget */
 	UPROPERTY()

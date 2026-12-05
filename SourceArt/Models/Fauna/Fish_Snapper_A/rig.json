@@ -1,0 +1,65 @@
+{
+ "name": "Fish_Snapper_A",
+ "skeletal_mesh": "SK_Fish_Snapper_A",
+ "skeleton": "SK_Fish_Snapper_A_Skeleton",
+ "mode": "carangiform",
+ "bones": [
+  "root",
+  "head",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "spine_04",
+  "spine_05",
+  "caudal",
+  "pec_l",
+  "pec_r"
+ ],
+ "material_slots": [
+  "Body",
+  "Fins"
+ ],
+ "fin_faces": 10998,
+ "length_cm": 43.7,
+ "body_cm": 36.2,
+ "pivots_cm": {
+  "spine_01": 11.0,
+  "spine_02": 5.9,
+  "spine_03": 0.9,
+  "spine_04": -4.2,
+  "spine_05": -9.3,
+  "caudal": -14.3
+ },
+ "neck_cm": 11.0,
+ "adult_scale_range": [
+  1.25,
+  1.6
+ ],
+ "anims": {
+  "Swim": {
+   "file": "A_Fish_Snapper_A_Swim.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "= частота ударов хвоста, Гц: скорость / (0,7 × длина тела)"
+  },
+  "Idle": {
+   "file": "A_Fish_Snapper_A_Idle.fbx",
+   "seconds": 2.4,
+   "loop": true,
+   "play_rate": "1 при скорости < 15 см/с"
+  },
+  "TurnL": {
+   "file": "A_Fish_Snapper_A_TurnL.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  },
+  "TurnR": {
+   "file": "A_Fish_Snapper_A_TurnR.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  }
+ },
+ "fps": 30
+}

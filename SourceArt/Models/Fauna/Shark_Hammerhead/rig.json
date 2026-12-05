@@ -1,0 +1,52 @@
+{
+ "length_cm": 360.0,
+ "hammer_span_cm": 91.8,
+ "tris": 42311,
+ "clips": {
+  "Swim": {
+   "seconds": 2.0,
+   "loop": true
+  },
+  "SwimFast": {
+   "seconds": 1.0,
+   "loop": true
+  },
+  "TurnL": {
+   "seconds": 2.0,
+   "loop": true
+  },
+  "TurnR": {
+   "seconds": 2.0,
+   "loop": true
+  },
+  "Bite": {
+   "seconds": 1.4,
+   "loop": false
+  },
+  "Hit": {
+   "seconds": 0.7,
+   "loop": false
+  },
+  "Death": {
+   "seconds": 3.2,
+   "loop": false
+  }
+ },
+ "bones": [
+  "root",
+  "head",
+  "jaw",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "spine_04",
+  "spine_05",
+  "spine_06",
+  "caudal_01",
+  "caudal_02",
+  "pec_r",
+  "pec_l"
+ ],
+ "forward": "+X",
+ "origin": "centre of the body"
+}

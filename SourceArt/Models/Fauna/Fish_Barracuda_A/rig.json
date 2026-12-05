@@ -1,0 +1,66 @@
+{
+ "name": "Fish_Barracuda_A",
+ "skeletal_mesh": "SK_Fish_Barracuda_A",
+ "skeleton": "SK_Fish_Barracuda_A_Skeleton",
+ "mode": "subcarangiform",
+ "bones": [
+  "root",
+  "head",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "spine_04",
+  "spine_05",
+  "caudal",
+  "pec_l",
+  "pec_r",
+  "jaw"
+ ],
+ "material_slots": [
+  "Body",
+  "Fins"
+ ],
+ "fin_faces": 8982,
+ "length_cm": 129.1,
+ "body_cm": 110.5,
+ "pivots_cm": {
+  "spine_01": 38.0,
+  "spine_02": 21.2,
+  "spine_03": 4.4,
+  "spine_04": -12.4,
+  "spine_05": -29.2,
+  "caudal": -46.0
+ },
+ "neck_cm": 38.0,
+ "adult_scale_range": [
+  1.0,
+  1.25
+ ],
+ "anims": {
+  "Swim": {
+   "file": "A_Fish_Barracuda_A_Swim.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "= частота ударов хвоста, Гц: скорость / (0,7 × длина тела)"
+  },
+  "Idle": {
+   "file": "A_Fish_Barracuda_A_Idle.fbx",
+   "seconds": 2.4,
+   "loop": true,
+   "play_rate": "1 при скорости < 15 см/с"
+  },
+  "TurnL": {
+   "file": "A_Fish_Barracuda_A_TurnL.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  },
+  "TurnR": {
+   "file": "A_Fish_Barracuda_A_TurnR.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  }
+ },
+ "fps": 30
+}

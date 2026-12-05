@@ -14,6 +14,7 @@ class UImage;
 class UProgressBar;
 class USizeBox;
 class UTextBlock;
+class UTexture2D;
 
 UCLASS()
 class SALTHORIZON_API USHHUDWidget : public UUserWidget
@@ -25,6 +26,7 @@ public:
 	void SetCharacter(ASHCharacter* NewCharacter);
 
 protected:
+	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
@@ -153,6 +155,18 @@ protected:
 	void HandleBuildModeChanged(bool bBuildMode, FName Piece);
 
 private:
+	/** T64: lay out the modern HUD in C++ when the widget has no designer tree (native class). */
+	void BuildNativeTree();
+	/** Icon texture for an item (/Game/SaltHorizon/UI/Icons/T_Icon_<item>), or null when it has none yet. */
+	UTexture2D* FindItemIcon(FName Item);
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> SlotIcons;
+	UPROPERTY(Transient)
+	TMap<FName, TObjectPtr<UTexture2D>> IconCache;
+	TSet<FName> MissingIcons;
+	bool bNativeTree = false;
+
 	void BindCharacterEvents();
 	void UnbindCharacterEvents();
 	void RefreshFromCharacter();
