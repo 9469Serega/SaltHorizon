@@ -40,3 +40,11 @@
 | `/Game/SaltHorizon/Audio/Weather/SC_Rain_Loop` (`SFX_Rain_Loop`) | `SoundCue` (loop, 6 с) | Тропический ливень (`BP_StormFX.RainAudio`) |
 | `/Game/SaltHorizon/Audio/Weather/SC_Storm_Wind_Loop` (`SFX_Storm_Wind_Loop`) | `SoundCue` (loop, 7 с) | Штормовой ветер в кронах (`BP_StormFX.StormWindAudio`) |
 | `/Game/SaltHorizon/Audio/Weather/SC_Thunder` (`SFX_Thunder_01..02`) | `SoundCue` (2 варианта, random pitch) | Близкий треск и дальние раскаты грома после вспышки молнии |
+
+## Подводный мир и хищники U5 (T50)
+
+| Ассет | Тип | Применение |
+|---|---|---|
+| `/Game/SaltHorizon/Audio/Underwater/SC_Underwater_Ambience` (`SFX_Underwater_Ambience_Loop`) | `SoundCue` (loop, `SA_Underwater`) | Глухой подводный гул, пузырьки и треск рифовых креветок (размещён на внешнем свале `L_IslandSlice`) |
+| `/Game/SaltHorizon/Audio/Underwater/SC_Barracuda_Bite` (`SFX_Barracuda_Bite`) | `SoundCue` | Рывок в воде и щелчок челюстей барракуды на событии `On Bite` (`ASHBarracudaActor`) |
+| `/Game/SaltHorizon/Audio/Underwater/SC_Swim_Stroke` (`SFX_Swim_Stroke_01..03`) | `SoundCue` (3 варианта, random pitch) | Гребки брассом при плавании и нырянии (`A_FP_Swim`) |
