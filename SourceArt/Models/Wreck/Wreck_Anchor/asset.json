@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_Anchor",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    223.7,
+    212.5,
+    159.5
+  ],
+  "triangles": 24020,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_ShipwreckWood",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_Anchor_BC.png (sRGB)",
+    "N": "T_Wreck_Anchor_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_Anchor_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Адмиралтейский якорь шхуны (веретено 1,9 м), лежит как падают такие якоря: железный шток плашмя на грунте, рога вертикально, нижняя лапа на 5–10 см в песке (Z=0 — уровень грунта), верхняя поднята; рым, толстая корка ржавчины и известковых наростов. Коллизия — hull."
+}

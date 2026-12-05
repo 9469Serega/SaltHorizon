@@ -68,28 +68,29 @@ def island_height_m(x: float, y: float) -> float:
     dy = (wy + 16.0) / 128.0
     r = math.sqrt(dx * dx + dy * dy)
 
-    # Wide turquoise reef shelf (-1.8m) dropping off outside 185m to deep cobalt (-17.5m)
-    r_shelf = math.sqrt(wx * wx + wy * wy) / 200.0
-    shelf_depth = -1.75 - 15.0 * smoothstep(0.68, 1.12, r_shelf)
+    # Wide turquoise reef shelf (-1.65m) dropping off sharply outside reef to deep cobalt (-22.0m)
+    r_shelf = math.sqrt(wx * wx + wy * wy) / 195.0
+    shelf_depth = -1.65 - 20.35 * smoothstep(0.68, 1.08, r_shelf)
 
-    land_mask = 1.0 - smoothstep(0.32, 1.02, r)
-    beach = smoothstep(0.0, 0.35, land_mask) * 2.3
-    hill = (smoothstep(0.30, 0.92, land_mask) ** 1.45) * 12.2
-    detail = fbm(x * 0.024, y * 0.024, 4, 303) * 2.5 * smoothstep(0.15, 0.75, land_mask)
-    micro = fbm(x * 0.075, y * 0.075, 2, 404) * 0.35 * smoothstep(0.05, 0.4, land_mask)
+    # T55: Flat tropical sandy cay (Stranded Deep style, max ~3.5-3.9 m above sea level, NO mountains!)
+    land_mask = 1.0 - smoothstep(0.30, 1.02, r)
+    beach = smoothstep(0.0, 0.38, land_mask) * 1.35
+    hill = (smoothstep(0.32, 0.92, land_mask) ** 1.35) * 1.85
+    detail = fbm(x * 0.024, y * 0.024, 4, 303) * 0.45 * smoothstep(0.15, 0.75, land_mask)
+    micro = fbm(x * 0.075, y * 0.075, 2, 404) * 0.16 * smoothstep(0.05, 0.4, land_mask)
 
-    # Rocky headland bluff on North-East
+    # Low rocky point on North-East (no cliff/mountain!)
     hx = (x - 58.0) / 48.0
     hy = (y + 68.0) / 42.0
     hr = math.sqrt(hx * hx + hy * hy)
-    headland = (1.0 - smoothstep(0.15, 1.0, hr)) ** 1.3 * 9.2
-    headland_crag = fbm(x * 0.045, y * 0.045, 3, 505) * 2.2 * (1.0 - smoothstep(0.2, 0.9, hr))
+    headland = (1.0 - smoothstep(0.15, 1.0, hr)) ** 1.3 * 1.65
+    headland_crag = fbm(x * 0.045, y * 0.045, 3, 505) * 0.40 * (1.0 - smoothstep(0.2, 0.9, hr))
 
     # Southern sandy spit framing the sheltered crescent lagoon
     sx = (x + 12.0) / 62.0
     sy = (y - 96.0) / 34.0
     sr = math.sqrt(sx * sx + sy * sy)
-    spit = (1.0 - smoothstep(0.1, 1.0, sr)) * 3.0
+    spit = (1.0 - smoothstep(0.1, 1.0, sr)) * 1.15
 
     # Sheltered crescent turquoise lagoon opening SE (+X=68, +Y=52)
     lx = (x - 68.0) / 78.0
@@ -98,9 +99,13 @@ def island_height_m(x: float, y: float) -> float:
     lagoon_carve = (1.0 - smoothstep(0.18, 1.0, lr))
 
     raw_land = beach + hill + detail + micro + headland + headland_crag + spit
-    h = shelf_depth * (1.0 - smoothstep(0.0, 0.25, land_mask + headland * 0.05 + spit * 0.08)) + raw_land
+    h = shelf_depth * (1.0 - smoothstep(0.0, 0.28, land_mask + headland * 0.12 + spit * 0.15)) + raw_land
 
-    lagoon_floor = -2.15 + fbm(x * 0.035, y * 0.035, 3, 606) * 0.45
+    # Soft ceiling so peak elevation never exceeds ~3.8 m above water
+    if h > 3.2:
+        h = 3.2 + (h - 3.2) * 0.35
+
+    lagoon_floor = -2.10 + fbm(x * 0.035, y * 0.035, 3, 606) * 0.40
     if lagoon_carve > 0.0:
         target = min(h, lagoon_floor)
         h = h * (1.0 - lagoon_carve * 0.92) + target * (lagoon_carve * 0.92)
@@ -115,7 +120,7 @@ def island_height_m(x: float, y: float) -> float:
     edge_r = max(abs(x), abs(y)) / 230.0
     if edge_r > 0.86:
         t = smoothstep(0.86, 1.0, edge_r)
-        h = h * (1.0 - t) + (-17.5) * t
+        h = h * (1.0 - t) + (-22.0) * t
 
     return h
 

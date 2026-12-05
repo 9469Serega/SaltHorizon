@@ -158,12 +158,10 @@ void ASHCharacter::DoMove(float Right, float Forward)
 
 void ASHCharacter::DoJumpStart()
 {
-	const USHCharacterMovementComponent* Move = GetSHMovement();
+	// In water Space swims up; the jump press itself (bPressedJump, sent with the saved moves)
+	// lets USHCharacterMovementComponent climb out onto a raft or rock in front.
 	bSwimUpHeld = true;
-	if (!Move || !Move->IsSwimmingInWater())
-	{
-		Super::DoJumpStart();
-	}
+	Super::DoJumpStart();
 }
 
 void ASHCharacter::DoJumpEnd()

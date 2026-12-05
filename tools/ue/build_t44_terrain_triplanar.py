@@ -226,11 +226,12 @@ def upgrade_material():
     mel.connect_material_expressions(wz, "", z_org, "A")
     mel.connect_material_expressions(z_jit_s, "", z_org, "B")
 
+    # T55 flat tropical cay: wide white coral sand ring (0..135 cm), lush green jungle core above 135..235 cm!
     j_sub = expr(m, unreal.MaterialExpressionSubtract, -100, 320)
-    j_sub.set_editor_property("const_b", 255.0)
+    j_sub.set_editor_property("const_b", 135.0)
     mel.connect_material_expressions(z_org, "", j_sub, "A")
     j_div = expr(m, unreal.MaterialExpressionDivide, 40, 320)
-    j_div.set_editor_property("const_b", 215.0)
+    j_div.set_editor_property("const_b", 105.0)
     mel.connect_material_expressions(j_sub, "", j_div, "A")
     m_jng = expr(m, unreal.MaterialExpressionClamp, 180, 320)
     mel.connect_material_expressions(j_div, "", m_jng, "")

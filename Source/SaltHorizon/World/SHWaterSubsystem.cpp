@@ -1,14 +1,71 @@
 #include "World/SHWaterSubsystem.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "WaterBodyActor.h"
+#include "WaterBodyComponent.h"
+#include "WaterBodyTypes.h"
+
+UWaterBodyComponent* USHWaterSubsystem::FindOcean() const
+{
+	if (UWaterBodyComponent* Ocean = CachedOcean.Get())
+	{
+		return Ocean;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+	const double Now = World->GetRealTimeSeconds();
+	if (Now < NextOceanSearchTime)
+	{
+		return nullptr;
+	}
+	NextOceanSearchTime = Now + 1.0;
+	for (TActorIterator<AWaterBody> It(World); It; ++It)
+	{
+		UWaterBodyComponent* Body = It->GetWaterBodyComponent();
+		if (Body && Body->GetWaterBodyType() == EWaterBodyType::Ocean)
+		{
+			CachedOcean = Body;
+			return Body;
+		}
+	}
+	return nullptr;
+}
+
+bool USHWaterSubsystem::HasPluginOcean() const
+{
+	return FindOcean() != nullptr;
+}
+
+bool USHWaterSubsystem::HasSea() const
+{
+	return bHasSea || HasPluginOcean();
+}
 
 float USHWaterSubsystem::GetWaterSurfaceZ(const FVector& Location) const
 {
+	if (const UWaterBodyComponent* Ocean = FindOcean())
+	{
+		return static_cast<float>(Ocean->GetComponentLocation().Z);
+	}
 	return bHasSea ? SeaLevelZ : NoWaterZ;
 }
 
 float USHWaterSubsystem::GetWaveSurfaceZ(const FVector& Location) const
 {
+	if (const UWaterBodyComponent* Ocean = FindOcean())
+	{
+		FVector SurfaceLocation = Location;
+		FVector SurfaceNormal = FVector::UpVector;
+		FVector WaterVelocity = FVector::ZeroVector;
+		float WaterDepth = 0.f;
+		Ocean->GetWaterSurfaceInfoAtLocation(Location, SurfaceLocation, SurfaceNormal, WaterVelocity, WaterDepth, false);
+		const float Z = static_cast<float>(SurfaceLocation.Z);
+		return FMath::IsFinite(Z) ? Z : static_cast<float>(Ocean->GetComponentLocation().Z);
+	}
 	if (!bHasSea)
 	{
 		return NoWaterZ;

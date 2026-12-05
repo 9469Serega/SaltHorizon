@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_HullStern",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    699.8,
+    480.0,
+    286.5
+  ],
+  "triangles": 293806,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_ShipwreckWood",
+  "texture_size": 4096,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_HullStern_BC.png (sRGB)",
+    "N": "T_Wreck_HullStern_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_HullStern_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Общая система координат шхуны: X — к носу, Z — вверх, начало — низ киля на миделе. SM_Wreck_HullBow и SM_Wreck_HullStern, поставленные в одну точку с одинаковым поворотом, складываются в цельный корпус ~17 м с проломом посередине; их можно развести на 1–3 м и наклонить (крен 15–25°), нижние 0,3–0,6 м утопить в грунт. Внутри — песок, осевший в трюме. Коллизии UCX нет: включить «Use Complex Collision As Simple» (сквозь пробоины и между шпангоутами можно проплыть). Один слот M_ShipwreckWood, Nanite, текстуры 4096. Кормовая половина: ахтерштевень, остатки транца, обшивка уцелела только снизу — сверху голые обломанные шпангоуты."
+}
