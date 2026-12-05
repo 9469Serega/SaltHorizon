@@ -18,6 +18,10 @@ class USHBuildComponent;
 class ASHHookActor;
 class UStaticMeshComponent;
 class UInputAction;
+class UAnimMontage;
+class UAnimSequence;
+class USoundBase;
+class UAudioComponent;
 struct FInputActionValue;
 
 UCLASS()
@@ -105,6 +109,57 @@ public:
 	float MinSprintEnergy = 5.f;
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Landed(const FHitResult& Hit) override;
+
+	// ------------------------------------------------ first person feel (T62 animation, T63 sound)
+	/** Arm swing for knife/spear/hook (AM_FP_Strike). Played on the first person arms of every swing. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Animation")
+	TObjectPtr<UAnimMontage> StrikeMontage;
+
+	/** Breaststroke (AM_FP_Swim), played on every OnSwimStroke while swimming. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Animation")
+	TObjectPtr<UAnimMontage> SwimStrokeMontage;
+
+	/** First person arms: the FP anim blueprint has no montage slot, so strike/swim play as single-node animations. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Animation")
+	TObjectPtr<UAnimSequence> StrikeAnimFP;
+
+	/** Looped on the first person arms while swimming; play rate follows swim speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Animation")
+	TObjectPtr<UAnimSequence> SwimAnimFP;
+
+	/** View bob while walking (cm); sprint multiplies it. 0 disables. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Animation")
+	float WalkBobCm = 0.9f;
+
+	/** Arms trail the view when looking around (degrees at full mouse speed). 0 disables. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Animation")
+	float LookSwayDeg = 1.4f;
+
+	/** Distance (cm) between two footsteps at walking speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Audio")
+	float StepLengthCm = 165.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> FootstepSound;
+
+	/** Steps in shallow water (feet wet). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> FootstepWaterSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> SwimStrokeSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> ToolSwingSound;
+
+	/** Jumping/falling into the water, climbing out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> WaterSplashSound;
+
+	/** 2D loop for the local player while the head is under water. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> UnderwaterAmbienceSound;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
@@ -219,4 +274,32 @@ private:
 	float HookChargeStart = -1.f;
 	bool bSwimUpHeld = false;
 	bool bSwimDownHeld = false;
+
+	// first person feel
+	UFUNCTION()
+	void HandleSwimStroke();
+	UFUNCTION()
+	void HandleSwimmingChanged(bool bSwimming);
+	UFUNCTION()
+	void HandleHeadUnderwaterChanged(bool bUnderwater);
+	void UpdateFootsteps(float DeltaSeconds);
+	void UpdateViewFeel(float DeltaSeconds);
+	void PlayArmsMontage(UAnimMontage* Montage, bool bOnlyIfIdle);
+	void PlayFPOneShot(UAnimSequence* Anim);
+	void UpdateFPArmsMode();
+	void RestoreFPAnimBlueprint();
+
+	FTimerHandle FPOneShotTimer;
+	bool bFPOneShot = false;
+	bool bFPSwimLoop = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> UnderwaterAudio;
+
+	float StepAccumCm = 0.f;
+	float BobPhase = 0.f;
+	float BobBlend = 0.f;
+	float LandDipCm = 0.f;
+	FRotator LastControlRot = FRotator::ZeroRotator;
+	FVector2D SwayDeg = FVector2D::ZeroVector;
 };

@@ -18,6 +18,14 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DamageEvents.h"
 #include "CollisionQueryParams.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
 
 ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USHCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -41,6 +49,28 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	HeldItemTP->SetCollisionProfileName(FName("NoCollision"));
 	HeldItemTP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	HeldItemTP->SetOwnerNoSee(true);
+
+	// Default animation/sound assets (T51 montages, T27/T50 cues); the Blueprint may override them.
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> StrikeFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Strike.AM_FP_Strike"));
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> SwimFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Swim.AM_FP_Swim"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StepFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Sand.SC_Step_Sand"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StepWaterFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Water.SC_Step_Water"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> StrokeFinder(TEXT("/Game/SaltHorizon/Audio/Underwater/SC_Swim_Stroke.SC_Swim_Stroke"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SwingFinder(TEXT("/Game/SaltHorizon/Audio/SC_Tool_Swing.SC_Tool_Swing"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SplashFinder(TEXT("/Game/SaltHorizon/Audio/SC_Water_Splash.SC_Water_Splash"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> UnderwaterFinder(TEXT("/Game/SaltHorizon/Audio/Underwater/SC_Underwater_Ambience.SC_Underwater_Ambience"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> StrikeSeqFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/A_FP_Strike.A_FP_Strike"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwimSeqFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/A_FP_Swim.A_FP_Swim"));
+	StrikeAnimFP = StrikeSeqFinder.Object;
+	SwimAnimFP = SwimSeqFinder.Object;
+	StrikeMontage = StrikeFinder.Object;
+	SwimStrokeMontage = SwimFinder.Object;
+	FootstepSound = StepFinder.Object;
+	FootstepWaterSound = StepWaterFinder.Object;
+	SwimStrokeSound = StrokeFinder.Object;
+	ToolSwingSound = SwingFinder.Object;
+	WaterSplashSound = SplashFinder.Object;
+	UnderwaterAmbienceSound = UnderwaterFinder.Object;
 }
 
 void ASHCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -70,6 +100,13 @@ void ASHCharacter::BeginPlay()
 		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
 		HandleHeldItemChanged(Inventory->GetHeldItem());
 	}
+	if (USHCharacterMovementComponent* Move = GetSHMovement())
+	{
+		Move->OnSwimStroke.AddDynamic(this, &ASHCharacter::HandleSwimStroke);
+		Move->OnSwimmingChanged.AddDynamic(this, &ASHCharacter::HandleSwimmingChanged);
+		Move->OnHeadUnderwaterChanged.AddDynamic(this, &ASHCharacter::HandleHeadUnderwaterChanged);
+	}
+	LastControlRot = GetControlRotation();
 }
 
 void ASHCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -201,10 +238,13 @@ void ASHCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	UpdateFootsteps(DeltaSeconds);
 	if (!IsLocallyControlled())
 	{
 		return;
 	}
+	UpdateViewFeel(DeltaSeconds);
+	UpdateFPArmsMode();
 	USHCharacterMovementComponent* Move = GetSHMovement();
 	if (!Move)
 	{
@@ -404,7 +444,220 @@ void ASHCharacter::ServerUseTool_Implementation()
 
 void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation)
 {
+	PlayArmsMontage(StrikeMontage, false);
+	PlayFPOneShot(StrikeAnimFP);
+	if (ToolSwingSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ToolSwingSound, GetPawnViewLocation());
+	}
 	BP_OnToolSwing(Item, bHit, HitLocation);
+}
+
+// ---------------------------------------------------------------- first person feel (T62/T63)
+
+void ASHCharacter::PlayArmsMontage(UAnimMontage* Montage, bool bOnlyIfIdle)
+{
+	if (!Montage)
+	{
+		return;
+	}
+	// Third person body (ABP_Unarmed has DefaultSlot).
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (Anim && !(bOnlyIfIdle && Anim->Montage_IsPlaying(nullptr)))
+	{
+		Anim->Montage_Play(Montage, 1.f);
+	}
+}
+
+void ASHCharacter::PlayFPOneShot(UAnimSequence* AnimSeq)
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	if (!AnimSeq || !FP || !IsLocallyControlled())
+	{
+		return;
+	}
+	bFPOneShot = true;
+	bFPSwimLoop = false;
+	FP->PlayAnimation(AnimSeq, false);
+	GetWorldTimerManager().SetTimer(FPOneShotTimer, this, &ASHCharacter::RestoreFPAnimBlueprint, FMath::Max(AnimSeq->GetPlayLength() - 0.05f, 0.1f), false);
+}
+
+void ASHCharacter::RestoreFPAnimBlueprint()
+{
+	bFPOneShot = false;
+	bFPSwimLoop = false;
+	if (USkeletalMeshComponent* FP = GetFirstPersonMesh())
+	{
+		FP->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	}
+	UpdateFPArmsMode();
+}
+
+void ASHCharacter::UpdateFPArmsMode()
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (!FP || !Move || bFPOneShot || !SwimAnimFP)
+	{
+		return;
+	}
+	const bool bSwim = Move->IsSwimmingInWater();
+	if (bSwim && !bFPSwimLoop)
+	{
+		bFPSwimLoop = true;
+		FP->PlayAnimation(SwimAnimFP, true);
+	}
+	else if (!bSwim && bFPSwimLoop)
+	{
+		bFPSwimLoop = false;
+		FP->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	}
+	if (bFPSwimLoop)
+	{
+		// Slow treading when floating, full strokes when swimming at speed.
+		const float Rel = GetVelocity().Size() / FMath::Max(Move->MaxSwimSpeed, 1.f);
+		FP->SetPlayRate(FMath::Lerp(0.35f, 1.15f, FMath::Clamp(Rel, 0.f, 1.f)));
+	}
+}
+
+void ASHCharacter::HandleSwimStroke()
+{
+	PlayArmsMontage(SwimStrokeMontage, true);
+	if (SwimStrokeSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SwimStrokeSound, GetActorLocation(), 0.8f);
+	}
+}
+
+void ASHCharacter::HandleSwimmingChanged(bool bSwimming)
+{
+	if (WaterSplashSound && GetWorld() && GetWorld()->GetTimeSeconds() > 2.f)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, WaterSplashSound, GetActorLocation(), bSwimming ? 1.f : 0.6f);
+	}
+	if (!bSwimming && SwimStrokeMontage)
+	{
+		for (USkeletalMeshComponent* SkelMesh : { GetFirstPersonMesh(), GetMesh() })
+		{
+			if (UAnimInstance* Anim = SkelMesh ? SkelMesh->GetAnimInstance() : nullptr)
+			{
+				Anim->Montage_Stop(0.2f, SwimStrokeMontage);
+			}
+		}
+	}
+	StepAccumCm = 0.f;
+}
+
+void ASHCharacter::HandleHeadUnderwaterChanged(bool bUnderwater)
+{
+	if (!IsLocallyControlled() || !UnderwaterAmbienceSound)
+	{
+		return;
+	}
+	if (bUnderwater)
+	{
+		if (!UnderwaterAudio)
+		{
+			UnderwaterAudio = UGameplayStatics::SpawnSound2D(this, UnderwaterAmbienceSound, 1.f, 1.f, 0.f, nullptr, false, false);
+		}
+		if (UnderwaterAudio)
+		{
+			UnderwaterAudio->FadeIn(0.35f, 1.f);
+		}
+	}
+	else if (UnderwaterAudio)
+	{
+		UnderwaterAudio->FadeOut(0.5f, 0.f);
+	}
+}
+
+void ASHCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+	const float FallSpeed = FMath::Abs(GetVelocity().Z);
+	LandDipCm = FMath::Clamp(FallSpeed / 120.f, 0.f, 6.f);
+	if (FootstepSound && FallSpeed > 250.f)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, FootstepSound, Hit.ImpactPoint, 1.2f, 0.9f);
+	}
+}
+
+void ASHCharacter::UpdateFootsteps(float DeltaSeconds)
+{
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (!Move || !Move->IsMovingOnGround() || (Survival && Survival->IsDead()))
+	{
+		StepAccumCm = 0.f;
+		return;
+	}
+	const float Speed = GetVelocity().Size2D();
+	if (Speed < 60.f)
+	{
+		StepAccumCm = FMath::Min(StepAccumCm, StepLengthCm * 0.5f);
+		return;
+	}
+	// Running strides are longer, but come faster.
+	const float Stride = StepLengthCm * (Speed > 450.f ? 1.25f : 1.f);
+	StepAccumCm += Speed * DeltaSeconds;
+	if (StepAccumCm < Stride)
+	{
+		return;
+	}
+	StepAccumCm -= Stride;
+	const bool bWet = Move->GetImmersionDepth() > 6.f;
+	USoundBase* Sound = bWet && FootstepWaterSound ? FootstepWaterSound.Get() : FootstepSound.Get();
+	if (Sound)
+	{
+		const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const float Volume = FMath::GetMappedRangeValueClamped(FVector2D(100.f, 600.f), FVector2D(0.45f, 0.95f), Speed);
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Feet, Volume);
+	}
+}
+
+void ASHCharacter::UpdateViewFeel(float DeltaSeconds)
+{
+	UCameraComponent* Cam = GetFirstPersonCameraComponent();
+	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (!Cam || !Move || DeltaSeconds <= 0.f)
+	{
+		return;
+	}
+	const float Time = GetWorld()->GetTimeSeconds();
+
+	// Arms trail the look direction: the view leads a little, the arms (attached to the body) follow.
+	const FRotator Control = GetControlRotation();
+	const FRotator Delta = (Control - LastControlRot).GetNormalized();
+	LastControlRot = Control;
+	const FVector2D Rate(Delta.Yaw / DeltaSeconds, Delta.Pitch / DeltaSeconds);
+	const FVector2D Target(FMath::Clamp(Rate.X / 360.f, -1.f, 1.f) * LookSwayDeg, FMath::Clamp(Rate.Y / 360.f, -1.f, 1.f) * LookSwayDeg * 0.6f);
+	SwayDeg = FMath::Vector2DInterpTo(SwayDeg, Target, DeltaSeconds, 7.f);
+
+	// Walk bob (two dips per stride), stronger when sprinting; gentle float while swimming.
+	const float Speed = GetVelocity().Size2D();
+	const bool bWalking = Move->IsMovingOnGround() && Speed > 60.f;
+	BobBlend = FMath::FInterpTo(BobBlend, bWalking ? 1.f : 0.f, DeltaSeconds, 6.f);
+	if (bWalking)
+	{
+		BobPhase += Speed * DeltaSeconds / FMath::Max(StepLengthCm, 1.f) * PI;
+	}
+	const float Sprint = Speed > 450.f ? 1.7f : 1.f;
+	float Z = (FMath::Cos(2.f * BobPhase) - 1.f) * 0.5f * WalkBobCm * Sprint * BobBlend;
+	float Y = FMath::Sin(BobPhase) * WalkBobCm * 0.55f * Sprint * BobBlend;
+	float Roll = FMath::Sin(BobPhase) * 0.25f * Sprint * BobBlend;
+	if (Move->IsSwimmingInWater() && !Move->IsHeadUnderwater())
+	{
+		Z += FMath::Sin(Time * 1.7f) * 1.6f;
+		Roll += FMath::Sin(Time * 0.9f) * 0.7f;
+	}
+	else
+	{
+		Z += FMath::Sin(Time * 1.6f) * 0.15f; // breathing
+	}
+	LandDipCm = FMath::FInterpTo(LandDipCm, 0.f, DeltaSeconds, 7.f);
+	Z -= LandDipCm;
+
+	Cam->ClearAdditiveOffset();
+	Cam->AddAdditiveOffset(FTransform(FRotator(SwayDeg.Y, SwayDeg.X, Roll), FVector(0.f, Y, Z)), 0.f);
 }
 
 void ASHCharacter::DropStarted()
