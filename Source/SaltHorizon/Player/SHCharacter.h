@@ -271,6 +271,21 @@ protected:
 
 	void SetupBodyVisual();
 
+	/** First person arms and shirt sleeves cut from the MetaHuman; they follow the (hidden) SK_FPArms pose. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USkeletalMeshComponent> FPArmsVisual;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USkeletalMeshComponent> FPSleevesVisual;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Appearance")
+	TSoftObjectPtr<USkeletalMesh> FPArmsVisualMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Appearance")
+	TSoftObjectPtr<USkeletalMesh> FPSleevesVisualMesh;
+
+	void SetupFPArmsVisual();
+
 public:
 	/** Test/shots: look at this character from an outside camera at Eye (aimed at Target), with the body drawn for
 	 *  its owner too and the first person arms hidden. bOn=false returns to the normal first person view. */

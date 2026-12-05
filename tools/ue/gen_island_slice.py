@@ -68,9 +68,11 @@ def island_height_m(x: float, y: float) -> float:
     dy = (wy + 16.0) / 128.0
     r = math.sqrt(dx * dx + dy * dy)
 
-    # Wide turquoise reef shelf (-1.65m) dropping off sharply outside reef to deep cobalt (-22.0m)
-    r_shelf = math.sqrt(wx * wx + wy * wy) / 195.0
-    shelf_depth = -1.65 - 20.35 * smoothstep(0.68, 1.08, r_shelf)
+    # Gentle seabed (Serhii 2026-12-05: "не такой резкий спуск под водой"): shallow turquoise water near the beach,
+    # then the bottom eases down with distance from the island (no 35 deg wall at the reef edge)
+    r_isl = math.sqrt(((wx + 22.0) / 138.0) ** 2 + ((wy + 16.0) / 128.0) ** 2)
+    t_shelf = min(1.0, max(0.0, (r_isl - 0.92) / 0.80))
+    shelf_depth = -1.65 - 20.35 * (t_shelf ** 1.5)
 
     # T55: Flat tropical sandy cay (Stranded Deep style, max ~3.5-3.9 m above sea level, NO mountains!)
     land_mask = 1.0 - smoothstep(0.30, 1.02, r)
@@ -118,8 +120,8 @@ def island_height_m(x: float, y: float) -> float:
         h += reef_band * reef_noise * 1.25
 
     edge_r = max(abs(x), abs(y)) / 230.0
-    if edge_r > 0.86:
-        t = smoothstep(0.86, 1.0, edge_r)
+    if edge_r > 0.55:
+        t = smoothstep(0.55, 1.0, edge_r) ** 1.5
         h = h * (1.0 - t) + (-22.0) * t
 
     return h

@@ -128,6 +128,19 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 
 	BodyVisual = CreateDefaultSubobject<UChildActorComponent>(TEXT("Body Visual"));
 	BodyVisual->SetupAttachment(GetMesh());
+	for (TObjectPtr<USkeletalMeshComponent>* Slot : { &FPArmsVisual, &FPSleevesVisual })
+	{
+		USkeletalMeshComponent* V = CreateDefaultSubobject<USkeletalMeshComponent>(Slot == &FPArmsVisual ? TEXT("FP Arms Visual") : TEXT("FP Sleeves Visual"));
+		V->SetupAttachment(GetFirstPersonMesh());
+		V->SetOnlyOwnerSee(true);
+		V->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::FirstPerson);
+		V->SetCollisionProfileName(FName("NoCollision"));
+		V->SetCastShadow(false);
+		*Slot = V;
+	}
+	// MetaHuman forearms (SK_MH_FPArms) are off until their posed skinning is fixed: SK_FPArms stays visible.
+	// FPArmsVisualMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/FP/SK_MH_FPArms.SK_MH_FPArms")));
+	// FPSleevesVisualMesh: empty, the survivor wears short sleeves (set it for a long-sleeved outfit)
 	BodyVisualClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/Survivor/Survivor/BP_Survivor.BP_Survivor_C")));
 
 	// Default animation/sound assets (T51 montages, T27/T50 cues); the Blueprint may override them.
@@ -210,6 +223,7 @@ void ASHCharacter::BeginPlay()
 	HeldItemFP->AttachToComponent(GetFirstPersonMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FirstPersonHandSocket);
 	HeldItemTP->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, ThirdPersonHandSocket);
 	SetupBodyVisual();
+	SetupFPArmsVisual();
 	if (Inventory)
 	{
 		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
@@ -1137,6 +1151,8 @@ void ASHCharacter::SetupBodyVisual()
 	{
 		return;
 	}
+	// child actors get no owner by default; OwnerNoSee needs the pawn in the owner chain
+	Visual->SetOwner(this);
 	// The mannequin keeps animating (anim BP, montages, sockets for held items) but is no longer drawn.
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Driver->SetRenderInMainPass(false);
@@ -1174,9 +1190,16 @@ void ASHCharacter::DebugOutsideView(bool bOn, FVector Eye, FVector Target)
 			P->SetOwnerNoSee(!bOn);
 		}
 	}
-	if (USkeletalMeshComponent* FP = GetFirstPersonMesh())
+	for (USkeletalMeshComponent* V : { FPArmsVisual.Get(), FPSleevesVisual.Get() })
 	{
-		FP->SetVisibility(!bOn, true);
+		if (V)
+		{
+			V->SetVisibility(!bOn);
+		}
+	}
+	if (HeldItemFP)
+	{
+		HeldItemFP->SetVisibility(!bOn);
 	}
 	if (!bOn)
 	{
@@ -1189,4 +1212,27 @@ void ASHCharacter::DebugOutsideView(bool bOn, FVector Eye, FVector Target)
 	}
 	DebugCamera->SetActorLocationAndRotation(Eye, (Target - Eye).Rotation());
 	PC->SetViewTarget(DebugCamera);
+}
+
+void ASHCharacter::SetupFPArmsVisual()
+{
+	// SK_MH_FPArms (the survivor's forearms and hands cut from the MetaHuman body, on the mannequin skeleton) follows
+	// SK_FPArms by leader pose. SK_FPArms keeps animating (clips, camera on its head bone, HandGrip_R socket) but
+	// is no longer drawn.
+	USkeletalMeshComponent* Driver = GetFirstPersonMesh();
+	USkeletalMesh* Arms = FPArmsVisualMesh.IsNull() ? nullptr : FPArmsVisualMesh.LoadSynchronous();
+	if (!Driver || !Arms || !FPArmsVisual)
+	{
+		return;
+	}
+	FPArmsVisual->SetSkeletalMeshAsset(Arms);
+	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	// followers draw nothing while the leader is invisible, so keep it visible but out of every pass
+	Driver->SetRenderInMainPass(false);
+	Driver->SetRenderInDepthPass(false);
+	Driver->SetCastShadow(false);
+	FPArmsVisual->SetWorldTransform(Driver->GetComponentTransform());
+	FPArmsVisual->SetLeaderPoseComponent(Driver, true);
+	// the follower uses the leader's bounds, which sit below the camera: without slack the hands get culled
+	FPArmsVisual->SetBoundsScale(4.f);
 }
