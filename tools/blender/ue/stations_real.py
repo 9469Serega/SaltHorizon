@@ -491,12 +491,14 @@ def board(acc, p0, p1, up, w, t, seed, colfn=None, edge=0.004, chop=(0.0, 0.0)):
 
 
 def finish(acc, name, notes, tex, out, collision="hull", ao=0.25, piece=None, size_cm=None, prefix="Station",
-           cat="Stations"):
+           cat="Stations", fit_xy=True):
     if size_cm is not None:
         # squeeze the few pieces that overhang their build cell by a few cm (non-uniform, at most ~10 %)
         Vall = np.concatenate(acc.v)
         ext = np.maximum(np.abs(Vall.min(0)), np.abs(Vall.max(0)))[:2] * 200
         k = np.minimum(1.0, (np.asarray(size_cm[:2], float) - 0.6) / ext)
+        if not fit_xy:  # sails: the cloth is meant to be wider than the mast's build cell, fit the height only
+            k = np.ones(2)
         ktop = min(1.0, (size_cm[2] - 0.6) / (Vall[:, 2].max() * 100))
         if k.min() < 1.0 or ktop < 1.0:
             print(f"[{name}] fit to SizeCm: scale x {k[0]:.3f} y {k[1]:.3f} z {ktop:.3f}")
@@ -511,7 +513,7 @@ def finish(acc, name, notes, tex, out, collision="hull", ao=0.25, piece=None, si
           f"Z {mn[2]*100:.1f}..{mx[2]*100:.1f}")
     if size_cm is not None:
         ext = np.maximum(np.abs(mn), np.abs(mx))[:2] * 200
-        if ext[0] > size_cm[0] + 1 or ext[1] > size_cm[1] + 1 or mx[2] * 100 > size_cm[2] + 1:
+        if (fit_xy and (ext[0] > size_cm[0] + 1 or ext[1] > size_cm[1] + 1)) or mx[2] * 100 > size_cm[2] + 1:
             print(f"[{name}] WARNING: exceeds SizeCm {size_cm}: half-extents x2 {ext}, top {mx[2]*100:.1f}")
     note = notes + (f" Деталь строительства `{piece}`: начало — центр низа на уровне пола (Z=0), X — вперёд; "
                     f"помещается в SizeCm {size_cm[0]:.0f}×{size_cm[1]:.0f}×{size_cm[2]:.0f}." if piece else "")
@@ -2670,7 +2672,8 @@ def build_sail(out, tex, big=False):
                   "прямой парус из старой залатанной парусины (швы полотнищ, заплаты, ликтрос, риф-сезни) на рее и "
                   "гике, пузом вперёд (+X); фал к топу мачты, шкоты к палубным планкам. Парус поперёк, по Y "
                   f"(ширина {wb:.1f} м) — шире коллизии, это нормально. Высота мачты {H:.2f} м.",
-                  tex, out, collision="none", ao=0.3, piece=name, size_cm=(80, 80, 750 if big else 500))
+                  tex, out, collision="none", ao=0.3, piece=name, size_cm=(80, 80, 750 if big else 500),
+                  fit_xy=False)
 
 
 def build_canopy(out, tex):
@@ -3002,16 +3005,31 @@ def hull_shell(acc, hw, zb, x0, x1, seed, nst=5, flare=0.06, transom=False):
     sheet(acc, P, 0.004, seed + 63, tar_col)
     # deck boards along X clipped to the plan
     rng = np.random.default_rng(seed + 70)
-    y0, k = -1.0, 0
-    while y0 < 0.99:
-        w = min(rng.uniform(0.17, 0.23), 1.0 - y0)
+    hmax = float(H.max())
+    y0, k = -hmax, 0  # start at the hull side, or the outermost board overhangs and is dropped (a 20 cm gap)
+    while y0 < hmax - 0.01:
+        w = min(rng.uniform(0.17, 0.23), hmax - y0)
         if w < 0.05:
             break
         yc = y0 + w / 2
         inside = xs[H > abs(yc) + w / 2 - 0.005]
-        if len(inside) > 2 and inside[-1] - inside[0] > 0.1:
-            board(acc, (inside[0] + 0.004, yc, -0.035), (inside[-1] - 0.004, yc, -0.035), (0, 0, 1), w - 0.008, 0.035,
-                  seed + 80 + k)
+        if np.all(H[H > 0.02] > abs(yc) + w / 2 - 0.005):  # fits along the whole length
+            if len(inside) > 2 and inside[-1] - inside[0] > 0.1:
+                board(acc, (inside[0] + 0.004, yc, -0.035), (inside[-1] - 0.004, yc, -0.035), (0, 0, 1), w - 0.008,
+                      0.035, seed + 80 + k)
+        else:
+            # the plan narrows under this board (bow / stern): cut it to the curve of the hull side
+            ya, yb = y0 + 0.004, y0 + w - 0.004
+            yin = min(abs(ya), abs(yb)) if ya * yb > 0 else 0.0
+            m = H > yin + 0.03
+            if m.sum() > 2:
+                xm, Hm = xs[m], H[m] - 0.006
+                lo = np.maximum(ya, -Hm)
+                hi = np.minimum(yb, Hm)
+                vv = np.linspace(0, 1, 6)
+                Y = lo[:, None] + (hi - lo)[:, None] * vv[None]
+                P = np.stack([np.repeat(xm[:, None], 6, 1), Y, np.full_like(Y, -0.0175)], -1)
+                sheet(acc, P, 0.035, seed + 80 + k, wood_col(silver=0.25))
         y0 += w
         k += 1
     wet_below(acc, start)
@@ -3033,9 +3051,13 @@ def build_hull_bow(out, tex):
     zb = lambda x: -0.58 + 0.40 * ((x + 1) / 2) ** 2.6
     hull_shell(acc, hw, zb, -0.995, 0.985, 12200)
     # stem post following the bow
-    zs = np.linspace(0.06, -0.55, 30)
-    xs_ = 0.985 - 0.25 * ((0.06 - zs) / 0.61) ** 2.2
-    C = np.stack([xs_ + 0.03, np.zeros_like(zs), zs], -1)
+    # stem post: up the bow, then along under the keel (stays above the bottom line, no hook below)
+    zbow = float(zb(np.array([0.97]))[0])
+    t = np.linspace(0, 1, 14)
+    up_ = np.stack([1.012 - 0.03 * t ** 2, np.zeros_like(t), 0.06 + (zbow - 0.02 - 0.06) * t], -1)
+    xk = np.linspace(0.95, 0.45, 16)
+    keel = np.stack([xk, np.zeros_like(xk), zb(xk) - 0.022], -1)
+    C = np.vstack([up_, keel])
     start = len(acc.v)
     sweep(acc, C, 0.05, 12230, wood_col((0.44, 0.35, 0.25)), K=20, rfn=lambda S, PHI, P0: -0.02 * np.abs(np.sin(PHI)) ** 2)
     wet_below(acc, start)
