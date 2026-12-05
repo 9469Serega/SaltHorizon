@@ -26,6 +26,77 @@
 #include "Animation/AnimSequence.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Inventory/SHCraftingComponent.h"
+#include "Building/SHRaft.h"
+#include "Building/SHBuildable.h"
+#include "Engine/StaticMesh.h"
+
+namespace
+{
+	// What a footstep or a tool hit touched (T63).
+	enum ESHSurface : uint8 { Surf_None = 0, Surf_Sand, Surf_Grass, Surf_Wood, Surf_Rock, Surf_Leaves };
+
+	uint8 ClassifySurface(const FHitResult& Hit, float GrassMinZ)
+	{
+		const AActor* A = Hit.GetActor();
+		if (!A)
+		{
+			return Surf_None;
+		}
+		if (A->IsA<ASHRaft>() || A->IsA<ASHBuildable>())
+		{
+			return Surf_Wood;
+		}
+		FString Name;
+		if (const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(Hit.GetComponent()))
+		{
+			if (const UStaticMesh* Mesh = SMC->GetStaticMesh())
+			{
+				Name = Mesh->GetName();
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Rock"), TEXT("Stone"), TEXT("Boulder"), TEXT("Coral"), TEXT("Cliff") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Rock;
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Palm"), TEXT("Wood"), TEXT("Log"), TEXT("Plank"), TEXT("Raft"), TEXT("Wreck"), TEXT("Hull"), TEXT("Crate"), TEXT("Barrel"), TEXT("Trunk") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Wood;
+			}
+		}
+		for (const TCHAR* Key : { TEXT("Bush"), TEXT("Banana"), TEXT("Fern"), TEXT("Grass"), TEXT("Leaf"), TEXT("Litter") })
+		{
+			if (Name.Contains(Key))
+			{
+				return Surf_Leaves;
+			}
+		}
+		return Hit.ImpactPoint.Z > GrassMinZ ? Surf_Grass : Surf_Sand;
+	}
+
+	void PlayFeedback2D(const UObject* Ctx, USoundBase* Sound)
+	{
+		if (Sound)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("SHSound 2D %s"), *Sound->GetName());
+			UGameplayStatics::PlaySound2D(Ctx, Sound);
+		}
+	}
+
+	void PlayFeedbackAt(const UObject* Ctx, USoundBase* Sound, const FVector& At, float Volume = 1.f)
+	{
+		if (Sound)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("SHSound 3D %s"), *Sound->GetName());
+			UGameplayStatics::PlaySoundAtLocation(Ctx, Sound, At, Volume);
+		}
+	}
+}
 
 ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<USHCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -71,6 +142,36 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	ToolSwingSound = SwingFinder.Object;
 	WaterSplashSound = SplashFinder.Object;
 	UnderwaterAmbienceSound = UnderwaterFinder.Object;
+
+	// T63 action sounds
+	static ConstructorHelpers::FObjectFinder<USoundBase> GrassFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Grass.SC_Step_Grass"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> WoodFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Wood.SC_Step_Wood"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> RockFinder(TEXT("/Game/SaltHorizon/Audio/SC_Step_Rock.SC_Step_Rock"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> PickupFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Item_Pickup.SC_Item_Pickup"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> EatFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Eat.SC_Eat"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> DrinkFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Drink.SC_Drink"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> CraftFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Craft_Done.SC_Craft_Done"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> PlaceFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Build_Place.SC_Build_Place"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> DiveFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Dive_Under.SC_Dive_Under"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> GaspFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Surface_Gasp.SC_Surface_Gasp"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> ClickFinder(TEXT("/Game/SaltHorizon/Audio/UI/SC_UI_Click.SC_UI_Click"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitWoodFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Chop_Wood.SC_Chop_Wood"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitStoneFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Hit_Stone.SC_Hit_Stone"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitLeavesFinder(TEXT("/Game/SaltHorizon/Audio/Actions/SC_Harvest_Leaves.SC_Harvest_Leaves"));
+	FootstepGrassSound = GrassFinder.Object;
+	FootstepWoodSound = WoodFinder.Object;
+	FootstepRockSound = RockFinder.Object;
+	PickupSound = PickupFinder.Object;
+	EatSound = EatFinder.Object;
+	DrinkSound = DrinkFinder.Object;
+	CraftDoneSound = CraftFinder.Object;
+	BuildPlaceSound = PlaceFinder.Object;
+	DiveUnderSound = DiveFinder.Object;
+	SurfaceGaspSound = GaspFinder.Object;
+	HotbarSelectSound = ClickFinder.Object;
+	HitWoodSound = HitWoodFinder.Object;
+	HitStoneSound = HitStoneFinder.Object;
+	HitLeavesSound = HitLeavesFinder.Object;
 }
 
 void ASHCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -99,6 +200,13 @@ void ASHCharacter::BeginPlay()
 	{
 		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
 		HandleHeldItemChanged(Inventory->GetHeldItem());
+		Inventory->OnInventoryChanged.AddDynamic(this, &ASHCharacter::HandleInventoryChanged);
+		Inventory->OnItemUsed.AddDynamic(this, &ASHCharacter::HandleItemUsed);
+		Inventory->OnSelectedSlotChanged.AddDynamic(this, &ASHCharacter::HandleSelectedSlotChanged);
+	}
+	if (USHCraftingComponent* Crafting = FindComponentByClass<USHCraftingComponent>())
+	{
+		Crafting->OnCraftQueueChanged.AddDynamic(this, &ASHCharacter::HandleCraftQueueChanged);
 	}
 	if (USHCharacterMovementComponent* Move = GetSHMovement())
 	{
@@ -245,6 +353,7 @@ void ASHCharacter::Tick(float DeltaSeconds)
 	}
 	UpdateViewFeel(DeltaSeconds);
 	UpdateFPArmsMode();
+	UpdateActionSounds();
 	USHCharacterMovementComponent* Move = GetSHMovement();
 	if (!Move)
 	{
@@ -364,7 +473,7 @@ void ASHCharacter::ServerThrowHook_Implementation(float Charge)
 	const float Speed = FMath::Lerp(HookSpeedMin, HookSpeedMax, FMath::Clamp(Charge, 0.f, 1.f));
 	Hook->Launch(Dir * Speed + GetVelocity() * 0.5f);
 	ActiveHook = Hook;
-	MulticastToolSwing(HookItem, false, Start);
+	MulticastToolSwing(HookItem, false, Start, Surf_None);
 }
 
 void ASHCharacter::ServerSetReel_Implementation(bool bReel)
@@ -422,7 +531,7 @@ void ASHCharacter::ServerUseTool_Implementation()
 		{
 			Inventory->SpawnPickup(CoconutOpen, Left);
 		}
-		MulticastToolSwing(Item, false, GetActorLocation());
+		MulticastToolSwing(Item, false, GetActorLocation(), Surf_None);
 		return;
 	}
 
@@ -439,16 +548,33 @@ void ASHCharacter::ServerUseTool_Implementation()
 	{
 		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Row->Damage, Rot.Vector(), Hit, GetController(), this, nullptr);
 	}
-	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach);
+	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach, bHit ? ClassifySurface(Hit, GrassMinZ) : uint8(Surf_None));
 }
 
-void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation)
+void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation, uint8 HitSurface)
 {
 	PlayArmsMontage(StrikeMontage, false);
 	PlayFPOneShot(StrikeAnimFP);
 	if (ToolSwingSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ToolSwingSound, GetPawnViewLocation());
+	}
+	if (bHit)
+	{
+		if (USoundBase* HitSound = GetSurfaceSound(HitSurface, false))
+		{
+			// The blade lands a moment after the swing starts.
+			FTimerHandle Unused;
+			TWeakObjectPtr<ASHCharacter> Self(this);
+			const FVector At = HitLocation;
+			GetWorldTimerManager().SetTimer(Unused, [Self, HitSound, At]()
+			{
+				if (Self.IsValid())
+				{
+					PlayFeedbackAt(Self.Get(), HitSound, At);
+				}
+			}, 0.16f, false);
+		}
 	}
 	BP_OnToolSwing(Item, bHit, HitLocation);
 }
@@ -550,7 +676,28 @@ void ASHCharacter::HandleSwimmingChanged(bool bSwimming)
 
 void ASHCharacter::HandleHeadUnderwaterChanged(bool bUnderwater)
 {
-	if (!IsLocallyControlled() || !UnderwaterAmbienceSound)
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (bUnderwater)
+	{
+		HeadUnderSince = Now;
+		if (DiveUnderSound && Now > 2.f)
+		{
+			PlayFeedback2D(this, DiveUnderSound);
+		}
+	}
+	else
+	{
+		if (SurfaceGaspSound && HeadUnderSince >= 0.f && Now - HeadUnderSince > 3.f)
+		{
+			PlayFeedback2D(this, SurfaceGaspSound);
+		}
+		HeadUnderSince = -1.f;
+	}
+	if (!UnderwaterAmbienceSound)
 	{
 		return;
 	}
@@ -576,9 +723,10 @@ void ASHCharacter::Landed(const FHitResult& Hit)
 	Super::Landed(Hit);
 	const float FallSpeed = FMath::Abs(GetVelocity().Z);
 	LandDipCm = FMath::Clamp(FallSpeed / 120.f, 0.f, 6.f);
-	if (FootstepSound && FallSpeed > 250.f)
+	USoundBase* LandSound = GetSurfaceSound(ClassifySurface(Hit, GrassMinZ), true);
+	if (LandSound && FallSpeed > 250.f)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, FootstepSound, Hit.ImpactPoint, 1.2f, 0.9f);
+		UGameplayStatics::PlaySoundAtLocation(this, LandSound, Hit.ImpactPoint, 1.2f, 0.9f);
 	}
 }
 
@@ -605,12 +753,20 @@ void ASHCharacter::UpdateFootsteps(float DeltaSeconds)
 	}
 	StepAccumCm -= Stride;
 	const bool bWet = Move->GetImmersionDepth() > 6.f;
-	USoundBase* Sound = bWet && FootstepWaterSound ? FootstepWaterSound.Get() : FootstepSound.Get();
+	USoundBase* Sound = nullptr;
+	if (bWet && FootstepWaterSound)
+	{
+		Sound = FootstepWaterSound;
+	}
+	else
+	{
+		Sound = GetSurfaceSound(ClassifySurface(Move->CurrentFloor.HitResult, GrassMinZ), true);
+	}
 	if (Sound)
 	{
 		const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 		const float Volume = FMath::GetMappedRangeValueClamped(FVector2D(100.f, 600.f), FVector2D(0.45f, 0.95f), Speed);
-		UGameplayStatics::PlaySoundAtLocation(this, Sound, Feet, Volume);
+		PlayFeedbackAt(this, Sound, Feet, Volume);
 	}
 }
 
@@ -773,5 +929,128 @@ void ASHCharacter::HandleRevived()
 	{
 		Move->StopMovementImmediately();
 		Move->SetMovementMode(MOVE_Walking);
+	}
+}
+
+// ---------------------------------------------------------------- action sounds (T63)
+
+USoundBase* ASHCharacter::GetSurfaceSound(uint8 Surface, bool bStep) const
+{
+	switch (Surface)
+	{
+	case Surf_Grass:  return bStep ? FootstepGrassSound.Get() : HitLeavesSound.Get();
+	case Surf_Wood:   return bStep ? FootstepWoodSound.Get() : HitWoodSound.Get();
+	case Surf_Rock:   return bStep ? FootstepRockSound.Get() : HitStoneSound.Get();
+	case Surf_Leaves: return bStep ? FootstepGrassSound.Get() : HitLeavesSound.Get();
+	case Surf_Sand:   return bStep ? FootstepSound.Get() : HitLeavesSound.Get();
+	default:          return bStep ? FootstepSound.Get() : nullptr;
+	}
+}
+
+int32 ASHCharacter::CountAllItems() const
+{
+	int32 Total = 0;
+	if (Inventory)
+	{
+		for (const FSHItemStack& Stack : Inventory->GetSlots())
+		{
+			Total += Stack.IsEmpty() ? 0 : Stack.Count;
+		}
+	}
+	return Total;
+}
+
+int32 ASHCharacter::CountCraftQueue() const
+{
+	const USHCraftingComponent* Crafting = FindComponentByClass<USHCraftingComponent>();
+	return Crafting ? Crafting->GetCraftQueue().Num() : 0;
+}
+
+void ASHCharacter::HandleInventoryChanged()
+{
+	bInventoryDirty = true;
+}
+
+void ASHCharacter::HandleCraftQueueChanged()
+{
+	bInventoryDirty = true;
+}
+
+void ASHCharacter::HandleItemUsed(FName Item)
+{
+	if (!IsLocallyControlled() || !Inventory)
+	{
+		return;
+	}
+	FSHItemRow Row;
+	if (!Inventory->GetItemData(Item, Row))
+	{
+		return;
+	}
+	USoundBase* Sound = Row.Water > Row.Food ? DrinkSound.Get() : (Row.Food > 0.f || Row.Health > 0.f ? EatSound.Get() : nullptr);
+	if (Sound)
+	{
+		PlayFeedback2D(this, Sound);
+	}
+}
+
+void ASHCharacter::HandleSelectedSlotChanged(int32 SlotIndex)
+{
+	if (IsLocallyControlled() && HotbarSelectSound && GetWorld() && GetWorld()->GetTimeSeconds() > 1.f)
+	{
+		PlayFeedback2D(this, HotbarSelectSound);
+	}
+}
+
+void ASHCharacter::UpdateActionSounds()
+{
+	if (!Inventory)
+	{
+		return;
+	}
+	if (LastItemTotal < 0)
+	{
+		LastItemTotal = CountAllItems();
+		LastQueueLen = CountCraftQueue();
+		bInventoryDirty = false;
+		return;
+	}
+	if (!bInventoryDirty)
+	{
+		return;
+	}
+	bInventoryDirty = false;
+	const int32 Total = CountAllItems();
+	const int32 QueueLen = CountCraftQueue();
+	const int32 Before = LastItemTotal;
+	const int32 QueueBefore = LastQueueLen;
+	LastItemTotal = Total;
+	LastQueueLen = QueueLen;
+	if (!GetWorld() || GetWorld()->GetTimeSeconds() < 1.f || FMath::Abs(Total - Before) > 20)
+	{
+		return; // start of play or a save being loaded: no sound
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (QueueLen < QueueBefore && Total > Before - 1)
+	{
+		// A craft finished (the output went into the bag).
+		if (CraftDoneSound)
+		{
+			PlayFeedback2D(this, CraftDoneSound);
+		}
+		return;
+	}
+	if (QueueLen > QueueBefore)
+	{
+		return; // queued a craft: the cost left the bag
+	}
+	if (Total > Before && PickupSound && Now - LastPickupSoundTime > 0.12f)
+	{
+		LastPickupSoundTime = Now;
+		PlayFeedback2D(this, PickupSound);
+	}
+	else if (Total < Before && Build && Build->IsBuilding() && BuildPlaceSound)
+	{
+		PlayFeedbackAt(this, BuildPlaceSound, GetActorLocation() + GetActorForwardVector() * 150.f);
 	}
 }

@@ -160,6 +160,55 @@ public:
 	/** 2D loop for the local player while the head is under water. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
 	TObjectPtr<USoundBase> UnderwaterAmbienceSound;
+
+	/** Surface footsteps (T63): island ground above GrassMinZ, rafts/wood, rocks. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> FootstepGrassSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> FootstepWoodSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> FootstepRockSound;
+
+	/** Island ground higher than this (cm) is grassy (matches the T61 grass band). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Salt Horizon|Audio")
+	float GrassMinZ = 150.f;
+
+	/** Local player feedback (T63). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> PickupSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> EatSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> DrinkSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> CraftDoneSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> BuildPlaceSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> DiveUnderSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> SurfaceGaspSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> HotbarSelectSound;
+
+	/** Tool hits, by what was hit. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> HitWoodSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> HitStoneSound;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Audio")
+	TObjectPtr<USoundBase> HitLeavesSound;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
@@ -203,7 +252,7 @@ protected:
 	void ServerSetReel(bool bReel);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void MulticastToolSwing(FName Item, bool bHit, FVector_NetQuantize HitLocation);
+	void MulticastToolSwing(FName Item, bool bHit, FVector_NetQuantize HitLocation, uint8 HitSurface);
 
 	/** Item in hand: the owner sees the first-person one, everyone else the body one. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -288,6 +337,26 @@ private:
 	void PlayFPOneShot(UAnimSequence* Anim);
 	void UpdateFPArmsMode();
 	void RestoreFPAnimBlueprint();
+
+	// action sounds (T63)
+	UFUNCTION()
+	void HandleInventoryChanged();
+	UFUNCTION()
+	void HandleItemUsed(FName Item);
+	UFUNCTION()
+	void HandleSelectedSlotChanged(int32 SlotIndex);
+	UFUNCTION()
+	void HandleCraftQueueChanged();
+	void UpdateActionSounds();
+	int32 CountAllItems() const;
+	int32 CountCraftQueue() const;
+	USoundBase* GetSurfaceSound(uint8 Surface, bool bStep) const;
+
+	int32 LastItemTotal = -1;
+	int32 LastQueueLen = 0;
+	bool bInventoryDirty = false;
+	float LastPickupSoundTime = -10.f;
+	float HeadUnderSince = -1.f;
 
 	FTimerHandle FPOneShotTimer;
 	bool bFPOneShot = false;
