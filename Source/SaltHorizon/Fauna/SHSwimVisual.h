@@ -92,6 +92,9 @@ struct FSHSwimVisual
 			Mesh->SetVisibility(false);
 		}
 		Body->SetVisibility(true);
+		// The skin material is M_FishSwim: the rig does the bending, so switch its tail wave off.
+		Body->SetCustomPrimitiveDataFloat(0, 0.f);
+		Body->SetCustomPrimitiveDataFloat(1, 0.f);
 		if (SwimAnim)
 		{
 			Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);

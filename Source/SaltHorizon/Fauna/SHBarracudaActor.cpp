@@ -9,6 +9,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
@@ -46,6 +47,10 @@ void ASHBarracudaActor::BeginPlay()
 	if (HasAuthority() || IsNetStartupActor())
 	{
 		SetActorScale3D(FVector(FSHSwimVisual::PickScale(this, SizeRange)));
+	}
+	if (BodyMesh && Body && Body->GetSkeletalMeshAsset() != BodyMesh)
+	{
+		Body->SetSkeletalMesh(BodyMesh);
 	}
 	FSHSwimVisual::SetupSkeletal(Mesh, Body, SwimAnim);
 	HomeLocation = GetActorLocation();

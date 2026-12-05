@@ -35,6 +35,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
 	TObjectPtr<UAnimSequenceBase> SwimAnim;
 
+	/** Skeletal body mesh (SK_Fish_*); set on the Blueprint defaults. Empty = static mesh with WPO sway. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
+	TObjectPtr<class USkeletalMesh> BodyMesh;
+
 	/** Wander this far (cm) from where it was placed / spawned. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
 	float HomeRadius = 600.f;

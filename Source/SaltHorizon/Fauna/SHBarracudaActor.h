@@ -34,6 +34,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Look")
 	TObjectPtr<UAnimSequenceBase> SwimAnim;
 
+	/** Skeletal body mesh (SK_Fish_*); set on the Blueprint defaults. Empty = static mesh with WPO sway. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Look")
+	TObjectPtr<class USkeletalMesh> BodyMesh;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Hunt", meta = (ClampMin = "100.0", ClampMax = "10000.0"))
 	float DetectionRadius = 1800.f;
 
