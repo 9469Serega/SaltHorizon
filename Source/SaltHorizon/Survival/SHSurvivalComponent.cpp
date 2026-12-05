@@ -9,6 +9,8 @@ const FName USHSurvivalComponent::CauseDrowned(TEXT("Drowned"));
 const FName USHSurvivalComponent::CausePoison(TEXT("Poison"));
 const FName USHSurvivalComponent::CauseBarracuda(TEXT("Barracuda"));
 const FName USHSurvivalComponent::CauseShark(TEXT("Shark"));
+const FName USHSurvivalComponent::CauseCrab(TEXT("Crab"));
+const FName USHSurvivalComponent::CauseOctopus(TEXT("Octopus"));
 
 USHSurvivalComponent::USHSurvivalComponent()
 {
