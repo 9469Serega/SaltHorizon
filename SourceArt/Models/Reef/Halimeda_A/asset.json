@@ -1,0 +1,29 @@
+{
+  "name": "Halimeda_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    13.0,
+    12.8,
+    16.9
+  ],
+  "triangles": 49980,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Halimeda_A_BC.png (sRGB)",
+    "N": "T_Halimeda_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Halimeda_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Известковая водоросль Halimeda ~25 см: 255 плоских почковидных члеников цепочками, ярко-зелёная, белёсая у основания. Без коллизии, ставить кустиками у рифа и в траве."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Coral_Boulder_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    104.7,
+    101.2,
+    63.0
+  ],
+  "triangles": 220254,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Coral_Boulder_A_BC.png (sRGB)",
+    "N": "T_Coral_Boulder_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Coral_Boulder_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Звёздчатый коралл-валун (Orbicella) ~1,2 м: бугристые доли, кораллиты-звёздочки в геометрии, водорослевый налёт в тени. Опора рифа, хорошо смотрится полузасыпанным в песок."
+}

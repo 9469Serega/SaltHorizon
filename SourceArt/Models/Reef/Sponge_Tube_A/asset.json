@@ -1,0 +1,29 @@
+{
+  "name": "Sponge_Tube_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    29.1,
+    20.5,
+    56.5
+  ],
+  "triangles": 128688,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Sponge_Tube_A_BC.png (sRGB)",
+    "N": "T_Sponge_Tube_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Sponge_Tube_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Трубчатая губка ~55 см: 6 полых трубок с толстым краем и порами, фиолетовая. Тинт MI можно менять (жёлтая, оранжевая)."
+}

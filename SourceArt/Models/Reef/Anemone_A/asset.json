@@ -1,0 +1,29 @@
+{
+  "name": "Anemone_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    39.4,
+    40.2,
+    19.4
+  ],
+  "triangles": 52636,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Anemone_A_BC.png (sRGB)",
+    "N": "T_Anemone_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Anemone_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Актиния (Heteractis magnifica) ~40 см: красно-малиновая колонна, 274 щупалец жёлто-зелёных. Без коллизии; щупальца колышутся WPO (сильнее к краю диска)."
+}

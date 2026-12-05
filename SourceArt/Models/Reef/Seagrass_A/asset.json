@@ -1,0 +1,29 @@
+{
+  "name": "Seagrass_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    168.4,
+    173.8,
+    36.2
+  ],
+  "triangles": 32968,
+  "nanite": true,
+  "foliage": true,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Foliage"
+  ],
+  "textures": {
+    "BC": "T_Seagrass_A_BC.png (sRGB)",
+    "N": "T_Seagrass_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Seagrass_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Морская трава (Thalassia) — куртина 1,4 × 1,4 м, 210 побегов по 2–4 ленточных листа до 42 см, бурые кончики и известковый налёт. Двусторонний foliage, покачивание WPO. Сажать сплошными лугами на песке 1–6 м."
+}
