@@ -78,7 +78,7 @@ def hash2(i, j, seed):
 SPECIES = {
     # Red snapper type: deep body, steep sloping head, pointed snout, emarginate tail.
     "Fish_Snapper_A": dict(
-        SL=0.36, n=2.3, seed=11,
+        vol=1.35, SL=0.36, n=2.3, seed=11,
         prof_t=[0, 0.03, 0.08, 0.15, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
         top=[0, 0.034, 0.083, 0.138, 0.188, 0.205, 0.196, 0.166, 0.121, 0.081, 0.063, 0.058],
         bot=[0, -0.026, -0.055, -0.092, -0.133, -0.155, -0.151, -0.131, -0.096, -0.066, -0.053, -0.050],
@@ -97,7 +97,7 @@ SPECIES = {
     ),
     # Parrotfish (terminal-phase colours): oblong, blunt rounded head, beak, big scales.
     "Fish_Parrot_A": dict(
-        SL=0.36, n=2.1, seed=23,
+        vol=1.25, SL=0.36, n=2.1, seed=23,
         prof_t=[0, 0.03, 0.08, 0.15, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
         top=[0, 0.058, 0.112, 0.158, 0.188, 0.197, 0.190, 0.165, 0.130, 0.096, 0.081, 0.076],
         bot=[0, -0.034, -0.068, -0.103, -0.138, -0.154, -0.151, -0.134, -0.105, -0.081, -0.071, -0.068],
@@ -116,7 +116,7 @@ SPECIES = {
     ),
     # Atlantic mackerel type: fusiform, pointed snout, thin keeled peduncle, deep fork, finlets.
     "Fish_Mackerel_A": dict(
-        SL=0.31, n=2.0, seed=37,
+        vol=1.3, SL=0.31, n=2.0, seed=37,
         prof_t=[0, 0.03, 0.08, 0.15, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
         top=[0, 0.022, 0.045, 0.070, 0.093, 0.105, 0.101, 0.086, 0.062, 0.040, 0.026, 0.022],
         bot=[0, -0.017, -0.037, -0.060, -0.082, -0.094, -0.090, -0.076, -0.055, -0.035, -0.024, -0.020],
@@ -138,7 +138,7 @@ SPECIES = {
     # jutting lower jaw with fangs, two widely spaced dorsals, small low pectorals,
     # abdominal pelvics under the first dorsal, forked tail with pale lobe tips.
     "Fish_Barracuda_A": dict(
-        SL=1.08, n=2.15, seed=53, jaw=0.022, feat=3.0,
+        vol=1.3, SL=1.08, n=2.15, seed=53, jaw=0.022, feat=3.0,
         prof_t=[0, 0.02, 0.05, 0.10, 0.17, 0.26, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
         top=[0, 0.008, 0.017, 0.029, 0.043, 0.057, 0.067, 0.069, 0.064, 0.052, 0.038, 0.030, 0.029],
         bot=[0, -0.006, -0.015, -0.027, -0.040, -0.053, -0.062, -0.063, -0.057, -0.045, -0.033, -0.027, -0.026],
@@ -171,7 +171,11 @@ class Body:
         SL = self.SL
         self._top = PchipInterpolator(sp["prof_t"], np.array(sp["top"]) * SL)
         self._bot = PchipInterpolator(sp["prof_t"], np.array(sp["bot"]) * SL)
-        self._wid = PchipInterpolator(sp["wid_t"], np.array(sp["wid"]) * SL)
+        # vol: fuller body than the measured half-widths (Serhii: the fish read flat in game);
+        # full on the trunk, half of it on the tail stalk so the peduncle stays slim
+        wt = np.asarray(sp["wid_t"], float)
+        vol = 1.0 + (sp.get("vol", 1.0) - 1.0) * np.interp(wt, [0.0, 0.7, 1.0], [1.0, 1.0, 0.5])
+        self._wid = PchipInterpolator(wt, np.array(sp["wid"]) * vol * SL)
 
     def nose_round(self, t):
         # Elliptic closure over the first 4 % so the snout is rounded, not a cone.
