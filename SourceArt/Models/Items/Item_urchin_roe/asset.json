@@ -1,0 +1,29 @@
+{
+  "name": "Item_urchin_roe",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    11.1,
+    10.9,
+    3.0
+  ],
+  "triangles": 11424,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_urchin_roe_BC.png (sRGB)",
+    "N": "T_Item_urchin_roe_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_urchin_roe_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Икра морского ежа: вскрытый панцирь ежа с обломками игл, внутри пять оранжевых долек икры. Начало координат — центр габаритов."
+}

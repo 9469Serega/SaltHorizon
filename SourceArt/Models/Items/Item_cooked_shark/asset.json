@@ -1,0 +1,29 @@
+{
+  "name": "Item_cooked_shark",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    18.1,
+    11.5,
+    3.2
+  ],
+  "triangles": 1920,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_cooked_shark_BC.png (sRGB)",
+    "N": "T_Item_cooked_shark_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_cooked_shark_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Стейк из акулы: поперечный срез с полосами гриля, серая кожа по краю. Начало координат — центр габаритов."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Item_cup_salt",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    11.3,
+    8.4,
+    8.5
+  ],
+  "triangles": 3936,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_cup_salt_BC.png (sRGB)",
+    "N": "T_Item_cup_salt_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_cup_salt_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Солёная вода: глиняная кружка с мутной морской водой, по краю соляной налёт. Начало координат — центр габаритов."
+}

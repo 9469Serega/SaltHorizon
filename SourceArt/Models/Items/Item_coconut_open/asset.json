@@ -1,0 +1,29 @@
+{
+  "name": "Item_coconut_open",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    13.0,
+    13.0,
+    11.3
+  ],
+  "triangles": 7296,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_coconut_open_BC.png (sRGB)",
+    "N": "T_Item_coconut_open_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_coconut_open_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Вскрытый кокос: срезанная верхушка, белая мякоть по краю и кокосовое молоко внутри. Начало координат — центр габаритов."
+}

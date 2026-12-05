@@ -1,0 +1,29 @@
+{
+  "name": "Item_seeds",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    15.1,
+    6.6,
+    4.4
+  ],
+  "triangles": 4656,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_seeds_BC.png (sRGB)",
+    "N": "T_Item_seeds_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_seeds_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Семена: горсть блестящих коричневых семян на сухом листе. Начало координат — центр габаритов."
+}

@@ -1,0 +1,35 @@
+{
+  "name": "Item_dive_lamp",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    29.0,
+    8.4,
+    8.4
+  ],
+  "triangles": 5776,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_dive_lamp_BC.png (sRGB)",
+    "N": "T_Item_dive_lamp_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_dive_lamp_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": {
+    "Light": [
+      11.0,
+      0,
+      0
+    ]
+  },
+  "source": "",
+  "notes": "Подводный фонарь: жёлтый крашеный корпус с потёртостями, резиновые кольца под пальцы, отражатель и стекло спереди (+X), темляк сзади. Инструмент: начало координат — середина хвата, X — вперёд к рабочей части, лезвие/боёк смотрит в +Z."
+}

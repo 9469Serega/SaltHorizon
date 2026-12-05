@@ -1,0 +1,29 @@
+{
+  "name": "Item_splint",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    30.2,
+    8.5,
+    7.2
+  ],
+  "triangles": 51060,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_splint_BC.png (sRGB)",
+    "N": "T_Item_splint_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_splint_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Шина: две выструганные дощечки, связанные полосками ткани. Начало координат — центр габаритов."
+}

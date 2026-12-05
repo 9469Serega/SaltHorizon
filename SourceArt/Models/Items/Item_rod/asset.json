@@ -1,0 +1,35 @@
+{
+  "name": "Item_rod",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    190.0,
+    3.2,
+    32.2
+  ],
+  "triangles": 180868,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_rod_BC.png (sRGB)",
+    "N": "T_Item_rod_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_rod_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": {
+    "Tip": [
+      155.0,
+      0.0,
+      6.0
+    ]
+  },
+  "source": "",
+  "notes": "Удочка ~1,9 м: бамбуковое удилище с узлами, кончик чуть изогнут, леска намотана на рукоять и свисает с кончика с поплавком и крючком. Инструмент: начало координат — середина хвата, X — вперёд к рабочей части, лезвие/боёк смотрит в +Z."
+}

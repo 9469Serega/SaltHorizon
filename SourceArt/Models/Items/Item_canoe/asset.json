@@ -1,0 +1,29 @@
+{
+  "name": "Item_canoe",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    68.0,
+    388.0,
+    44.9
+  ],
+  "triangles": 44100,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_canoe_BC.png (sRGB)",
+    "N": "T_Item_canoe_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_canoe_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Каноэ-долблёнка вдоль Y (3,9 м): корпус выдолблен из одного бревна, стенки ~3 см со следами тесла, сплошные приподнятые оконечности, две банки, внутри лежит весло. Низ днища — Z=0, борт ~40 см. Начало — центр низа. Начало координат — центр габаритов."
+}

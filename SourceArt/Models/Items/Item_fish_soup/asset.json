@@ -1,0 +1,29 @@
+{
+  "name": "Item_fish_soup",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    15.0,
+    15.0,
+    5.0
+  ],
+  "triangles": 30848,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_fish_soup_BC.png (sRGB)",
+    "N": "T_Item_fish_soup_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_fish_soup_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Уха: деревянная миска с золотистым бульоном, белыми кусками рыбы, морковью и зеленью. Начало координат — центр габаритов."
+}

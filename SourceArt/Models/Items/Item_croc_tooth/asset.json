@@ -1,0 +1,29 @@
+{
+  "name": "Item_croc_tooth",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    1.8,
+    4.3,
+    9.3
+  ],
+  "triangles": 4296,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_croc_tooth_BC.png (sRGB)",
+    "N": "T_Item_croc_tooth_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_croc_tooth_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Зуб солёного крокодила: изогнутый конический клык цвета слоновой кости с тёмным корнем на кожаном шнурке. Начало координат — центр габаритов."
+}

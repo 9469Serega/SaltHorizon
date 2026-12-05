@@ -1,0 +1,35 @@
+{
+  "name": "Item_spear_metal",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    217.3,
+    5.0,
+    5.1
+  ],
+  "triangles": 50224,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_spear_metal_BC.png (sRGB)",
+    "N": "T_Item_spear_metal_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_spear_metal_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": {
+    "Tip": [
+      1.32,
+      0,
+      0
+    ]
+  },
+  "source": "",
+  "notes": "Стальное копьё ~2,2 м: кованый листовидный наконечник с ребром и втулкой на древке. Инструмент: начало координат — середина хвата, X — вперёд к рабочей части, лезвие/боёк смотрит в +Z."
+}
