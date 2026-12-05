@@ -1,0 +1,29 @@
+{
+  "name": "Item_map",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    27.2,
+    24.2,
+    3.9
+  ],
+  "triangles": 18988,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_map_BC.png (sRGB)",
+    "N": "T_Item_map_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_map_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Карта: лист потёртого пергамента, правый край свёрнут в трубку; острова, курс пунктиром, крестик и роза ветров, шнурок. Начало координат — центр габаритов."
+}

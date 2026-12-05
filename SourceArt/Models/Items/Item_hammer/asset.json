@@ -1,0 +1,29 @@
+{
+  "name": "Item_hammer",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    36.6,
+    3.9,
+    12.5
+  ],
+  "triangles": 11980,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_hammer_BC.png (sRGB)",
+    "N": "T_Item_hammer_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_hammer_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Молоток: кованая стальная головка с бойком (+Z) и узким носком, деревянная рукоять с обмоткой под головкой. Инструмент: начало координат — середина хвата, X — вперёд к рабочей части, лезвие/боёк смотрит в +Z."
+}

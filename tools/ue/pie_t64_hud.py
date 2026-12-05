@@ -8,6 +8,8 @@ OUT = r"C:\SaltHorizon\shots\ui"; os.makedirs(OUT, exist_ok=True)
 SHOTDIR = r"C:\SaltHorizon\Saved\Screenshots"
 PREFIX = os.environ.get("SH_UI_PREFIX", "t64")
 ITEMS = [("knife", 1), ("coconut", 3), ("raw_fish", 2), ("spear", 1), ("wood", 14), ("stone", 9), ("rope", 4), ("leaves", 20), ("stick", 12), ("vine", 8), ("scrap", 5), ("plastic", 6), ("kelp_leaf", 4)]
+if os.environ.get("SH_UI_ITEMS"):  # "id:count,id:count"
+    ITEMS = [(a, int(b)) for a, b in (x.split(":") for x in os.environ["SH_UI_ITEMS"].split(","))]
 st = {"n": 0, "pending": None}
 def pie():
     ws = unreal.EditorLevelLibrary.get_pie_worlds(False)

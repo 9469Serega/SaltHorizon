@@ -1,0 +1,29 @@
+{
+  "name": "Item_iron_ore",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    11.6,
+    8.9,
+    7.8
+  ],
+  "triangles": 4032,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_iron_ore_BC.png (sRGB)",
+    "N": "T_Item_iron_ore_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_iron_ore_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Железная руда: тяжёлый бурый камень с ржавыми потёками и блёстками. Начало координат — центр габаритов."
+}

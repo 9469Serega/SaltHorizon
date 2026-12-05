@@ -1,0 +1,29 @@
+{
+  "name": "Item_arrow",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    76.7,
+    2.2,
+    2.2
+  ],
+  "triangles": 21316,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_arrow_BC.png (sRGB)",
+    "N": "T_Item_arrow_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_arrow_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Стрела ~75 см: древко, обсидиановый наконечник на обмотке, три пера. Начало координат — центр габаритов."
+}

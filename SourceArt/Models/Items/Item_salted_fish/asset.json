@@ -1,0 +1,29 @@
+{
+  "name": "Item_salted_fish",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    35.8,
+    6.4,
+    7.9
+  ],
+  "triangles": 10652,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_salted_fish_BC.png (sRGB)",
+    "N": "T_Item_salted_fish_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_salted_fish_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Солёная рыба: вяленая тушка в белой соляной корке, перевязана бечёвкой. Начало координат — центр габаритов."
+}

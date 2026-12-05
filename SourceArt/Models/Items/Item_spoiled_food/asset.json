@@ -1,0 +1,29 @@
+{
+  "name": "Item_spoiled_food",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    16.9,
+    10.7,
+    4.6
+  ],
+  "triangles": 11520,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_spoiled_food_BC.png (sRGB)",
+    "N": "T_Item_spoiled_food_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_spoiled_food_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Испорченная еда: серо-зелёный кусок мяса с пятнами пушистой плесени. Начало координат — центр габаритов."
+}

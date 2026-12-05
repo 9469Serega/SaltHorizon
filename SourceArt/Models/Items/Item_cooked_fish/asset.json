@@ -1,0 +1,29 @@
+{
+  "name": "Item_cooked_fish",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    50.1,
+    7.2,
+    8.1
+  ],
+  "triangles": 11076,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_cooked_fish_BC.png (sRGB)",
+    "N": "T_Item_cooked_fish_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_cooked_fish_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Жареная рыба на палочке: золотисто-коричневая кожа с полосами от углей и подгорелыми пятнами, белёсый запечённый глаз. Начало координат — центр габаритов."
+}

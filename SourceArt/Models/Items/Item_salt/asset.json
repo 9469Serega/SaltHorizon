@@ -1,0 +1,29 @@
+{
+  "name": "Item_salt",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    22.2,
+    10.0,
+    5.4
+  ],
+  "triangles": 5384,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_salt_BC.png (sRGB)",
+    "N": "T_Item_salt_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_salt_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Морская соль: горка крупных кристаллов на сухом пальмовом листке. Начало координат — центр габаритов."
+}

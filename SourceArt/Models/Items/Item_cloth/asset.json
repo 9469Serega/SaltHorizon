@@ -1,0 +1,29 @@
+{
+  "name": "Item_cloth",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    26.6,
+    22.2,
+    3.4
+  ],
+  "triangles": 16308,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_cloth_BC.png (sRGB)",
+    "N": "T_Item_cloth_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_cloth_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Ткань: сложенный кусок старой парусины в разводах от воды. Начало координат — центр габаритов."
+}

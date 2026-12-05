@@ -1,0 +1,29 @@
+{
+  "name": "Item_plastic",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    23.8,
+    6.8,
+    6.8
+  ],
+  "triangles": 1216,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_plastic_BC.png (sRGB)",
+    "N": "T_Item_plastic_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_plastic_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Пластик: мятая выцветшая пластиковая бутылка с синей крышкой, лежит на боку. Начало координат — центр габаритов."
+}
