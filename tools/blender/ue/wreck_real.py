@@ -484,8 +484,9 @@ def plank(acc, side, k, a0, a1, end0, end1, seed, inside_col=False):
 
     def ends(kind, sgn):
         if kind == "break":
-            j = rng.uniform(-1, 1, J) * 0.16 / span
-            j[rng.integers(0, J)] += sgn * 0.28 / span * rng.uniform(0.3, 1)    # one long splinter
+            j = np.convolve(rng.uniform(-1, 1, J + 2), [0.3, 0.4, 0.3], "valid") * 0.10 / span
+            if rng.random() < 0.5:
+                j[rng.integers(1, J - 1)] += sgn * 0.14 / span * rng.uniform(0.3, 1)    # an odd long splinter
             return j
         if kind == "butt":
             return np.full(J, -sgn * 0.003 / span)
@@ -953,9 +954,9 @@ def iron_col(V, N, seed):
     """Wrought iron after decades in the sea: rust under a lumpy grey concretion, coralline."""
     n1 = value_noise3(V, 6.0, seed, 3)
     n2 = value_noise3(V, 22.0, seed + 1, 2)
-    base = mix((0.40, 0.21, 0.11), (0.22, 0.13, 0.09), smooth(-0.5, 0.5, n2))
-    conc = smooth(-0.1, 0.4, n1)
-    base = mix(base, mix((0.56, 0.52, 0.45), (0.66, 0.63, 0.56), smooth(-0.4, 0.4, n2)), conc * 0.8)
+    conc = mix((0.40, 0.35, 0.29), (0.50, 0.46, 0.39), smooth(-0.5, 0.5, n1))
+    rust = mix((0.46, 0.22, 0.10), (0.30, 0.15, 0.09), smooth(-0.3, 0.5, n1))
+    base = mix(conc, rust, smooth(0.25, 0.55, n2) * 0.85)
     col, r, b = foul(V, N, base, seed + 2, wood=False, crust=0.8, silt=0.8)
     return col, r * 0 + 0.86, b * 0
 
