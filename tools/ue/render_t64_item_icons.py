@@ -121,14 +121,21 @@ def write_png(path, w, h, rgba):
         f.write(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 def combine(item, blk, wht):
+    # The level's post process (exposure, contrast) also reaches the capture, so the backdrops do not come out as pure
+    # black and white. Measure them in the corners and solve against the real values.
+    corners = [0, SIZE - 1, SIZE * (SIZE - 1), SIZE * SIZE - 1]
+    B0 = [sum(LIN[blk[c][k]] for c in corners) / 4 for k in range(3)]
+    W0 = [sum(LIN[wht[c][k]] for c in corners) / 4 for k in range(3)]
+    span = max(sum(W0[k] - B0[k] for k in range(3)) / 3.0, 0.05)
     out = bytearray(SIZE * SIZE * 4)
     for i, (b, w) in enumerate(zip(blk, wht)):
         bl = (LIN[b[0]], LIN[b[1]], LIN[b[2]]); wl = (LIN[w[0]], LIN[w[1]], LIN[w[2]])
-        a = 1.0 - ((wl[0] - bl[0]) + (wl[1] - bl[1]) + (wl[2] - bl[2])) / 3.0
-        a = 0.0 if a < 0.02 else min(a, 1.0)
+        a = 1.0 - ((wl[0] - bl[0]) + (wl[1] - bl[1]) + (wl[2] - bl[2])) / 3.0 / span
+        a = 0.0 if a < 0.03 else min(a, 1.0)
         j = i * 4
         if a > 0:
-            out[j] = enc(bl[0] / a); out[j + 1] = enc(bl[1] / a); out[j + 2] = enc(bl[2] / a)
+            for k in range(3):
+                out[j + k] = enc((bl[k] - (1.0 - a) * B0[k]) / a)
         out[j + 3] = int(round(a * 255))
     path = os.path.join(OUT, f"T_Icon_{item}.png")
     write_png(path, SIZE, SIZE, out)
@@ -190,11 +197,15 @@ def tick(dt):
         st["wait"] -= 1; return
     i = st["i"]
     if i >= len(items):
+        if st.get("finished"):
+            return
+        st["finished"] = True
         for a in [item_actor, bg_actor, cap_actor] + [l[0] for l in lights]:
             sub.destroy_actor(a)
         import_icons()
         C.log("ICONS", "done", len(items))
-        unreal.unregister_slate_post_tick_callback(st["cb"]); C.quit_soon(); return
+        unreal.unregister_slate_post_tick_callback(st["cb"]); C.quit_soon()
+        unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR"); return
     item = items[i]
     if st["phase"] == 0:
         sm = mesh_for(item)
@@ -214,7 +225,8 @@ def tick(dt):
         cap.capture_scene()
         st["phase"] = 4; st["wait"] = 2
     elif st["phase"] == 4:
-        done_pngs.append(combine(item, st["blk"], pixels()))
+        wht = pixels()
+        done_pngs.append(combine(item, st["blk"], wht))
         st["phase"] = 0; st["i"] += 1
 
 st["cb"] = unreal.register_slate_post_tick_callback(tick)
