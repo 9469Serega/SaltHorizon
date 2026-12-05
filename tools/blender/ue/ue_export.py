@@ -536,8 +536,9 @@ def check_fbx(path, expect_size_m):
 
 def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=False, two_sided=False,
                  nanite=True, foliage=False, collision="hull", origin="bottom", material="M_Prop",
-                 sockets=None, notes="", source="", objs=None, uv="smart", ao_distance=0.25, preview_style="studio", slots=None):
-    """Bake + export the scene's mesh objects (or `objs`) as one Unreal static mesh."""
+                 sockets=None, notes="", source="", objs=None, uv="smart", ao_distance=0.25, preview_style="studio", slots=None, post_bake=None):
+    """Bake + export the scene's mesh objects (or `objs`) as one Unreal static mesh.
+    post_bake(o): optional hook after the atlas material is set (e.g. add a tiling slot, T73 palm trunks)."""
     objs = objs or mesh_objects()
     sm = f"SM_{name}"
     o = join_meshes(objs, sm)
@@ -552,6 +553,8 @@ def export_asset(name, category, out_root="SourceArt/Models", tex=2048, alpha=Fa
         h.hide_render = True  # hulls must not occlude the AO bake
     imgs = bake_atlas(o, name, size=tex, alpha=alpha, uv=uv, ao_distance=ao_distance)
     final_material(o, name, imgs, alpha=alpha, two_sided=two_sided, slots=slots)
+    if post_bake is not None:
+        post_bake(o)
     d = os.path.join(out_root, category, name)
     os.makedirs(d, exist_ok=True)
     _save_png(imgs["bc"], os.path.join(d, f"T_{name}_BC.png"))

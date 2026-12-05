@@ -5,6 +5,7 @@ driftwood, coconut. Real geometry everywhere (Nanite), procedural materials bake
     names: PalmCoconut_A PalmCoconut_B PalmCoconut_C RockCoastal_A..D BushBeach_A Driftwood_A Coconut_A
 """
 import argparse
+import json
 import math
 import os
 import random
@@ -17,6 +18,7 @@ from mathutils import Vector, noise  # noqa: E402
 
 from hero_lib import MeshBuilder, NodeMat, frames, reset_scene, tube, weld  # noqa: E402
 from ue_export import export_asset  # noqa: E402
+import palm_bark  # noqa: E402
 
 GOLDEN = math.radians(137.508)
 
@@ -41,6 +43,61 @@ def mat_palm_bark():
     h = nm.add(nm.mul(nm.math("SUBTRACT", 1.0, groove), 0.6), nm.mul(fib, 0.4))
     rough = nm.remap(groove, 0.0, 1.0, 0.86, 0.95)
     return nm.out(base, rough, height=h, bump=0.9, bump_dist=0.006)
+
+
+def mat_palm_roots():
+    nm = NodeMat("palm_roots")
+    n = nm.noise(nm.vec(nm.obj, (40, 40, 40)), 1.0, detail=4)
+    c = nm.mix((0.36, 0.26, 0.19), (0.22, 0.16, 0.12), n)
+    return nm.out(c, 0.9, height=n, bump=0.4, bump_dist=0.002)
+
+
+TRUNK_TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "SourceArt", "Textures", "Nature")
+
+
+def mat_trunk_tiling():
+    """Preview/export material of slot Trunk: the tiling bark set (UE builds its own M_PalmTrunk)."""
+    m = bpy.data.materials.new("Trunk")
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = nt.nodes["Principled BSDF"]
+
+    def img(k, cs):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(os.path.join(TRUNK_TEX, f"T_PalmTrunk_{k}.png"), check_existing=True)
+        t.image.colorspace_settings.name = cs
+        t.image.alpha_mode = "CHANNEL_PACKED"
+        return t
+    bc = img("BC", "sRGB")
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = 0.6
+    nt.links.new(bc.outputs["Alpha"], mul.inputs[0])
+    nt.links.new(mul.outputs[0], mix.inputs[0])
+    nt.links.new(bc.outputs["Color"], mix.inputs[6])
+    mix.inputs[7].default_value = (0.70, 0.70, 0.63, 1)
+    nt.links.new(mix.outputs[2], bs.inputs["Base Color"])
+    orm = img("ORM", "Non-Color")
+    sp = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(orm.outputs[0], sp.inputs[0])
+    nt.links.new(sp.outputs[1], bs.inputs["Roughness"])
+    n = img("N", "Non-Color")
+    s2 = nt.nodes.new("ShaderNodeSeparateColor")
+    c2 = nt.nodes.new("ShaderNodeCombineColor")
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1
+    nt.links.new(n.outputs[0], s2.inputs[0])
+    nt.links.new(s2.outputs[0], c2.inputs[0])
+    nt.links.new(s2.outputs[1], inv.inputs[1])
+    nt.links.new(inv.outputs[0], c2.inputs[1])
+    nt.links.new(s2.outputs[2], c2.inputs[2])
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(c2.outputs[0], nmap.inputs[1])
+    nt.links.new(nmap.outputs[0], bs.inputs["Normal"])
+    return m
 
 
 def mat_rachis():
@@ -217,14 +274,14 @@ def build_palm(variant, out, tex):
     random.seed(4100 + variant)
     reset_scene()
     M = {
-        "bark": mat_palm_bark(), "rachis": mat_rachis(), "sheath": mat_sheath(),
+        "bark": mat_palm_bark(), "roots": mat_palm_roots(), "rachis": mat_rachis(), "sheath": mat_sheath(),
         "nut_g": mat_coconut("nut_green", True), "nut_b": mat_coconut("nut_brown", False),
         "leaf": [mat_leaf("leaf_young", (0.30, 0.48, 0.13), (0.42, 0.52, 0.16)),
                  mat_leaf("leaf_mature", (0.17, 0.33, 0.08), (0.34, 0.40, 0.12)),
                  mat_leaf("leaf_old", (0.42, 0.46, 0.16), (0.62, 0.52, 0.22), dry=0.4),
                  mat_leaf("leaf_dead", (0.50, 0.40, 0.24), (0.42, 0.32, 0.18), dry=1.0)],
     }
-    mats = [M["bark"], M["rachis"], M["sheath"], M["nut_g"], M["nut_b"]] + M["leaf"]
+    mats = [M["bark"], M["roots"], M["rachis"], M["sheath"], M["nut_g"], M["nut_b"]] + M["leaf"]
     idx = {id(m): i for i, m in enumerate(mats)}
     MI = {k: (idx[id(v)] if not isinstance(v, list) else [idx[id(x)] for x in v]) for k, v in M.items()}
 
@@ -232,23 +289,47 @@ def build_palm(variant, out, tex):
     lean = [1.7, 0.7, 2.6][variant]
     yaw = rng.random() * math.tau
     mb = MeshBuilder()
-    P = _trunk_curve(rng, H, lean, yaw)
+    # T73: dense trunk (rings are real geometry, ~6 rows per ring) with its own tiling bark (slot Trunk)
+    P = _trunk_curve(rng, H, lean, yaw, n=int(H / 0.0125))
     n = len(P)
     t = np.linspace(0, 1, n)
+    dist = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
     r_base, r_mid, r_top = 0.26, 0.17, 0.14
     radii = r_top + (r_mid - r_top) * (1 - t) + (r_base - r_mid) * np.exp(-t * H / 0.9)
     seed = float(variant * 13.1)
+    SIDES = 40
+    ua = np.arange(SIDES + 1) / SIDES
+    ring_rows = [palm_bark.ring_profile(np.full(SIDES + 1, dv), ua) for dv in dist]
+    wear = np.clip((dist - 0.4) / 2.5, 0.35, 1.0)        # rings worn flatter near the foot
 
     def radial(i, a):
         z = t[i] * H
-        ring = (z / 0.075) % 1.0
-        bump = 0.035 * (ring ** 2.5) - 0.02 * math.exp(-((ring - 0.04) ** 2) / 0.002)
+        k = int(round(a / (2 * math.pi) * SIDES)) % SIDES
+        lip, grv = ring_rows[i][0][k], ring_rows[i][1][k]
+        bump = (0.030 * lip - 0.016 * grv) * wear[i]
         flare = 0.0
         if z < 0.6:
             flare = (0.6 - z) / 0.6 * 0.35 * max(0.0, noise.noise(Vector((math.cos(a) * 2.5, math.sin(a) * 2.5, seed))) + 0.3)
-        fis = 0.012 * noise.noise(Vector((math.cos(a) * 9, math.sin(a) * 9, z * 0.6 + seed)))
+        fis = 0.010 * noise.noise(Vector((math.cos(a) * 9, math.sin(a) * 9, z * 0.6 + seed)))
         return 1.0 + bump + flare + fis
-    tube(mb, P, radii, MI["bark"], sides=30, radial_fn=radial, cap_end=True)
+    tube(mb, P, radii, MI["bark"], sides=SIDES, radial_fn=radial, cap_end=True)
+
+    # adventitious roots fanning out over the sand around the foot
+    T0, N0, B0 = frames(P)
+    for k in range(int(rng.integers(60, 80))):
+        a = rng.random() * math.tau
+        z0 = 0.03 + 0.25 * rng.random() ** 1.5
+        i0 = int(z0 / H * (n - 1))
+        rr0 = radii[i0] * radial(i0, a) * 0.92
+        dirr = N0[i0] * math.cos(a) + B0[i0] * math.sin(a)
+        start = P[i0] + dirr * rr0
+        L = 0.08 + 0.24 * rng.random() ** 1.3
+        ss = np.linspace(0, 1, 9)
+        out_d = dirr * L * ss[:, None]
+        zz = start[2] * (1 - ss) ** 1.6 + 0.004
+        pts = np.column_stack([start[0] + out_d[:, 0], start[1] + out_d[:, 1], zz])
+        rad0 = 0.010 + 0.010 * rng.random()
+        tube(mb, pts, rad0 * (1 - 0.55 * ss), MI["roots"], sides=8, cap_end=True)
 
     top = P[-1]
     T, N, B = frames(P)
@@ -286,11 +367,44 @@ def build_palm(variant, out, tex):
     o = mb.build(f"palm{variant}", mats)
     weld(o)
     name = f"PalmCoconut_{'ABC'[variant]}"
-    return export_asset(name, "Nature", out_root=out, tex=tex, two_sided=True, foliage=True,
-                        collision="bands:palm_trunk:4", material="M_Foliage",
+    # remember the trunk + root faces and their tiling UVs (u around 0..1, v metres) before the atlas bake
+    me = o.data
+    trunk_ids = {MI["bark"]}   # roots stay in the atlas (reddish brown, no lichen)
+    polys = [p.index for p in me.polygons if p.material_index in trunk_ids]
+    is_root = {p.index for p in me.polygons if p.material_index == MI["roots"]}
+    uvsrc = me.uv_layers[0].data
+    keep = {}
+    for pi in polys:
+        p = me.polygons[pi]
+        su = 0.15 if pi in is_root else 1.0
+        for li in p.loop_indices:
+            u, v = uvsrc[li].uv
+            keep[li] = (u * su, v / palm_bark.TILE_V)
+
+    def trunk_slot(ob):
+        ob.data.materials.append(mat_trunk_tiling())
+        slot = len(ob.data.materials) - 1
+        for pi in polys:
+            ob.data.polygons[pi].material_index = slot
+        uv = ob.data.uv_layers["UVMap"].data
+        for li, val in keep.items():
+            uv[li].uv = val
+
+    meta = export_asset(name, "Nature", out_root=out, tex=tex, two_sided=True, foliage=True,
+                        collision="bands:palm_trunk:4", material="M_Foliage", post_bake=trunk_slot,
                         notes="Кокосовая пальма: настоящая геометрия листьев (Nanite foliage), без альфы. "
-                              "Материал двусторонний, листья — Subsurface/Two Sided Foliage. "
-                              "Ветер: ствол качается слабо, листья сильнее (World Position Offset по высоте).")
+                              "Слот 0 — крона (атлас, M_Foliage, двусторонний, Two Sided Foliage). "
+                              "Слот 1 Trunk (T73) — ствол и корни с тайлящейся корой "
+                              "SourceArt/Textures/Nature/T_PalmTrunk_BC/N/ORM: U = окружность ствола (0..1), "
+                              "V = 2,4 м ствола на тайл; альфа BC = маска лишайника. Материал M_PalmTrunk "
+                              "(tools/ue/import_t73_palm_trunks.py). Ветер: ствол качается слабо, листья сильнее "
+                              "(World Position Offset по высоте), у ствола и кроны должен быть один и тот же WPO.")
+    meta["material_slots"] = ["M_Foliage", "Trunk"]
+    meta["trunk_textures"] = {k: f"SourceArt/Textures/Nature/T_PalmTrunk_{k}.png" for k in ("BC", "N", "ORM")}
+    with open(os.path.join(out, "Nature", name, "asset.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    return meta
 
 
 # ================================================================== coastal rocks
