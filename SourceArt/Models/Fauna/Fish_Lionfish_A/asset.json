@@ -1,0 +1,30 @@
+{
+  "name": "Fish_Lionfish_A",
+  "type": "static",
+  "category": "Fauna",
+  "size_cm": [
+    37.0,
+    25.0,
+    31.1
+  ],
+  "triangles": 82588,
+  "nanite": false,
+  "foliage": false,
+  "two_sided": true,
+  "alpha_mask": true,
+  "collision": "UCX x1",
+  "material": "M_Fish",
+  "texture_size": 2048,
+  "material_slots": [
+    "Body",
+    "Fins"
+  ],
+  "textures": {
+    "BC": "T_Fish_Lionfish_A_BC.png (sRGB)",
+    "N": "T_Fish_Lionfish_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Fish_Lionfish_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Рыба 36 см (без хвоста 28 см), нос вдоль +X, центр — середина. Крылатка T71 (источник `lionfish`): ядовитые колючки спинного плавника, веерные грудные плавники. Реалистичная версия T24: чешуя, лучи плавников, глаз с роговицей — в нормалях и геометрии. Два слота материала: 0 Body — M_Fish (непрозрачный, слабое подповерхностное рассеяние, альфа BC = 1); 1 Fins — M_FishFin: двусторонний, полупрозрачный по альфе BC (лучи плотные, перепонка ~40 %), лучше Masked + Dither или Translucent с подповерхностным рассеянием. Плавание — синус-изгиб в WPO по X, амплитуда растёт к хвосту."
+}

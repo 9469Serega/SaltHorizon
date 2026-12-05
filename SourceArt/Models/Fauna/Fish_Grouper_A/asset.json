@@ -1,0 +1,30 @@
+{
+  "name": "Fish_Grouper_A",
+  "type": "static",
+  "category": "Fauna",
+  "size_cm": [
+    95.9,
+    27.9,
+    37.6
+  ],
+  "triangles": 85488,
+  "nanite": false,
+  "foliage": false,
+  "two_sided": true,
+  "alpha_mask": true,
+  "collision": "UCX x1",
+  "material": "M_Fish",
+  "texture_size": 2048,
+  "material_slots": [
+    "Body",
+    "Fins"
+  ],
+  "textures": {
+    "BC": "T_Fish_Grouper_A_BC.png (sRGB)",
+    "N": "T_Fish_Grouper_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Fish_Grouper_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Рыба 93 см (без хвоста 75 см), нос вдоль +X, центр — середина. Каменный окунь T71 (источник `grouper_scale`): массивный, большая пасть, мраморные пятна. Реалистичная версия T24: чешуя, лучи плавников, глаз с роговицей — в нормалях и геометрии. Два слота материала: 0 Body — M_Fish (непрозрачный, слабое подповерхностное рассеяние, альфа BC = 1); 1 Fins — M_FishFin: двусторонний, полупрозрачный по альфе BC (лучи плотные, перепонка ~40 %), лучше Masked + Dither или Translucent с подповерхностным рассеянием. Плавание — синус-изгиб в WPO по X, амплитуда растёт к хвосту."
+}
