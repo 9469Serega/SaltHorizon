@@ -8,7 +8,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHBarracudaRulesTest, "SaltHorizon.Fauna.BarracudaRules",
-	EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FSHBarracudaRulesTest::RunTest(const FString& Parameters)
 {
