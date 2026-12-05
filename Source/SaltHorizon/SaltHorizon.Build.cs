@@ -18,7 +18,8 @@ public class SaltHorizon : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"Water"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
