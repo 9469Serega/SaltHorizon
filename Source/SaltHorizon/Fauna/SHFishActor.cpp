@@ -23,6 +23,10 @@ ASHFishActor::ASHFishActor()
 void ASHFishActor::BeginPlay()
 {
 	Super::BeginPlay();
+	if (HasAuthority() || IsNetStartupActor())
+	{
+		SetActorScale3D(FVector(FSHSwimVisual::PickScale(this, SizeRange)));
+	}
 	Home = GetActorLocation();
 	Velocity = GetActorForwardVector() * CruiseSpeed;
 	if (HasAuthority())
@@ -31,7 +35,7 @@ void ASHFishActor::BeginPlay()
 	}
 	else
 	{
-		SetActorTickEnabled(false);
+		// Clients only animate the body (movement is replicated).
 	}
 }
 
@@ -74,6 +78,7 @@ FVector ASHFishActor::SteerToward(const FVector& Vel, const FVector& From, const
 void ASHFishActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const float BankDeg = SwimVisual.Update(Mesh, this, DeltaSeconds, CruiseSpeed, FleeSpeed, TailBeatHz);
 	if (bDead || !HasAuthority())
 	{
 		return;
@@ -109,7 +114,10 @@ void ASHFishActor::Tick(float DeltaSeconds)
 	}
 	if (!Velocity.IsNearlyZero())
 	{
-		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Velocity.Rotation(), DeltaSeconds, 6.f));
+		FRotator Want = Velocity.Rotation();
+		Want.Pitch = FMath::Clamp(Want.Pitch, -35.f, 35.f);
+		Want.Roll = BankDeg;
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Want, DeltaSeconds, 6.f));
 	}
 }
 

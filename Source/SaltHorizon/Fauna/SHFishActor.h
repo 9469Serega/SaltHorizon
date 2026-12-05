@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Fauna/SHSwimVisual.h"
 #include "SHFishActor.generated.h"
 
 class UStaticMeshComponent;
@@ -18,6 +19,14 @@ class SALTHORIZON_API ASHFishActor : public AActor
 
 public:
 	ASHFishActor();
+
+	/** Random body size (scale) of each fish, min..max. Real reef sizes, not toy-sized. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
+	FVector2D SizeRange = FVector2D(1.f, 1.f);
+
+	/** Tail beats per second: idle cruising .. full speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
+	FVector2D TailBeatHz = FVector2D(1.4f, 5.5f);
 
 	/** Wander this far (cm) from where it was placed / spawned. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish")
@@ -74,4 +83,5 @@ protected:
 	float RetargetTime = 0.f;
 	float FleeUntil = 0.f;
 	bool bDead = false;
+	FSHSwimVisual SwimVisual;
 };

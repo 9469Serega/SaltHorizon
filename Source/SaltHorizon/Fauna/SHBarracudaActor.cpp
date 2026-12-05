@@ -37,6 +37,10 @@ ASHBarracudaActor::ASHBarracudaActor()
 void ASHBarracudaActor::BeginPlay()
 {
 	Super::BeginPlay();
+	if (HasAuthority() || IsNetStartupActor())
+	{
+		SetActorScale3D(FVector(FSHSwimVisual::PickScale(this, SizeRange)));
+	}
 	HomeLocation = GetActorLocation();
 	SanitizeSettings();
 	Velocity = GetActorForwardVector() * CruiseSpeed;
@@ -44,7 +48,7 @@ void ASHBarracudaActor::BeginPlay()
 
 	if (!HasAuthority())
 	{
-		SetActorTickEnabled(false);
+		// Clients only animate the body (movement is replicated).
 		return;
 	}
 
@@ -192,6 +196,7 @@ void ASHBarracudaActor::TryAttack()
 void ASHBarracudaActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	const float BankDeg = SwimVisual.Update(Mesh, this, DeltaSeconds, CruiseSpeed, ChaseSpeed, TailBeatHz);
 	if (!HasAuthority() || bDead || DeltaSeconds <= 0.f)
 	{
 		return;
@@ -211,7 +216,10 @@ void ASHBarracudaActor::Tick(float DeltaSeconds)
 	}
 	if (!Velocity.IsNearlyZero())
 	{
-		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Velocity.Rotation(), DeltaSeconds, 5.f));
+		FRotator Want = Velocity.Rotation();
+		Want.Pitch = FMath::Clamp(Want.Pitch, -35.f, 35.f);
+		Want.Roll = BankDeg;
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), Want, DeltaSeconds, 5.f));
 	}
 }
 

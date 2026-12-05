@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Fauna/SHSwimVisual.h"
 #include "SHBarracudaActor.generated.h"
 
 class ASHCharacter;
@@ -17,6 +18,14 @@ class SALTHORIZON_API ASHBarracudaActor : public AActor
 
 public:
 	ASHBarracudaActor();
+
+	/** Random body size (scale) of each fish, min..max. Real reef sizes, not toy-sized. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
+	FVector2D SizeRange = FVector2D(1.1f, 1.4f);
+
+	/** Tail beats per second: idle cruising .. full speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
+	FVector2D TailBeatHz = FVector2D(0.9f, 3.6f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Hunt", meta = (ClampMin = "100.0", ClampMax = "10000.0"))
 	float DetectionRadius = 1800.f;
@@ -101,4 +110,5 @@ private:
 	float WanderTargetEndTime = 0.f;
 	float NextAttackTime = 0.f;
 	bool bDead = false;
+	FSHSwimVisual SwimVisual;
 };
