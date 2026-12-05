@@ -1838,7 +1838,7 @@ def build_lantern(out, tex):
     pole(acc, (0, 0, 0.03), (0.0, 0.0, 1.55), 0.026, 7510, taper=0.2, crook=0.006, ends=(0.0, 0.03))
     lash(acc, (0, 0, 0.28), (0, 0, 1), 0.027, 0.03, 4, 0.003, 7511)
     arm0 = np.array([0.0, 0.0, 1.42])
-    arm1 = np.array([0.0, 0.0, 1.42]) + np.array([0.0, 0.0, 0.0]) + np.array([0.13, 0.0, 0.06])
+    arm1 = np.array([0.0, 0.0, 1.42]) + np.array([0.0, 0.0, 0.0]) + np.array([0.085, 0.0, 0.05])
     pole(acc, arm0 - np.array([0.03, 0, 0.0]), arm1, 0.012, 7512, knots=False, taper=0.25, ends=(0.0, 0.02))
     lash(acc, arm0, (0, 0, 1), 0.027, 0.05, 5, 0.003, 7513, cross=(1, 0, 0))
     hook = arm1 + np.array([-0.012, 0, -0.012])
@@ -1847,7 +1847,7 @@ def build_lantern(out, tex):
          7525)
     return finish(acc, "lantern", "Фонарный столб: шест на крестовине, вверху кронштейн-сук, на шнуре висит фонарь из "
                   "жестяной банки с пробитым узором и конусной крышкой. Свет — точечным источником в центре фонаря "
-                  "~(13, 0, 113 см).", tex, out, collision="hull", ao=0.2, piece="lantern", size_cm=(30, 30, 160))
+                  "~(8, 0, 113 см).", tex, out, collision="hull", ao=0.2, piece="lantern", size_cm=(30, 30, 160))
 
 
 def build_wall_lamp(out, tex):
@@ -1886,10 +1886,10 @@ def build_wood_chair(out, tex):
     reset_scene()
     acc = SAcc()
     rng = np.random.default_rng(7701)
-    hx, hy, zs = 0.22, 0.21, 0.45
+    hx, hy, zs = 0.22, 0.19, 0.45
     for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
         top = 0.92 if sy > 0 else zs - 0.02
-        lean = 0.05 if sy > 0 else 0.0
+        lean = 0.04 if sy > 0 else 0.0
         pole(acc, (sx * hx, sy * hy - lean * 0.2, 0.0), (sx * hx, sy * hy + lean, top), 0.024, 7710 + i, taper=0.1, crook=0.005,
              ends=(0.0, 0.02))
     for i, (z, axis) in enumerate(((0.16, 0), (0.22, 1), (zs - 0.04, 0), (zs - 0.06, 1))):
@@ -1906,9 +1906,9 @@ def build_wood_chair(out, tex):
     for k, x in enumerate(np.linspace(-hx + 0.03, hx - 0.03, 4)):
         board(acc, (x, -hy - 0.02, zs - 0.025), (x, hy + 0.03, zs - 0.025), (0, 0, 1), 0.105, 0.022, 7750 + k)
     for k, z in enumerate((0.66, 0.84)):
-        y = hy + 0.05 * (z - zs) / (0.92 - zs) + 0.03
+        y = hy + 0.04 * (z - zs) / (0.92 - zs) + 0.004
         xs = np.linspace(-hx - 0.02, hx + 0.02, 20)
-        C = np.stack([xs, y + 0.025 * (1 - (xs / hx) ** 2), np.full_like(xs, z)], -1)
+        C = np.stack([xs, y + 0.018 * (1 - (xs / (hx + 0.02)) ** 2), np.full_like(xs, z)], -1)
         sweep(acc, C, 0.018, 7760 + k, wood_col(), K=20, rfn=lambda S, PHI, P0: -0.006 * np.abs(np.sin(PHI)) ** 3)
         for sx in (-1, 1):
             lash(acc, (sx * hx, y - 0.01, z), (0, 0, 1), 0.025, 0.04, 4, 0.0028, 7765 + k * 2 + int(sx > 0), cross=(1, 0, 0))
