@@ -1,0 +1,29 @@
+{
+  "name": "Item_berries",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    13.4,
+    9.1,
+    6.2
+  ],
+  "triangles": 8564,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_berries_BC.png (sRGB)",
+    "N": "T_Item_berries_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_berries_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Ягоды: гроздь тёмно-красных и лиловых ягод с налётом на веточке с двумя листьями. Начало координат — центр габаритов."
+}

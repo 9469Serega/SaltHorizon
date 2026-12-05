@@ -1,0 +1,29 @@
+{
+  "name": "Item_obsidian",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    10.8,
+    8.9,
+    6.7
+  ],
+  "triangles": 5120,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_obsidian_BC.png (sRGB)",
+    "N": "T_Item_obsidian_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_obsidian_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Обсидиан: стеклянно-чёрный осколок с острыми раковистыми гранями. Начало координат — центр габаритов."
+}

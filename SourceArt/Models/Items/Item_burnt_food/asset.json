@@ -1,0 +1,29 @@
+{
+  "name": "Item_burnt_food",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    14.6,
+    10.1,
+    3.3
+  ],
+  "triangles": 2552,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_burnt_food_BC.png (sRGB)",
+    "N": "T_Item_burnt_food_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_burnt_food_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Подгоревшая еда: обугленные, потрескавшиеся куски с тлеющими краями. Начало координат — центр габаритов."
+}

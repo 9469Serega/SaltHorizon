@@ -1,0 +1,29 @@
+{
+  "name": "Item_paint_brush",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    29.1,
+    2.5,
+    2.4
+  ],
+  "triangles": 24820,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_paint_brush_BC.png (sRGB)",
+    "N": "T_Item_paint_brush_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_paint_brush_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Кисть с краской: палочка с корой, пучок волокон примотан нитью, кончик в бирюзовой краске. Инструмент: начало координат — середина хвата, X — вперёд к рабочей части, лезвие/боёк смотрит в +Z."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Item_clay",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    12.5,
+    10.4,
+    5.3
+  ],
+  "triangles": 1920,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_clay_BC.png (sRGB)",
+    "N": "T_Item_clay_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_clay_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Глина: влажный ком красной глины с вмятинами от пальцев. Начало координат — центр габаритов."
+}

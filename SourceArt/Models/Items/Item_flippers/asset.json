@@ -1,0 +1,29 @@
+{
+  "name": "Item_flippers",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    44.0,
+    35.0,
+    7.3
+  ],
+  "triangles": 14232,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_flippers_BC.png (sRGB)",
+    "N": "T_Item_flippers_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_flippers_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Ласты: пара — чёрные калоши и синие лопасти с рёбрами по краям, следы соли. Начало координат — центр габаритов."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Item_crab_meat",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    23.3,
+    30.5,
+    4.7
+  ],
+  "triangles": 9360,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 1024,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_crab_meat_BC.png (sRGB)",
+    "N": "T_Item_crab_meat_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_crab_meat_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Сырой краб: оливково-бурый мангровый краб с зернистым панцирем и массивными клешнями. Начало координат — центр габаритов."
+}
