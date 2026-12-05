@@ -1,0 +1,29 @@
+{
+  "name": "PalmFrond_Fallen_A",
+  "type": "static",
+  "category": "Nature",
+  "size_cm": [
+    389.9,
+    204.3,
+    12.5
+  ],
+  "triangles": 42388,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Foliage",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Foliage"
+  ],
+  "textures": {
+    "BC": "T_PalmFrond_Fallen_A_BC.png (sRGB)",
+    "N": "T_PalmFrond_Fallen_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_PalmFrond_Fallen_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Упавшая сухая ветвь кокосовой пальмы ~3,3 м: широкое основание-«сапог» с рваными волокнами, плоский черешок, скрученные ломаные листочки от бурых до серебристо-серых, лежит на земле. Под пальмами по 2–5, поворот по Z любой. Ветер не нужен (WindStrength 0 в MI). Без коллизии."
+}
