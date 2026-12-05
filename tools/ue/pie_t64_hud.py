@@ -7,7 +7,7 @@ import unreal
 OUT = r"C:\SaltHorizon\shots\ui"; os.makedirs(OUT, exist_ok=True)
 SHOTDIR = r"C:\SaltHorizon\Saved\Screenshots"
 PREFIX = os.environ.get("SH_UI_PREFIX", "t64")
-ITEMS = [("knife", 1), ("coconut", 3), ("raw_fish", 2), ("spear", 1), ("wood", 14), ("stone", 9), ("rope", 4), ("leaves", 20)]
+ITEMS = [("knife", 1), ("coconut", 3), ("raw_fish", 2), ("spear", 1), ("wood", 14), ("stone", 9), ("rope", 4), ("leaves", 20), ("stick", 12), ("vine", 8), ("scrap", 5), ("plastic", 6), ("kelp_leaf", 4)]
 st = {"n": 0, "pending": None}
 def pie():
     ws = unreal.EditorLevelLibrary.get_pie_worlds(False)
@@ -41,8 +41,18 @@ def tick(dt):
         C.log("UI", "items", [str(inv.get_slot(i).get_editor_property("item")) for i in range(9)])
     elif n == 240 and w:
         request(w, "hud")
-    elif n == 300:
+    elif n == 270 and pc:
+        pc.toggle_inventory()
+    elif n == 330 and w:
+        request(w, "inventory")
+    elif n == 360 and pc:
+        pc.close_menus(); pc.open_pause_menu()
+    elif n == 420 and w:
+        request(w, "pause")
+    elif n == 450 and pc:
+        pc.close_menus()
+    elif n == 470:
         C.lvl_sub.editor_request_end_play()
-    elif n >= 340:
+    elif n >= 510:
         unreal.unregister_slate_post_tick_callback(st["cb"]); unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
 st["cb"] = unreal.register_slate_post_tick_callback(tick)

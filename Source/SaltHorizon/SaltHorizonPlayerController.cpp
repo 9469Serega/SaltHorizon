@@ -7,7 +7,12 @@
 #include "InputMappingContext.h"
 #include "Player/SHCharacter.h"
 #include "UI/SHHUDWidget.h"
+#include "UI/SHGameMenus.h"
+#include "EnhancedInputComponent.h"
+#include "InputAction.h"
+#include "Kismet/GameplayStatics.h"
 #include "SaltHorizonCameraManager.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -19,6 +24,11 @@ ASaltHorizonPlayerController::ASaltHorizonPlayerController()
 {
 	// set the player camera manager class
 	PlayerCameraManagerClass = ASaltHorizonCameraManager::StaticClass();
+
+	static ConstructorHelpers::FObjectFinder<UInputAction> InventoryFinder(TEXT("/Game/Input/Actions/IA_Inventory.IA_Inventory"));
+	static ConstructorHelpers::FObjectFinder<UInputAction> PauseFinder(TEXT("/Game/Input/Actions/IA_Pause.IA_Pause"));
+	InventoryAction = InventoryFinder.Object;
+	PauseAction = PauseFinder.Object;
 }
 
 void ASaltHorizonPlayerController::BeginPlay()
@@ -110,8 +120,87 @@ void ASaltHorizonPlayerController::SetupInputComponent()
 				}
 			}
 		}
+
+		if (UEnhancedInputComponent* Enhanced = Cast<UEnhancedInputComponent>(InputComponent))
+		{
+			if (InventoryAction)
+			{
+				Enhanced->BindAction(InventoryAction, ETriggerEvent::Started, this, &ASaltHorizonPlayerController::ToggleInventory);
+			}
+			if (PauseAction)
+			{
+				Enhanced->BindAction(PauseAction, ETriggerEvent::Started, this, &ASaltHorizonPlayerController::OpenPauseMenu);
+			}
+		}
 	}
 	
+}
+
+bool ASaltHorizonPlayerController::IsMenuOpen() const
+{
+	return (InventoryScreen && InventoryScreen->IsInViewport()) || (PauseMenu && PauseMenu->IsInViewport());
+}
+
+void ASaltHorizonPlayerController::ToggleInventory()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenus();
+		return;
+	}
+	if (!InventoryScreen)
+	{
+		InventoryScreen = CreateWidget<USHInventoryScreen>(this, USHInventoryScreen::StaticClass());
+		InventoryScreen->OnCloseRequested.BindUObject(this, &ASaltHorizonPlayerController::CloseMenus);
+	}
+	InventoryScreen->SetCharacter(Cast<ASHCharacter>(GetPawn()));
+	InventoryScreen->AddToPlayerScreen(10);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(InventoryScreen->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+}
+
+void ASaltHorizonPlayerController::OpenPauseMenu()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenus();
+		return;
+	}
+	if (!PauseMenu)
+	{
+		PauseMenu = CreateWidget<USHPauseMenu>(this, USHPauseMenu::StaticClass());
+		PauseMenu->OnResumeRequested.BindUObject(this, &ASaltHorizonPlayerController::CloseMenus);
+	}
+	PauseMenu->AddToPlayerScreen(20);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(PauseMenu->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+	// Pause only when nobody else shares the world (listen-server games keep running).
+	if (GetNetMode() == NM_Standalone)
+	{
+		UGameplayStatics::SetGamePaused(this, true);
+	}
+}
+
+void ASaltHorizonPlayerController::CloseMenus()
+{
+	if (InventoryScreen && InventoryScreen->IsInViewport())
+	{
+		InventoryScreen->RemoveFromParent();
+		InventoryScreen->SetCharacter(nullptr);
+	}
+	if (PauseMenu && PauseMenu->IsInViewport())
+	{
+		PauseMenu->RemoveFromParent();
+	}
+	UGameplayStatics::SetGamePaused(this, false);
+	SetInputMode(FInputModeGameOnly());
+	SetShowMouseCursor(false);
 }
 
 bool ASaltHorizonPlayerController::ShouldUseTouchControls() const
