@@ -1,0 +1,15 @@
+{
+ "name": "Crab_Mud",
+ "type": "skeletal",
+ "category": "Fauna",
+ "size_cm": 30.0,
+ "triangles": 30000,
+ "texture_size": 2048,
+ "material": "M_Prop (default lit)",
+ "textures": {
+  "BC": "T_Crab_Mud_BC.png (sRGB)",
+  "N": "T_Crab_Mud_N.png (Normalmap, DirectX)",
+  "ORM": "T_Crab_Mud_ORM.png (Masks: R AO, G roughness, B metallic 0)"
+ },
+ "notes": "Мангровый краб T71 (источник `crab_meat`): панцирь 20 см, правая клешня-дробилка больше. Начало — на земле под серединой тела, X вперёд, ходит боком (Walk/Run к +Y). Клипы без смещения корня: Idle, Walk, Run, Attack (щипок в 0,45 с), Burrow (зарывается на 4,5 см, держать последний кадр), Hit, Death (на спину)."
+}

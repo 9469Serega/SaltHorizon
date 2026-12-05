@@ -1,0 +1,79 @@
+{
+ "name": "Turtle_Green",
+ "skeletal_mesh": "SK_Turtle_Green",
+ "size_cm": 125.0,
+ "tris": 40000,
+ "clips": {
+  "Swim": {
+   "file": "A_Turtle_Green_Swim.fbx",
+   "seconds": 2.4,
+   "loop": true
+  },
+  "SwimFast": {
+   "file": "A_Turtle_Green_SwimFast.fbx",
+   "seconds": 1.4,
+   "loop": true
+  },
+  "Glide": {
+   "file": "A_Turtle_Green_Glide.fbx",
+   "seconds": 4.0,
+   "loop": true
+  },
+  "TurnL": {
+   "file": "A_Turtle_Green_TurnL.fbx",
+   "seconds": 2.4,
+   "loop": true
+  },
+  "TurnR": {
+   "file": "A_Turtle_Green_TurnR.fbx",
+   "seconds": 2.4,
+   "loop": true
+  },
+  "Breathe": {
+   "file": "A_Turtle_Green_Breathe.fbx",
+   "seconds": 3.0,
+   "loop": false
+  },
+  "Crawl": {
+   "file": "A_Turtle_Green_Crawl.fbx",
+   "seconds": 2.2,
+   "loop": true
+  },
+  "Hit": {
+   "file": "A_Turtle_Green_Hit.fbx",
+   "seconds": 0.8,
+   "loop": false
+  },
+  "Death": {
+   "file": "A_Turtle_Green_Death.fbx",
+   "seconds": 4.0,
+   "loop": false
+  }
+ },
+ "bones": [
+  "root",
+  "body",
+  "neck",
+  "head",
+  "jaw",
+  "tail",
+  "flipper_l_1",
+  "flipper_l_2",
+  "flipper_l_3",
+  "flipper_l_4",
+  "hind_l_1",
+  "hind_l_2",
+  "flipper_r_1",
+  "flipper_r_2",
+  "flipper_r_3",
+  "flipper_r_4",
+  "hind_r_1",
+  "hind_r_2"
+ ],
+ "fps": 30,
+ "forward": "+X",
+ "origin": "centre of the shell; plastron bottom at Z -13 cm (lay it on the sand there)",
+ "carapace_length_cm": 95.0,
+ "flipper_span_cm": 160,
+ "breathe_time_s": 1.2
+}

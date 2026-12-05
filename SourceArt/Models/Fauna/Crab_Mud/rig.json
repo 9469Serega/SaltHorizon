@@ -1,0 +1,95 @@
+{
+ "name": "Crab_Mud",
+ "skeletal_mesh": "SK_Crab_Mud",
+ "size_cm": 30.0,
+ "tris": 30000,
+ "clips": {
+  "Idle": {
+   "file": "A_Crab_Mud_Idle.fbx",
+   "seconds": 3.0,
+   "loop": true
+  },
+  "Walk": {
+   "file": "A_Crab_Mud_Walk.fbx",
+   "seconds": 0.8,
+   "loop": true
+  },
+  "Run": {
+   "file": "A_Crab_Mud_Run.fbx",
+   "seconds": 0.45,
+   "loop": true
+  },
+  "Attack": {
+   "file": "A_Crab_Mud_Attack.fbx",
+   "seconds": 1.0,
+   "loop": false
+  },
+  "Burrow": {
+   "file": "A_Crab_Mud_Burrow.fbx",
+   "seconds": 2.0,
+   "loop": false
+  },
+  "Hit": {
+   "file": "A_Crab_Mud_Hit.fbx",
+   "seconds": 0.5,
+   "loop": false
+  },
+  "Death": {
+   "file": "A_Crab_Mud_Death.fbx",
+   "seconds": 1.6,
+   "loop": false
+  }
+ },
+ "bones": [
+  "root",
+  "body",
+  "eye_l",
+  "claw_l_1",
+  "claw_l_2",
+  "claw_l_3",
+  "claw_l_finger",
+  "leg_l1_1",
+  "leg_l1_2",
+  "leg_l1_3",
+  "leg_l1_4",
+  "leg_l2_1",
+  "leg_l2_2",
+  "leg_l2_3",
+  "leg_l2_4",
+  "leg_l3_1",
+  "leg_l3_2",
+  "leg_l3_3",
+  "leg_l3_4",
+  "leg_l4_1",
+  "leg_l4_2",
+  "leg_l4_3",
+  "leg_l4_4",
+  "eye_r",
+  "claw_r_1",
+  "claw_r_2",
+  "claw_r_3",
+  "claw_r_finger",
+  "leg_r1_1",
+  "leg_r1_2",
+  "leg_r1_3",
+  "leg_r1_4",
+  "leg_r2_1",
+  "leg_r2_2",
+  "leg_r2_3",
+  "leg_r2_4",
+  "leg_r3_1",
+  "leg_r3_2",
+  "leg_r3_3",
+  "leg_r3_4",
+  "leg_r4_1",
+  "leg_r4_2",
+  "leg_r4_3",
+  "leg_r4_4"
+ ],
+ "fps": 30,
+ "forward": "+X (walks sideways: Walk / Run move toward +Y)",
+ "origin": "ground under the body",
+ "carapace_width_cm": 20.0,
+ "attack_damage_time_s": 0.45,
+ "burrow_sink_cm": 4.5
+}

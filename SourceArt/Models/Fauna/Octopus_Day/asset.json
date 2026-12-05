@@ -1,0 +1,15 @@
+{
+ "name": "Octopus_Day",
+ "type": "skeletal",
+ "category": "Fauna",
+ "size_cm": 110.0,
+ "triangles": 36000,
+ "texture_size": 2048,
+ "material": "M_Prop (default lit)",
+ "textures": {
+  "BC": "T_Octopus_Day_BC.png (sRGB)",
+  "N": "T_Octopus_Day_N.png (Normalmap, DirectX)",
+  "ORM": "T_Octopus_Day_ORM.png (Masks: R AO, G roughness, B metallic 0)"
+ },
+ "notes": "Дневной осьминог T71 (источник `octopus_ink`): мантия 16 см, руки до 68 см. Начало — на дне под головой, X вперёд. Клипы без смещения корня: Idle, Crawl, Swim (реактивно, мантией вперёд к −X), Ink (облако чернил из воронки в 0,35 с), Grab (удар рук в 0,6 с), Hit, Death."
+}

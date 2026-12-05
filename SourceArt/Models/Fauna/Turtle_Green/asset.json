@@ -1,0 +1,15 @@
+{
+ "name": "Turtle_Green",
+ "type": "skeletal",
+ "category": "Fauna",
+ "size_cm": 125.0,
+ "triangles": 40000,
+ "texture_size": 4096,
+ "material": "M_Prop (default lit)",
+ "textures": {
+  "BC": "T_Turtle_Green_BC.png (sRGB)",
+  "N": "T_Turtle_Green_N.png (Normalmap, DirectX)",
+  "ORM": "T_Turtle_Green_ORM.png (Masks: R AO, G roughness, B metallic 0)"
+ },
+ "notes": "Зелёная черепаха T71 (источник `turtle_shell`): панцирь 95 см, щитки, водоросли и балянусы на корме. Начало — центр панциря, X вперёд. Клипы без смещения корня: Swim, SwimFast, Glide, TurnL/R, Breathe (всплывает за воздухом), Crawl (по пляжу), Hit, Death (переворачивается брюхом вверх)."
+}
