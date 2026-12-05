@@ -26,7 +26,19 @@ def shoot(w, p, name):
     pc = unreal.GameplayStatics.get_player_controller(w, 0)
     cm = pc.player_camera_manager
     C.log("MHFP", "shot", name, "pawn", p.get_actor_location() if p else None, "cam", cm.get_camera_location(), cm.get_camera_rotation(), "vt", pc.get_view_target().get_name())
-    st["wait"] = C._shoot(os.path.join(OUT, name))
+    # HighResShot run in the PIE world captures the game viewport; take_high_res_screenshot after the first shot
+    # sometimes grabbed the editor viewport instead (no arms, wrong pitch)
+    t0 = time.time(); dst = os.path.join(OUT, name); k = {"n": 0}
+    unreal.SystemLibrary.execute_console_command(w, "HighResShot 1920x1080")
+    def done():
+        k["n"] += 1
+        f = newest()
+        if f and os.path.getmtime(f) > t0 and os.path.getsize(f) > 0:
+            time.sleep(0.2); shutil.copyfile(f, dst); return True
+        if k["n"] % 150 == 0:
+            unreal.SystemLibrary.execute_console_command(w, "HighResShot 1920x1080")
+        return False
+    st["wait"] = done
 
 
 def select(p, item):
@@ -64,7 +76,7 @@ def tick(dt):
             av.set_material(0, unreal.load_asset("/Game/SaltHorizon/Characters/FPArms/MI_FPArms"))
         C.log("MHFP", "visual", av.get_skeletal_mesh_asset(), av.is_visible(), av.get_editor_property("leader_pose_component"))
         inv = p.get_component_by_class(unreal.SHInventoryComponent)
-        inv.add_item("axe", 1); inv.add_item("coconut", 2)
+        inv.add_item("axe", 1); inv.add_item("coconut", 2); inv.add_item("knife", 1); inv.add_item("spear", 1)
         for i in range(9):  # empty hands first
             if not str(inv.get_slot(i).get_editor_property("item")) or str(inv.get_slot(i).get_editor_property("item")) == "None":
                 inv.select_hotbar_slot(i); break
@@ -74,10 +86,16 @@ def tick(dt):
     elif n == 350 and p:
         pc.set_control_rotation(C.R(-8, st["yaw"])); select(p, "axe")
     elif n == 450: shoot(w, p, "fp_axe.png")
-    elif n == 460: st["walk"] = True
-    elif n == 520: shoot(w, p, "fp_walk.png")
-    elif n == 530: st["walk"] = False; C.lvl_sub.editor_request_end_play()
-    elif n >= 580:
+    elif n == 460 and p: select(p, "knife")
+    elif n == 560: shoot(w, p, "fp_knife.png")
+    elif n == 570 and p: select(p, "spear")
+    elif n == 670: shoot(w, p, "fp_spear.png")
+    elif n == 680 and p: select(p, "coconut")
+    elif n == 780: shoot(w, p, "fp_coconut.png")
+    elif n == 790 and p: select(p, "axe"); st["walk"] = True
+    elif n == 850: shoot(w, p, "fp_walk.png")
+    elif n == 860: st["walk"] = False; C.lvl_sub.editor_request_end_play()
+    elif n >= 910:
         unreal.unregister_slate_post_tick_callback(st["cb"]); unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
     if st["walk"] and p: p.add_movement_input(p.get_actor_forward_vector() * -1.0, 1.0, True)
 
