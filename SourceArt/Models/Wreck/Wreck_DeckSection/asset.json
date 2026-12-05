@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_DeckSection",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    343.9,
+    371.5,
+    49.3
+  ],
+  "triangles": 58370,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_ShipwreckWood",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_DeckSection_BC.png (sRGB)",
+    "N": "T_Wreck_DeckSection_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_DeckSection_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Обломок главной палубы ~3 × 3,4 м: три бимса, палубный настил, комингс главного люка. Лежит плашмя, начало — низ в центре. Коллизия — hull (можно заменить на complex)."
+}

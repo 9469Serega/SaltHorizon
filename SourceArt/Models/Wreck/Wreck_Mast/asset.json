@@ -1,0 +1,29 @@
+{
+  "name": "Wreck_Mast",
+  "type": "static",
+  "category": "Wreck",
+  "size_cm": [
+    980.1,
+    129.0,
+    37.2
+  ],
+  "triangles": 66450,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_ShipwreckWood",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_ShipwreckWood"
+  ],
+  "textures": {
+    "BC": "T_Wreck_Mast_BC.png (sRGB)",
+    "N": "T_Wreck_Mast_N.png (Normalmap, DirectX)",
+    "ORM": "T_Wreck_Mast_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Сломанная нижняя мачта шхуны (~9,4 м), лежит на боку вдоль X, начало — у расщеплённого шпора на уровне грунта (Z=0 — низ мачты). Топ с чиксами и остатком салинга, ржавые бугели, два соскочивших сегарса рядом. Коллизия — hull. Один слот M_ShipwreckWood (железо — тот же материал по текстуре)."
+}
