@@ -3,11 +3,11 @@
   "type": "static",
   "category": "Nature",
   "size_cm": [
-    826.8,
-    735.7,
-    1016.9
+    808.1,
+    782.7,
+    971.7
   ],
-  "triangles": 233602,
+  "triangles": 275616,
   "nanite": true,
   "foliage": true,
   "two_sided": true,
@@ -16,7 +16,8 @@
   "material": "M_Foliage",
   "texture_size": 2048,
   "material_slots": [
-    "M_Foliage"
+    "M_Foliage",
+    "Trunk"
   ],
   "textures": {
     "BC": "T_PalmCoconut_B_BC.png (sRGB)",
@@ -25,5 +26,10 @@
   },
   "sockets": [],
   "source": "",
-  "notes": "Кокосовая пальма: настоящая геометрия листьев (Nanite foliage), без альфы. Материал двусторонний, листья — Subsurface/Two Sided Foliage. Ветер: ствол качается слабо, листья сильнее (World Position Offset по высоте)."
+  "notes": "Кокосовая пальма: настоящая геометрия листьев (Nanite foliage), без альфы. Слот 0 — крона (атлас, M_Foliage, двусторонний, Two Sided Foliage). Слот 1 Trunk (T73) — ствол и корни с тайлящейся корой SourceArt/Textures/Nature/T_PalmTrunk_BC/N/ORM: U = окружность ствола (0..1), V = 2,4 м ствола на тайл; альфа BC = маска лишайника. Материал M_PalmTrunk (tools/ue/import_t73_palm_trunks.py). Ветер: ствол качается слабо, листья сильнее (World Position Offset по высоте), у ствола и кроны должен быть один и тот же WPO.",
+  "trunk_textures": {
+    "BC": "SourceArt/Textures/Nature/T_PalmTrunk_BC.png",
+    "N": "SourceArt/Textures/Nature/T_PalmTrunk_N.png",
+    "ORM": "SourceArt/Textures/Nature/T_PalmTrunk_ORM.png"
+  }
 }
