@@ -261,6 +261,26 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> HeldItemTP;
 
+	/** MetaHuman body seen by other players and in shadows (BP_Survivor). It follows the hidden mannequin's pose. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<class UChildActorComponent> BodyVisual;
+
+	/** MetaHuman Blueprint for BodyVisual; empty keeps the plain mannequin. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Salt Horizon|Appearance")
+	TSoftClassPtr<AActor> BodyVisualClass;
+
+	void SetupBodyVisual();
+
+public:
+	/** Test/shots: look at this character from an outside camera at Eye (aimed at Target), with the body drawn for
+	 *  its owner too and the first person arms hidden. bOn=false returns to the normal first person view. */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|Debug")
+	void DebugOutsideView(bool bOn, FVector Eye, FVector Target);
+
+protected:
+	UPROPERTY(Transient)
+	TObjectPtr<class ACameraActor> DebugCamera;
+
 	/** Death in Blueprint: death screen, ragdoll, sound. Runs on server and clients. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Salt Horizon", meta = (DisplayName = "On Died"))
 	void BP_OnDied(FName Cause);

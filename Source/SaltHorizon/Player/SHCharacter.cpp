@@ -29,6 +29,8 @@
 #include "Animation/AnimSequence.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Components/ChildActorComponent.h"
+#include "Camera/CameraActor.h"
 #include "Inventory/SHCraftingComponent.h"
 #include "Building/SHRaft.h"
 #include "Building/SHBuildable.h"
@@ -124,6 +126,10 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 	HeldItemTP->SetFirstPersonPrimitiveType(EFirstPersonPrimitiveType::WorldSpaceRepresentation);
 	HeldItemTP->SetOwnerNoSee(true);
 
+	BodyVisual = CreateDefaultSubobject<UChildActorComponent>(TEXT("Body Visual"));
+	BodyVisual->SetupAttachment(GetMesh());
+	BodyVisualClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/Survivor/Survivor/BP_Survivor.BP_Survivor_C")));
+
 	// Default animation/sound assets (T51 montages, T27/T50 cues); the Blueprint may override them.
 	static ConstructorHelpers::FObjectFinder<UAnimMontage> StrikeFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Strike.AM_FP_Strike"));
 	static ConstructorHelpers::FObjectFinder<UAnimMontage> SwimFinder(TEXT("/Game/SaltHorizon/Characters/FPArms/AM_FP_Swim.AM_FP_Swim"));
@@ -203,6 +209,7 @@ void ASHCharacter::BeginPlay()
 	// Sockets may be changed in the Blueprint after construction.
 	HeldItemFP->AttachToComponent(GetFirstPersonMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FirstPersonHandSocket);
 	HeldItemTP->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, ThirdPersonHandSocket);
+	SetupBodyVisual();
 	if (Inventory)
 	{
 		Inventory->OnHeldItemChanged.AddDynamic(this, &ASHCharacter::HandleHeldItemChanged);
@@ -1107,4 +1114,79 @@ void ASHCharacter::UpdateActionSounds()
 	{
 		PlayFeedbackAt(this, BuildPlaceSound, GetActorLocation() + GetActorForwardVector() * 150.f);
 	}
+}
+
+// ---------------------------------------------------------------- MetaHuman body
+
+void ASHCharacter::SetupBodyVisual()
+{
+	USkeletalMeshComponent* Driver = GetMesh();
+	if (!BodyVisual || !Driver || BodyVisualClass.IsNull())
+	{
+		return;
+	}
+	UClass* Cls = BodyVisualClass.LoadSynchronous();
+	if (!Cls)
+	{
+		return;
+	}
+	BodyVisual->SetChildActorClass(Cls);
+	BodyVisual->CreateChildActor();
+	AActor* Visual = BodyVisual->GetChildActor();
+	if (!Visual)
+	{
+		return;
+	}
+	// The mannequin keeps animating (anim BP, montages, sockets for held items) but is no longer drawn.
+	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Driver->SetRenderInMainPass(false);
+	Driver->SetRenderInDepthPass(false);
+	Driver->SetCastShadow(false);
+	TArray<UPrimitiveComponent*> Prims;
+	Visual->GetComponents<UPrimitiveComponent>(Prims);
+	for (UPrimitiveComponent* P : Prims)
+	{
+		P->SetOwnerNoSee(true);
+		P->bCastHiddenShadow = true;
+		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (USkeletalMeshComponent* Sk = Cast<USkeletalMeshComponent>(P))
+		{
+			// a follower draws the leader's component-space pose in its own space, so the spaces must match
+			Sk->SetWorldTransform(Driver->GetComponentTransform());
+			Sk->SetLeaderPoseComponent(Driver, true);
+		}
+	}
+}
+
+void ASHCharacter::DebugOutsideView(bool bOn, FVector Eye, FVector Target)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !GetWorld())
+	{
+		return;
+	}
+	if (AActor* Visual = BodyVisual ? BodyVisual->GetChildActor() : nullptr)
+	{
+		TArray<UPrimitiveComponent*> Prims;
+		Visual->GetComponents<UPrimitiveComponent>(Prims);
+		for (UPrimitiveComponent* P : Prims)
+		{
+			P->SetOwnerNoSee(!bOn);
+		}
+	}
+	if (USkeletalMeshComponent* FP = GetFirstPersonMesh())
+	{
+		FP->SetVisibility(!bOn, true);
+	}
+	if (!bOn)
+	{
+		PC->SetViewTarget(this);
+		return;
+	}
+	if (!DebugCamera)
+	{
+		DebugCamera = GetWorld()->SpawnActor<ACameraActor>(Eye, FRotator::ZeroRotator);
+	}
+	DebugCamera->SetActorLocationAndRotation(Eye, (Target - Eye).Rotation());
+	PC->SetViewTarget(DebugCamera);
 }
