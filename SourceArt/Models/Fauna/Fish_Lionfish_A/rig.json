@@ -1,0 +1,65 @@
+{
+ "name": "Fish_Lionfish_A",
+ "skeletal_mesh": "SK_Fish_Lionfish_A",
+ "skeleton": "SK_Fish_Lionfish_A_Skeleton",
+ "mode": "labriform",
+ "bones": [
+  "root",
+  "head",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "spine_04",
+  "spine_05",
+  "caudal",
+  "pec_l",
+  "pec_r"
+ ],
+ "material_slots": [
+  "Body",
+  "Fins"
+ ],
+ "fin_faces": 9758,
+ "length_cm": 37.0,
+ "body_cm": 28.2,
+ "pivots_cm": {
+  "spine_01": 10.0,
+  "spine_02": 6.1,
+  "spine_03": 2.2,
+  "spine_04": -1.8,
+  "spine_05": -5.7,
+  "caudal": -9.7
+ },
+ "neck_cm": 10.0,
+ "adult_scale_range": [
+  0.9,
+  1.25
+ ],
+ "anims": {
+  "Swim": {
+   "file": "A_Fish_Lionfish_A_Swim.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "= частота ударов хвоста, Гц: скорость / (0,7 × длина тела)"
+  },
+  "Idle": {
+   "file": "A_Fish_Lionfish_A_Idle.fbx",
+   "seconds": 2.4,
+   "loop": true,
+   "play_rate": "1 при скорости < 15 см/с"
+  },
+  "TurnL": {
+   "file": "A_Fish_Lionfish_A_TurnL.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  },
+  "TurnR": {
+   "file": "A_Fish_Lionfish_A_TurnR.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  }
+ },
+ "fps": 30
+}

@@ -1,0 +1,65 @@
+{
+ "name": "Fish_Grouper_A",
+ "skeletal_mesh": "SK_Fish_Grouper_A",
+ "skeleton": "SK_Fish_Grouper_A_Skeleton",
+ "mode": "carangiform",
+ "bones": [
+  "root",
+  "head",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "spine_04",
+  "spine_05",
+  "caudal",
+  "pec_l",
+  "pec_r"
+ ],
+ "material_slots": [
+  "Body",
+  "Fins"
+ ],
+ "fin_faces": 11184,
+ "length_cm": 95.9,
+ "body_cm": 76.0,
+ "pivots_cm": {
+  "spine_01": 24.4,
+  "spine_02": 13.9,
+  "spine_03": 3.4,
+  "spine_04": -7.0,
+  "spine_05": -17.5,
+  "caudal": -28.0
+ },
+ "neck_cm": 24.4,
+ "adult_scale_range": [
+  0.9,
+  1.4
+ ],
+ "anims": {
+  "Swim": {
+   "file": "A_Fish_Grouper_A_Swim.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "= частота ударов хвоста, Гц: скорость / (0,7 × длина тела)"
+  },
+  "Idle": {
+   "file": "A_Fish_Grouper_A_Idle.fbx",
+   "seconds": 2.4,
+   "loop": true,
+   "play_rate": "1 при скорости < 15 см/с"
+  },
+  "TurnL": {
+   "file": "A_Fish_Grouper_A_TurnL.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  },
+  "TurnR": {
+   "file": "A_Fish_Grouper_A_TurnR.fbx",
+   "seconds": 1.0,
+   "loop": true,
+   "play_rate": "как Swim"
+  }
+ },
+ "fps": 30
+}

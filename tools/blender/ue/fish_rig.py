@@ -57,6 +57,9 @@ SPECIES = {
     "Fish_Parrot_A": dict(mode="labriform", head_frac=0.30, adult=(1.25, 1.6)),
     "Fish_Mackerel_A": dict(mode="thunniform", head_frac=0.26, adult=(1.1, 1.35)),
     "Fish_Barracuda_A": dict(mode="subcarangiform", head_frac=0.24, adult=(1.0, 1.25), jaw=True),
+    "Fish_Grouper_A": dict(mode="carangiform", head_frac=0.31, adult=(0.9, 1.4)),
+    # lionfish: the huge fans only ripple a little (a full labriform stroke would fold them edge-on)
+    "Fish_Lionfish_A": dict(mode="labriform", head_frac=0.30, adult=(0.9, 1.25), tweak=dict(pect=7.0, pect_off=0.0, idle_pect=9.0)),
 }
 SPINE = ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05", "caudal"]
 
@@ -229,7 +232,7 @@ def axis_in_bone(arm, bname, world_axis):
 
 
 def make_action(arm, sp, name, seconds, kind, pec_sign):
-    md = MODES[sp["mode"]]
+    md = dict(MODES[sp["mode"]], **sp.get("tweak", {}))
     n = int(round(seconds * FPS))
     act = bpy.data.actions.new(name)
     arm.animation_data_create()

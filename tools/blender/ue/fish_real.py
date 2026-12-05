@@ -157,6 +157,49 @@ SPECIES = {
             pelv=dict(t=0.395, len=0.085, rays=6),
         ),
     ),
+    # Brown-marbled grouper type (T71, source of grouper_scale): heavy robust body, big head with a wide
+    # mouth and jutting lower jaw, one long continuous dorsal, rounded tail, pectoral and soft fins;
+    # small scales, marbled with dark blotches and peppered with small dark spots.
+    "Fish_Grouper_A": dict(
+        vol=1.3, SL=0.75, n=2.2, seed=71, jaw=0.010, feat=2.0,
+        prof_t=[0, 0.03, 0.08, 0.15, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
+        top=[0, 0.036, 0.078, 0.122, 0.163, 0.186, 0.190, 0.176, 0.146, 0.110, 0.091, 0.086],
+        bot=[0, -0.042, -0.082, -0.116, -0.144, -0.158, -0.155, -0.138, -0.108, -0.080, -0.069, -0.065],
+        wid_t=[0, 0.03, 0.08, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 1.0],
+        wid=[0, 0.030, 0.055, 0.075, 0.090, 0.088, 0.075, 0.055, 0.037, 0.030],
+        eye=(0.125, 0.47, 0.026), op_t=0.33, mouth=((0.0, -0.012), (0.135, -0.048)), beak=0.0,
+        scale=1 / 95, scale_h=0.6, lateral=(0.64, 0.34), iris_noise=0.25,
+        note="Каменный окунь T71 (источник `grouper_scale`): массивный, большая пасть, мраморные пятна. ",
+        fins=dict(
+            dorsal=dict(t=(0.31, 0.87), spines=11, soft=15, h=[(0, 0.05), (0.14, 0.085), (0.40, 0.070), (0.46, 0.085), (0.78, 0.100), (1, 0.05)],
+                        rake=(15, 52), notch_sp=0.24, notch_soft=0.02),
+            anal=dict(t=(0.67, 0.85), spines=3, soft=8, h=[(0, 0.05), (0.4, 0.115), (1, 0.05)], rake=(30, 52), notch_sp=0.18, notch_soft=0.02),
+            caudal=dict(len=0.24, spread=30, fork_min=1.18, q=1.6, rays=17),
+            pect=dict(t=0.315, z=(-0.04, -0.44), len=0.26, rays=17, peak=0.45, down=10, w=0.55),
+            pelv=dict(t=0.345, len=0.17, rays=6),
+        ),
+    ),
+    # Red lionfish (Pterois volitans, T71): banded maroon and cream, 13 long venomous dorsal spines standing
+    # free of the membrane, huge fan-like pectorals with banded rays, spotted clear soft fins, rounded tail.
+    "Fish_Lionfish_A": dict(
+        vol=1.2, SL=0.28, n=2.2, seed=83, feat=1.0,
+        prof_t=[0, 0.03, 0.08, 0.15, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
+        top=[0, 0.042, 0.088, 0.132, 0.170, 0.190, 0.184, 0.160, 0.124, 0.090, 0.072, 0.066],
+        bot=[0, -0.032, -0.072, -0.106, -0.130, -0.140, -0.135, -0.116, -0.090, -0.066, -0.056, -0.052],
+        wid_t=[0, 0.03, 0.08, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 1.0],
+        wid=[0, 0.026, 0.046, 0.062, 0.072, 0.068, 0.056, 0.040, 0.028, 0.022],
+        eye=(0.150, 0.52, 0.036), op_t=0.32, mouth=((0.0, 0.002), (0.090, -0.030)), beak=0.0,
+        scale=1 / 75, scale_h=0.35, lateral=(0.60, 0.40), iris_noise=0.3,
+        note="Крылатка T71 (источник `lionfish`): ядовитые колючки спинного плавника, веерные грудные плавники. ",
+        fins=dict(
+            dorsal=dict(t=(0.27, 0.86), spines=13, soft=11, h=[(0, 0.33), (0.18, 0.47), (0.44, 0.38), (0.53, 0.22), (0.57, 0.16), (0.80, 0.18), (1, 0.08)],
+                        rake=(18, 52), notch_sp=0.88, notch_soft=0.03),
+            anal=dict(t=(0.66, 0.84), spines=3, soft=7, h=[(0, 0.08), (0.35, 0.17), (1, 0.07)], rake=(35, 55), notch_sp=0.35, notch_soft=0.03),
+            caudal=dict(len=0.30, spread=28, fork_min=1.12, q=1.6, rays=13),
+            pect=dict(t=0.31, z=(0.20, -0.50), len=0.62, rays=14, peak=0.50, down=0, w=0.70, a0=-55, fan=135, out=38, notch=0.42),
+            pelv=dict(t=0.35, len=0.30, rays=6),
+        ),
+    ),
 }
 
 
@@ -404,15 +447,15 @@ def build_fins(mb, body, sp):
         th = body.theta_for(p["t"], zf, side)
         base = body.point(np.full(n, p["t"]), th)
         base[:, 1] -= side * 0.0015
-        a = np.radians(p["down"] + (-18 + 70 * s))           # rays fan from up-back to down-back
-        out = math.radians(16)
-        L = p["len"] * SL * (0.30 + 0.70 * np.exp(-((s - p["peak"]) / 0.38) ** 2))
+        a = np.radians(p["down"] + (p.get("a0", -18) + p.get("fan", 70) * s))   # rays fan from up-back to down-back
+        out = math.radians(p.get("out", 16))
+        L = p["len"] * SL * (0.30 + 0.70 * np.exp(-((s - p["peak"]) / p.get("w", 0.38)) ** 2))
         d = np.stack([-np.cos(a) * math.cos(out), np.full(n, side * math.sin(out)), -np.sin(a)], -1)
         rays = d * L[:, None]
         bdir = np.gradient(base, axis=0)
         nrm = np.cross(bdir, rays)
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True) + 1e-12
-        fin_mesh_var(mb, base, rays, nrm, R_PECT, nr, np.full(n, 0.025), 0.010, 0.0022 * tk, 0.0004 * tk)
+        fin_mesh_var(mb, base, rays, nrm, R_PECT, nr, np.full(n, p.get("notch", 0.025)), 0.010, 0.0022 * tk, 0.0004 * tk)
     v = F["pelv"]
     nr = v["rays"]
     n = nr * 3 + 1
@@ -536,6 +579,19 @@ PALETTES = {
         head=(0.42, 0.47, 0.48), iris=(0.82, 0.78, 0.58), fin=(0.36, 0.37, 0.41), fin_ray=(0.22, 0.23, 0.27),
         fin_margin=(0.14, 0.14, 0.17), pect=(0.50, 0.53, 0.54), metal=0.05, rough=0.22, sheen=0.10,
         bar=(0.11, 0.14, 0.17), spot=(0.025, 0.028, 0.035), tip=(0.93, 0.93, 0.91),
+    ),
+    "Fish_Grouper_A": dict(
+        stops=[(-1.0, (0.80, 0.75, 0.62)), (-0.45, (0.66, 0.59, 0.45)), (0.1, (0.50, 0.42, 0.31)),
+               (0.6, (0.38, 0.31, 0.22)), (1.0, (0.30, 0.24, 0.17))],
+        head=(0.44, 0.37, 0.27), iris=(0.62, 0.50, 0.26), fin=(0.42, 0.35, 0.25), fin_ray=(0.30, 0.24, 0.17),
+        fin_margin=(0.18, 0.14, 0.10), pect=(0.52, 0.43, 0.30), metal=0.02, rough=0.42, sheen=0.04,
+        blotch=(0.21, 0.16, 0.11), spot=(0.11, 0.085, 0.065), pale=(0.86, 0.82, 0.70),
+    ),
+    "Fish_Lionfish_A": dict(
+        stops=[(-1.0, (0.96, 0.92, 0.87)), (0.0, (0.93, 0.86, 0.80)), (1.0, (0.86, 0.74, 0.68))],
+        head=(0.90, 0.80, 0.74), iris=(0.72, 0.24, 0.12), fin=(0.94, 0.91, 0.87), fin_ray=(0.56, 0.14, 0.10),
+        fin_margin=(0.60, 0.22, 0.16), pect=(0.86, 0.70, 0.62), metal=0.0, rough=0.36, sheen=0.03,
+        band=(0.46, 0.11, 0.07), thin=(0.30, 0.07, 0.05), spot=(0.20, 0.06, 0.05), memb_a=0.30,
     ),
 }
 
@@ -741,6 +797,62 @@ def paint_body(body, sp, pal, size):
         metal = metal * (1 - spots * zone)
         # dusky snout and lower-jaw tip
         col = mix(col, col * 0.7, smooth(0.06, 0.0, T) * 0.6)
+    elif name == "Fish_Grouper_A":
+        # marbling: large irregular dark blotches in loose vertical rows, pale net between them
+        bl = fbm((H, W), [26, 11], seed + 21)
+        rows = np.sin(X / (SL * 0.11) * math.tau + 1.2 * noise_l) * 0.5 + 0.5
+        blot = smooth(0.15, 0.75, bl + 0.55 * rows - 0.35) * smooth(-0.9, -0.4, zn) * smooth(0.02, 0.10, T)
+        col = mix(col, np.array(pal["blotch"]) * (0.9 + 0.2 * noise_m[..., None]), blot * 0.75)
+        net = smooth(0.08, 0.0, np.abs(bl + 0.55 * rows - 0.42)) * smooth(-0.9, -0.3, zn)
+        col = mix(col, mix(col, np.array(pal["pale"]), 0.5), net * 0.35)
+        # small dark spots everywhere on the body and head, a few pale ones on the back
+        cell = SL * 0.022
+        ci = np.floor(X / cell).astype(np.int64)
+        cj = np.floor(Yc / cell).astype(np.int64)
+        spots = np.zeros_like(X, np.float32)
+        pales = np.zeros_like(X, np.float32)
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                ii, jj = ci + di, cj + dj
+                cx = (ii + hash2(ii, jj, seed + 12)) * cell
+                cy = (jj + hash2(ii, jj, seed + 13)) * cell
+                rr = cell * (0.16 + 0.12 * hash2(ii, jj, seed + 14))
+                dd = np.sqrt((X - cx) ** 2 + (Yc - cy) ** 2) / rr
+                kind = hash2(ii, jj, seed + 11)
+                spots = np.maximum(spots, (kind < 0.62) * smooth(1.0, 0.55, dd + 0.2 * noise_f))
+                pales = np.maximum(pales, (kind > 0.92) * smooth(1.0, 0.55, dd + 0.2 * noise_f))
+        on = smooth(-0.85, -0.55, zn)
+        col = mix(col, np.array(pal["spot"]), spots * on * 0.70)
+        col = mix(col, np.array(pal["pale"]), pales * smooth(-0.1, 0.4, zn) * 0.45)
+        # dark moustache streak from the eye back over the cheek, pale lower lip
+        eye_t, eye_z, _ = sp["eye"]
+        streak = smooth(0.10, 0.03, np.abs(zn - (eye_z - 0.18) + (T - eye_t) * 0.9)) * smooth(0.10, 0.16, T) * smooth(0.32, 0.26, T)
+        col = mix(col, np.array(pal["blotch"]), streak * 0.6)
+        col = mix(col, np.array(pal["pale"]) * 0.95, smooth(-0.55, -0.85, zn) * smooth(0.14, 0.04, T) * 0.4)
+        rough = rough + 0.05 * spots * on
+    elif name == "Fish_Lionfish_A":
+        # vertical maroon bands, wide and thin alternating, leaning slightly back, wavy at the edges;
+        # on the head they turn around the eye (radiating bars)
+        period = SL * 0.085
+        lean = (zn + 1) * 0.35 * period
+        f = (X + lean) / period + 0.10 * noise_l + 0.06 * noise_m
+        d = (f % 1.0)
+        wide = smooth(0.06, 0.0, np.abs(d - 0.22) - 0.17)
+        thin = smooth(0.035, 0.0, np.abs(d - 0.70) - 0.03)
+        hair = smooth(0.02, 0.0, np.abs(d - 0.52) - 0.008) * 0.6 + smooth(0.02, 0.0, np.abs(d - 0.88) - 0.008) * 0.6
+        bod = smooth(0.18, 0.24, T) * smooth(-0.98, -0.85, zn)
+        col = mix(col, np.array(pal["band"]) * (0.9 + 0.15 * noise_m[..., None]), wide * bod * 0.92)
+        col = mix(col, np.array(pal["thin"]), np.maximum(thin, hair) * bod * 0.85)
+        eye_t, eye_z, _ = sp["eye"]
+        for ec in body.eye_centres()[0]:
+            rad = np.linalg.norm(P - ec, axis=-1)
+            near = smooth(SL * 0.20, SL * 0.12, rad)
+            ang = np.arctan2(P[..., 2] - ec[2], P[..., 0] - ec[0])
+            ray = np.abs(np.sin(ang * 4.0 + 0.3 * noise_l))
+            headbars = smooth(0.35, 0.15, ray) * smooth(0.25, 0.20, T) * smooth(SL * 0.03, SL * 0.05, rad) * near
+            col = mix(col, np.array(pal["band"]), headbars * 0.85)
+            col = mix(col, np.array(pal["band"]) * 0.8, smooth(0.06 * SL, 0.02 * SL, np.abs(rad - SL * 0.042)) * 0.7)
+        col = mix(col, np.array([0.98, 0.95, 0.92]), smooth(-0.6, -0.95, zn) * 0.35)
 
     # eyes: cornea, iris, pupil; dark orbit ring
     eyes, er = body.eye_centres()
@@ -808,12 +920,28 @@ def paint_fin(rect, size, pal, nrays, spines_frac, kind, seed):
     if name == "Fish_Barracuda_A" and kind in ("dorsal2", "anal"):
         lobe = smooth(0.62, 0.90, R) * smooth(0.40, 0.08, S)
         col = mix(col, np.array(pal["tip"]), lobe * 0.8)
+    if name == "Fish_Grouper_A":
+        sp_ = smooth(0.35, 0.15, np.abs(((S * nrays * 1.0) % 1.0) - 0.5) + 0.25 * np.abs(((R * 9 + 0.5 * noise) % 1.0) - 0.5))
+        col = mix(col, np.array(pal["spot"]), sp_ * smooth(0.05, 0.2, R) * 0.55)
+        if kind in ("caudal", "dorsal", "anal"):
+            col = mix(col, np.array(pal["pale"]), smooth(0.90, 0.99, R) * (1 - spiny) * 0.55)
+    if name == "Fish_Lionfish_A":
+        if kind == "pect":
+            bands = smooth(0.25, 0.10, np.abs(((R * 7.5 + 0.3 * noise) % 1.0) - 0.5))
+            memb = mix(np.array(pal["pect"]), np.array(pal["band"]), bands * 0.85)
+            col = mix(memb, mix(np.array([0.95, 0.92, 0.88]), np.array(pal["band"]), bands), ray)
+        else:
+            bands = smooth(0.24, 0.12, np.abs(((R * 6.0 + 0.2 * noise) % 1.0) - 0.5))
+            raycol = mix(np.array([0.97, 0.94, 0.90]), np.array(pal["fin_ray"]), bands)
+            col = mix(col, raycol, np.maximum(ray, spiny * 0.0) * 0.95)
+            spots = smooth(0.30, 0.12, np.abs(((R * 8.0 + 0.5 * S * nrays) % 1.0) - 0.5)) * (1 - spiny) * smooth(0.25, 0.08, dr)
+            col = mix(col, np.array(pal["spot"]), spots * 0.75)
     if name == "Fish_Snapper_A" and kind == "caudal":
         col = mix(col, np.array([0.30, 0.09, 0.09]), smooth(0.80, 0.99, R) * 0.45)
     height = 0.35 + 0.55 * ray - 0.25 * joints + 0.03 * noise
     rough = 0.38 - 0.08 * ray + 0.03 * noise
     metal = np.zeros((H, W), np.float32)
-    memb_a = {"finlet": 0.85, "pect": 0.80, "pelv": 0.75}.get(kind, 0.62)
+    memb_a = {"finlet": 0.85, "pect": 0.80, "pelv": 0.75}.get(kind, pal.get("memb_a", 0.62))
     alpha = memb_a + (1 - memb_a) * np.maximum(ray * 0.9, smooth(0.10, 0.0, R))
     alpha = alpha * (0.92 + 0.08 * noise)
     alpha = np.where(spiny, np.maximum(alpha, ray), alpha)
