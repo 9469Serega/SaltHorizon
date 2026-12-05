@@ -1,0 +1,29 @@
+{
+  "name": "Debris_plank",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    138.1,
+    22.0,
+    11.2
+  ],
+  "triangles": 79580,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_plank_BC.png (sRGB)",
+    "N": "T_Debris_plank_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_plank_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Корабельная доска 1,4 м: расщеплённый излом с щепой на одном конце, два гнутых ржавых гвоздя на другом, посеревшее дерево, снизу водоросли и уточки. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}

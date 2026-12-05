@@ -1,0 +1,29 @@
+{
+  "name": "Raft_door",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    202.0,
+    19.7,
+    300.8
+  ],
+  "triangles": 443476,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x4",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_door_BC.png (sRGB)",
+    "N": "T_Raft_door_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_door_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Стена с дощатой дверью 90×210 см (раскос, обвязки, петли из верёвки). Открытие — флаг door: C++ снимает коллизию створки (UCX_03). Ребро клетки: начало — середина стороны на уровне палубы, деталь идёт вдоль X (200 см), толщина по Y. Имя детали: door."
+}

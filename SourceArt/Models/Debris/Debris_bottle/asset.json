@@ -1,0 +1,29 @@
+{
+  "name": "Debris_bottle",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    27.2,
+    11.1,
+    7.2
+  ],
+  "triangles": 114880,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_bottle_BC.png (sRGB)",
+    "N": "T_Debris_bottle_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_bottle_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Плоская пластиковая бутылка ~1 л (ПНД) с красной винтовой крышкой: пожелтевшая, с остатками клея от этикетки, царапинами и двумя вмятинами; плавает на широкой стороне. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}

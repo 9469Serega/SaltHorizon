@@ -1,0 +1,29 @@
+{
+  "name": "Debris_crate",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    64.9,
+    40.4,
+    46.6
+  ],
+  "triangles": 74020,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_crate_BC.png (sRGB)",
+    "N": "T_Debris_crate_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_crate_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Деревянный решётчатый ящик 60×40×36 см: рейки с зазорами, угловые бруски, гвозди с ржавыми ореолами, сломанная рейка крышки, верёвочная ручка; посеревшее дерево, сидит в воде глубоко. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}

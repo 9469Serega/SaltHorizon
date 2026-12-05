@@ -1,0 +1,29 @@
+{
+  "name": "Debris_leaves",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    128.8,
+    114.7,
+    6.1
+  ],
+  "triangles": 29368,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": true,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_leaves_BC.png (sRGB)",
+    "N": "T_Debris_leaves_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_leaves_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Плавучий ворох пальмовых листьев ~1,4 м: три обломка вайи кокосовой пальмы с V-сложенными листочками, часть порвана, от зелёных до сухих бурых. Двусторонний. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}

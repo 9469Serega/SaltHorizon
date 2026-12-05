@@ -1,0 +1,40 @@
+{
+  "name": "Hook_A",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    25.4,
+    27.5,
+    54.0
+  ],
+  "triangles": 68148,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Hook_A_BC.png (sRGB)",
+    "N": "T_Hook_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Hook_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": {
+    "Rope": [
+      0,
+      0,
+      0
+    ],
+    "Grip": [
+      0,
+      0,
+      -0.14
+    ]
+  },
+  "source": "",
+  "notes": "Самодельный крюк-кошка ~55 см: деревянное древко, три загнутых ржавых прута арматуры с остатками чёрной краски, примотаны верёвкой. Начало координат — конец верёвки (сюда крепится CableComponent, сокет Rope), крюк висит вниз по -Z. Сокет Grip — хват в руке."
+}

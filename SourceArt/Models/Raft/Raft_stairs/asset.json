@@ -1,0 +1,29 @@
+{
+  "name": "Raft_stairs",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    360.8,
+    94.6,
+    21.4
+  ],
+  "triangles": 247428,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_stairs_BC.png (sRGB)",
+    "N": "T_Raft_stairs_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_stairs_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Лестница на следующий этаж (2 м вперёд, 3 м вверх): две тетивы-бревна и 11 ступеней-досок, привязанных верёвкой. Построена в системе рампы ASHRaft: X вдоль уклона (длина 3,6 м), начало — середина рампы. Имя детали: stairs."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Debris_scrap",
+  "type": "static",
+  "category": "Debris",
+  "size_cm": [
+    96.3,
+    56.6,
+    29.4
+  ],
+  "triangles": 164540,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Debris_scrap_BC.png (sRGB)",
+    "N": "T_Debris_scrap_N.png (Normalmap, DirectX)",
+    "ORM": "T_Debris_scrap_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Плавучий мусор ~60 см: изъеденный морем блок пенопласта, на нём рваный ржавый лист профнастила с дырами и остатками цинка, спутанная зелёная капроновая верёвка свисает в воду. Начало координат — точка актора ASHDebrisActor: ватерлиния на Z=+4 см (FloatOffset -4). Всё ниже — мокрое, в водорослях и морских уточках."
+}
