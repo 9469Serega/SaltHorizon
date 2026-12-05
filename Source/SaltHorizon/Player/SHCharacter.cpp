@@ -1,4 +1,6 @@
 #include "Player/SHCharacter.h"
+#include "UI/SHSettings.h"
+#include "Camera/CameraComponent.h"
 #include "Player/SHCharacterMovementComponent.h"
 #include "Player/SHFPArmsAnimInstance.h"
 #include "Survival/SHSurvivalComponent.h"
@@ -189,6 +191,10 @@ USHCharacterMovementComponent* ASHCharacter::GetSHMovement() const
 void ASHCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (UCameraComponent* Camera = GetFirstPersonCameraComponent())
+	{
+		Camera->SetFieldOfView(FSHPlayerSettings::Get().FieldOfView);
+	}
 	if (Survival)
 	{
 		Survival->OnDied.AddDynamic(this, &ASHCharacter::HandleDied);

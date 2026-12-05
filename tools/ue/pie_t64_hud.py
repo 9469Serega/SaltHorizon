@@ -50,9 +50,13 @@ def tick(dt):
     elif n == 420 and w:
         request(w, "pause")
     elif n == 450 and pc:
+        pc.open_settings()
+    elif n == 510 and w:
+        request(w, "settings")
+    elif n == 540 and pc:
         pc.close_menus()
-    elif n == 470:
+    elif n == 560:
         C.lvl_sub.editor_request_end_play()
-    elif n >= 510:
+    elif n >= 600:
         unreal.unregister_slate_post_tick_callback(st["cb"]); unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
 st["cb"] = unreal.register_slate_post_tick_callback(tick)

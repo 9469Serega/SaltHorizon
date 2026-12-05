@@ -12,6 +12,7 @@ class USHHUDWidget;
 class UInputAction;
 class USHInventoryScreen;
 class USHPauseMenu;
+class USHSettingsMenu;
 
 /**
  *  Simple first person Player Controller
@@ -43,6 +44,9 @@ public:
 	void OpenPauseMenu();
 	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
 	void CloseMenus();
+	/** Settings screen, opened from the pause menu; Back returns to the pause menu. */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void OpenSettings();
 	/** True while a full-screen menu has the mouse (inventory or pause). */
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|UI")
 	bool IsMenuOpen() const;
@@ -78,6 +82,10 @@ protected:
 	TObjectPtr<USHInventoryScreen> InventoryScreen;
 	UPROPERTY(Transient)
 	TObjectPtr<USHPauseMenu> PauseMenu;
+	UPROPERTY(Transient)
+	TObjectPtr<USHSettingsMenu> SettingsMenu;
+	void FocusMenu(class UUserWidget* Widget);
+	void BackFromSettings();
 
 
 	/** Pointer to the mobile controls widget */

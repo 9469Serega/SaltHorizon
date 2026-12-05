@@ -8,6 +8,7 @@
 #include "Player/SHCharacter.h"
 #include "UI/SHHUDWidget.h"
 #include "UI/SHGameMenus.h"
+#include "UI/SHSettings.h"
 #include "EnhancedInputComponent.h"
 #include "InputAction.h"
 #include "Kismet/GameplayStatics.h"
@@ -39,6 +40,7 @@ void ASaltHorizonPlayerController::BeginPlay()
 	{
 		OnPossessedPawnChanged.AddUniqueDynamic(this, &ASaltHorizonPlayerController::HandlePossessedPawnChanged);
 		CreateHUDWidget();
+		FSHPlayerSettings::Get().Apply(this);
 	}
 
 	
@@ -138,7 +140,8 @@ void ASaltHorizonPlayerController::SetupInputComponent()
 
 bool ASaltHorizonPlayerController::IsMenuOpen() const
 {
-	return (InventoryScreen && InventoryScreen->IsInViewport()) || (PauseMenu && PauseMenu->IsInViewport());
+	return (InventoryScreen && InventoryScreen->IsInViewport()) || (PauseMenu && PauseMenu->IsInViewport())
+		|| (SettingsMenu && SettingsMenu->IsInViewport());
 }
 
 void ASaltHorizonPlayerController::ToggleInventory()
@@ -173,13 +176,10 @@ void ASaltHorizonPlayerController::OpenPauseMenu()
 	{
 		PauseMenu = CreateWidget<USHPauseMenu>(this, USHPauseMenu::StaticClass());
 		PauseMenu->OnResumeRequested.BindUObject(this, &ASaltHorizonPlayerController::CloseMenus);
+		PauseMenu->OnSettingsRequested.BindUObject(this, &ASaltHorizonPlayerController::OpenSettings);
 	}
 	PauseMenu->AddToPlayerScreen(20);
-	FInputModeUIOnly Mode;
-	Mode.SetWidgetToFocus(PauseMenu->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
-	SetInputMode(Mode);
-	SetShowMouseCursor(true);
+	FocusMenu(PauseMenu);
 	// Pause only when nobody else shares the world (listen-server games keep running).
 	if (GetNetMode() == NM_Standalone)
 	{
@@ -187,8 +187,61 @@ void ASaltHorizonPlayerController::OpenPauseMenu()
 	}
 }
 
+void ASaltHorizonPlayerController::FocusMenu(UUserWidget* Widget)
+{
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(Widget->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	SetShowMouseCursor(true);
+}
+
+void ASaltHorizonPlayerController::OpenSettings()
+{
+	if (!SettingsMenu)
+	{
+		SettingsMenu = CreateWidget<USHSettingsMenu>(this, USHSettingsMenu::StaticClass());
+		SettingsMenu->OnBackRequested.BindUObject(this, &ASaltHorizonPlayerController::BackFromSettings);
+	}
+	if (PauseMenu && PauseMenu->IsInViewport())
+	{
+		PauseMenu->RemoveFromParent();
+	}
+	if (!SettingsMenu->IsInViewport())
+	{
+		SettingsMenu->AddToPlayerScreen(30);
+	}
+	SettingsMenu->LoadWorkingCopy();
+	FocusMenu(SettingsMenu);
+	if (GetNetMode() == NM_Standalone)
+	{
+		UGameplayStatics::SetGamePaused(this, true);
+	}
+}
+
+void ASaltHorizonPlayerController::BackFromSettings()
+{
+	if (SettingsMenu && SettingsMenu->IsInViewport())
+	{
+		SettingsMenu->RemoveFromParent();
+	}
+	if (PauseMenu)
+	{
+		PauseMenu->AddToPlayerScreen(20);
+		FocusMenu(PauseMenu);
+	}
+	else
+	{
+		CloseMenus();
+	}
+}
+
 void ASaltHorizonPlayerController::CloseMenus()
 {
+	if (SettingsMenu && SettingsMenu->IsInViewport())
+	{
+		SettingsMenu->RemoveFromParent();
+	}
 	if (InventoryScreen && InventoryScreen->IsInViewport())
 	{
 		InventoryScreen->RemoveFromParent();

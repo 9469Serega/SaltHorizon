@@ -79,6 +79,75 @@ private:
 	int32 PendingMoveFrom = INDEX_NONE;
 };
 
+/** Click target for a settings arrow (row, direction). */
+UCLASS()
+class SALTHORIZON_API USHSettingsClick : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	int32 Row = 0;
+	int32 Direction = 0;
+	TWeakObjectPtr<class USHSettingsMenu> Menu;
+
+	UFUNCTION()
+	void HandleClicked();
+};
+
+/** Settings: graphics (UGameUserSettings), mouse, field of view, volume. Apply saves; Back/Esc discards. */
+UCLASS()
+class SALTHORIZON_API USHSettingsMenu : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	DECLARE_DELEGATE(FOnBack);
+	FOnBack OnBackRequested;
+
+	/** Re-read the stored settings into the working copy (called each time the screen opens). */
+	void LoadWorkingCopy();
+	void StepRow(int32 Row, int32 Direction);
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+private:
+	struct FRow
+	{
+		FText Label;
+		TFunction<FText()> Value;
+		TFunction<void(int32)> Step;
+	};
+	void BuildRows();
+	void RefreshValues();
+	UFUNCTION()
+	void HandleApply();
+	UFUNCTION()
+	void HandleBack();
+	UFUNCTION()
+	void HandleDefaults();
+
+	TArray<FRow> Rows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> ValueTexts;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USHSettingsClick>> Clicks;
+
+	// Working copy
+	int32 Quality = 3;
+	int32 ResolutionIndex = 0;
+	TArray<FIntPoint> Resolutions;
+	int32 WindowMode = 0;
+	bool bVSync = false;
+	int32 FrameLimitIndex = 4;
+	bool bShowFPS = false;
+	float Sensitivity = 1.f;
+	bool bInvertY = false;
+	float FieldOfView = 90.f;
+	float Volume = 1.f;
+};
+
 /** Pause menu: resume, back to the main menu, quit. Esc resumes. */
 UCLASS()
 class SALTHORIZON_API USHPauseMenu : public UUserWidget
@@ -88,6 +157,8 @@ class SALTHORIZON_API USHPauseMenu : public UUserWidget
 public:
 	DECLARE_DELEGATE(FOnResume);
 	FOnResume OnResumeRequested;
+	DECLARE_DELEGATE(FOnSettings);
+	FOnSettings OnSettingsRequested;
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -96,6 +167,8 @@ protected:
 private:
 	UFUNCTION()
 	void HandleResume();
+	UFUNCTION()
+	void HandleSettings();
 	UFUNCTION()
 	void HandleMainMenu();
 	UFUNCTION()

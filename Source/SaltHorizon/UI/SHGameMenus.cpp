@@ -29,6 +29,8 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Player/SHCharacter.h"
 #include "UI/SHUIStyle.h"
+#include "UI/SHSettings.h"
+#include "GameFramework/GameUserSettings.h"
 
 using namespace SHUI;
 
@@ -534,6 +536,7 @@ void USHPauseMenu::NativeOnInitialized()
 		return Button;
 	};
 	AddButton(NSLOCTEXT("SaltHorizonUI", "Resume", "Продолжить"), true)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleResume);
+	AddButton(NSLOCTEXT("SaltHorizonUI", "Settings", "Настройки"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleSettings);
 	AddButton(NSLOCTEXT("SaltHorizonUI", "MainMenu", "Главное меню"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleMainMenu);
 	AddButton(NSLOCTEXT("SaltHorizonUI", "Quit", "Выйти из игры"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleQuit);
 }
@@ -553,6 +556,11 @@ void USHPauseMenu::HandleResume()
 	OnResumeRequested.ExecuteIfBound();
 }
 
+void USHPauseMenu::HandleSettings()
+{
+	OnSettingsRequested.ExecuteIfBound();
+}
+
 void USHPauseMenu::HandleMainMenu()
 {
 	UGameplayStatics::SetGamePaused(this, false);
@@ -562,4 +570,292 @@ void USHPauseMenu::HandleMainMenu()
 void USHPauseMenu::HandleQuit()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------------------------------
+
+namespace
+{
+	const int32 FrameLimits[] = { 30, 60, 120, 144, 0 };
+	FText OnOff(bool b)
+	{
+		return b ? NSLOCTEXT("SaltHorizonUI", "On", "Вкл") : NSLOCTEXT("SaltHorizonUI", "Off", "Выкл");
+	}
+}
+
+void USHSettingsClick::HandleClicked()
+{
+	if (USHSettingsMenu* Target = Menu.Get())
+	{
+		Target->StepRow(Row, Direction);
+	}
+}
+
+void USHSettingsMenu::LoadWorkingCopy()
+{
+	UGameUserSettings* GS = GEngine ? GEngine->GetGameUserSettings() : nullptr;
+	if (GS)
+	{
+		Quality = FMath::Clamp(GS->GetOverallScalabilityLevel(), 0, 3);
+		if (Quality < 0)
+		{
+			Quality = 3;
+		}
+		WindowMode = (int32)GS->GetFullscreenMode();
+		bVSync = GS->IsVSyncEnabled();
+		const int32 Limit = FMath::RoundToInt(GS->GetFrameRateLimit());
+		FrameLimitIndex = 4;
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(FrameLimits); ++Index)
+		{
+			if (FrameLimits[Index] == Limit)
+			{
+				FrameLimitIndex = Index;
+			}
+		}
+	}
+	Resolutions.Reset();
+	UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+	if (Resolutions.Num() == 0)
+	{
+		Resolutions = { FIntPoint(1280, 720), FIntPoint(1600, 900), FIntPoint(1920, 1080), FIntPoint(2560, 1440) };
+	}
+	const FIntPoint Current = GS ? GS->GetScreenResolution() : FIntPoint(1920, 1080);
+	ResolutionIndex = Resolutions.Num() - 1;
+	for (int32 Index = 0; Index < Resolutions.Num(); ++Index)
+	{
+		if (Resolutions[Index] == Current)
+		{
+			ResolutionIndex = Index;
+		}
+	}
+	const FSHPlayerSettings& PS = FSHPlayerSettings::Get();
+	bShowFPS = PS.bShowFPS;
+	Sensitivity = PS.MouseSensitivity;
+	bInvertY = PS.bInvertY;
+	FieldOfView = PS.FieldOfView;
+	Volume = PS.MasterVolume;
+	RefreshValues();
+}
+
+void USHSettingsMenu::BuildRows()
+{
+	Rows.Reset();
+	auto Cycle = [](int32& Value, int32 Count, int32 Dir) { Value = (Value + Dir + Count) % Count; };
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetQuality", "Качество графики"),
+		[this]() {
+			static const FText Names[] = { NSLOCTEXT("SaltHorizonUI", "Q0", "Низкое"), NSLOCTEXT("SaltHorizonUI", "Q1", "Среднее"), NSLOCTEXT("SaltHorizonUI", "Q2", "Высокое"), NSLOCTEXT("SaltHorizonUI", "Q3", "Эпическое") };
+			return Names[FMath::Clamp(Quality, 0, 3)]; },
+		[this, Cycle](int32 Dir) { Cycle(Quality, 4, Dir); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetResolution", "Разрешение"),
+		[this]() { const FIntPoint R = Resolutions.IsValidIndex(ResolutionIndex) ? Resolutions[ResolutionIndex] : FIntPoint(0, 0); return FText::FromString(FString::Printf(TEXT("%d × %d"), R.X, R.Y)); },
+		[this, Cycle](int32 Dir) { Cycle(ResolutionIndex, FMath::Max(1, Resolutions.Num()), Dir); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetWindow", "Режим экрана"),
+		[this]() {
+			static const FText Names[] = { NSLOCTEXT("SaltHorizonUI", "W0", "Полный экран"), NSLOCTEXT("SaltHorizonUI", "W1", "Окно без рамки"), NSLOCTEXT("SaltHorizonUI", "W2", "Окно") };
+			return Names[FMath::Clamp(WindowMode, 0, 2)]; },
+		[this, Cycle](int32 Dir) { Cycle(WindowMode, 3, Dir); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetVSync", "Вертикальная синхронизация"),
+		[this]() { return OnOff(bVSync); }, [this](int32) { bVSync = !bVSync; } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetFrameLimit", "Ограничение кадров"),
+		[this]() { const int32 L = FrameLimits[FrameLimitIndex]; return L > 0 ? FText::AsNumber(L) : NSLOCTEXT("SaltHorizonUI", "NoLimit", "Без ограничения"); },
+		[this, Cycle](int32 Dir) { Cycle(FrameLimitIndex, UE_ARRAY_COUNT(FrameLimits), Dir); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetFPS", "Счётчик кадров"),
+		[this]() { return OnOff(bShowFPS); }, [this](int32) { bShowFPS = !bShowFPS; } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetSens", "Чувствительность мыши"),
+		[this]() { return FText::FromString(FString::Printf(TEXT("%.1f"), Sensitivity)); },
+		[this](int32 Dir) { Sensitivity = FMath::Clamp(FMath::RoundToFloat((Sensitivity + 0.1f * Dir) * 10.f) / 10.f, 0.2f, 3.f); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetInvert", "Инверсия мыши по вертикали"),
+		[this]() { return OnOff(bInvertY); }, [this](int32) { bInvertY = !bInvertY; } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetFOV", "Угол обзора"),
+		[this]() { return FText::FromString(FString::Printf(TEXT("%d°"), FMath::RoundToInt(FieldOfView))); },
+		[this](int32 Dir) { FieldOfView = FMath::Clamp(FieldOfView + 5.f * Dir, 70.f, 110.f); } });
+	Rows.Add({ NSLOCTEXT("SaltHorizonUI", "SetVolume", "Громкость"),
+		[this]() { return FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Volume * 100.f))); },
+		[this](int32 Dir) { Volume = FMath::Clamp(FMath::RoundToFloat((Volume + 0.1f * Dir) * 10.f) / 10.f, 0.f, 1.f); } });
+}
+
+void USHSettingsMenu::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	SetIsFocusable(true);
+	if (!WidgetTree || WidgetTree->RootWidget)
+	{
+		return;
+	}
+	using namespace SHHUDStyle;
+	BuildRows();
+	UWidgetTree* Tree = WidgetTree;
+	UCanvasPanel* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Root"));
+	Tree->RootWidget = Canvas;
+	MakeBackdrop(Tree, Canvas);
+
+	UBorder* Panel = MakePanel(Tree, 18.f, FLinearColor(0.02f, 0.035f, 0.05f, 0.86f), FMargin(32.f, 26.f));
+	Center(Canvas, Panel);
+	UVerticalBox* List = Tree->ConstructWidget<UVerticalBox>();
+	Panel->SetContent(List);
+
+	UTextBlock* Title = MakeText(Tree, 26, Text);
+	Title->SetText(NSLOCTEXT("SaltHorizonUI", "SettingsTitle", "Настройки"));
+	List->AddChildToVerticalBox(Title)->SetPadding(FMargin(0.f, 0.f, 0.f, 14.f));
+
+	auto Section = [&](const FText& Name)
+	{
+		UTextBlock* Header = MakeText(Tree, 12, Accent);
+		Header->SetText(Name);
+		List->AddChildToVerticalBox(Header)->SetPadding(FMargin(0.f, 12.f, 0.f, 4.f));
+	};
+	auto Arrow = [&](int32 Row, int32 Dir) -> UButton*
+	{
+		UButton* Button = Tree->ConstructWidget<UButton>();
+		const FLinearColor Fill(0.08f, 0.1f, 0.13f, 0.9f);
+		Button->SetStyle(GlassButtonStyle(8.f, Fill, Fill * 1.8f, Fill * 0.8f));
+		UTextBlock* Glyph = MakeText(Tree, 14, Text);
+		Glyph->SetText(FText::FromString(Dir < 0 ? TEXT("‹") : TEXT("›")));
+		if (UButtonSlot* GlyphSlot = Cast<UButtonSlot>(Button->AddChild(Glyph)))
+		{
+			GlyphSlot->SetHorizontalAlignment(HAlign_Center);
+			GlyphSlot->SetVerticalAlignment(VAlign_Center);
+			GlyphSlot->SetPadding(FMargin(10.f, 2.f));
+		}
+		USHSettingsClick* Click = NewObject<USHSettingsClick>(this);
+		Click->Row = Row;
+		Click->Direction = Dir;
+		Click->Menu = this;
+		Clicks.Add(Click);
+		Button->OnClicked.AddDynamic(Click, &USHSettingsClick::HandleClicked);
+		return Button;
+	};
+
+	ValueTexts.Reset();
+	for (int32 Index = 0; Index < Rows.Num(); ++Index)
+	{
+		if (Index == 0)
+		{
+			Section(NSLOCTEXT("SaltHorizonUI", "SecGraphics", "ГРАФИКА И ЭКРАН"));
+		}
+		else if (Index == 6)
+		{
+			Section(NSLOCTEXT("SaltHorizonUI", "SecControls", "УПРАВЛЕНИЕ"));
+		}
+		else if (Index == 9)
+		{
+			Section(NSLOCTEXT("SaltHorizonUI", "SecSound", "ЗВУК"));
+		}
+		UHorizontalBox* Line = Tree->ConstructWidget<UHorizontalBox>();
+		USizeBox* LabelBox = Tree->ConstructWidget<USizeBox>();
+		LabelBox->SetWidthOverride(300.f);
+		UTextBlock* Label = MakeText(Tree, 14, Text, FName("Regular"));
+		Label->SetText(Rows[Index].Label);
+		LabelBox->AddChild(Label);
+		Line->AddChildToHorizontalBox(LabelBox)->SetVerticalAlignment(VAlign_Center);
+		Line->AddChildToHorizontalBox(Arrow(Index, -1))->SetVerticalAlignment(VAlign_Center);
+		USizeBox* ValueBox = Tree->ConstructWidget<USizeBox>();
+		ValueBox->SetWidthOverride(190.f);
+		UTextBlock* Value = MakeText(Tree, 14, Text);
+		Value->SetJustification(ETextJustify::Center);
+		ValueBox->AddChild(Value);
+		ValueTexts.Add(Value);
+		Line->AddChildToHorizontalBox(ValueBox)->SetVerticalAlignment(VAlign_Center);
+		Line->AddChildToHorizontalBox(Arrow(Index, 1))->SetVerticalAlignment(VAlign_Center);
+		List->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.f, 3.f));
+	}
+
+	UHorizontalBox* Buttons = Tree->ConstructWidget<UHorizontalBox>();
+	auto Bottom = [&](const FText& Label, bool bPrimary) -> UButton*
+	{
+		UButton* Button = Tree->ConstructWidget<UButton>();
+		const FLinearColor Fill = bPrimary ? FLinearColor(Accent.R, Accent.G, Accent.B, 0.92f) : FLinearColor(0.07f, 0.09f, 0.12f, 0.9f);
+		Button->SetStyle(GlassButtonStyle(12.f, Fill, bPrimary ? FLinearColor(1.f, 0.84f, 0.5f, 1.f) : Fill * 1.8f, Fill * 0.8f));
+		UTextBlock* Caption = MakeText(Tree, 14, bPrimary ? FLinearColor(0.08f, 0.06f, 0.03f, 1.f) : Text);
+		Caption->SetShadowColorAndOpacity(FLinearColor::Transparent);
+		Caption->SetText(Label);
+		if (UButtonSlot* CaptionSlot = Cast<UButtonSlot>(Button->AddChild(Caption)))
+		{
+			CaptionSlot->SetPadding(FMargin(22.f, 10.f));
+		}
+		Buttons->AddChildToHorizontalBox(Button)->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		return Button;
+	};
+	Bottom(NSLOCTEXT("SaltHorizonUI", "Apply", "Применить"), true)->OnClicked.AddDynamic(this, &USHSettingsMenu::HandleApply);
+	Bottom(NSLOCTEXT("SaltHorizonUI", "Defaults", "По умолчанию"), false)->OnClicked.AddDynamic(this, &USHSettingsMenu::HandleDefaults);
+	Bottom(NSLOCTEXT("SaltHorizonUI", "Back", "Назад"), false)->OnClicked.AddDynamic(this, &USHSettingsMenu::HandleBack);
+	List->AddChildToVerticalBox(Buttons)->SetPadding(FMargin(0.f, 22.f, 0.f, 0.f));
+
+	LoadWorkingCopy();
+}
+
+void USHSettingsMenu::RefreshValues()
+{
+	for (int32 Index = 0; Index < Rows.Num() && Index < ValueTexts.Num(); ++Index)
+	{
+		if (ValueTexts[Index])
+		{
+			ValueTexts[Index]->SetText(Rows[Index].Value());
+		}
+	}
+}
+
+void USHSettingsMenu::StepRow(int32 Row, int32 Direction)
+{
+	if (Rows.IsValidIndex(Row))
+	{
+		Rows[Row].Step(Direction);
+		RefreshValues();
+	}
+}
+
+void USHSettingsMenu::HandleApply()
+{
+	if (UGameUserSettings* GS = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		GS->SetOverallScalabilityLevel(Quality);
+		if (Resolutions.IsValidIndex(ResolutionIndex))
+		{
+			GS->SetScreenResolution(Resolutions[ResolutionIndex]);
+		}
+		GS->SetFullscreenMode((EWindowMode::Type)WindowMode);
+		GS->SetVSyncEnabled(bVSync);
+		GS->SetFrameRateLimit((float)FrameLimits[FrameLimitIndex]);
+		GS->ApplySettings(false);
+		GS->SaveSettings();
+	}
+	FSHPlayerSettings& PS = FSHPlayerSettings::Get();
+	PS.bShowFPS = bShowFPS;
+	PS.MouseSensitivity = Sensitivity;
+	PS.bInvertY = bInvertY;
+	PS.FieldOfView = FieldOfView;
+	PS.MasterVolume = Volume;
+	PS.Save();
+	PS.Apply(this);
+}
+
+void USHSettingsMenu::HandleDefaults()
+{
+	Quality = 3;
+	WindowMode = 0;
+	bVSync = false;
+	FrameLimitIndex = 4;
+	bShowFPS = false;
+	Sensitivity = 1.f;
+	bInvertY = false;
+	FieldOfView = 90.f;
+	Volume = 1.f;
+	RefreshValues();
+}
+
+void USHSettingsMenu::HandleBack()
+{
+	OnBackRequested.ExecuteIfBound();
+}
+
+FReply USHSettingsMenu::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		HandleBack();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
