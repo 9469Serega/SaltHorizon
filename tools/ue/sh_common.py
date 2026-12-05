@@ -39,16 +39,25 @@ def trace_z(x, y, only=None, top=3000.0, bottom=-4000.0):
 
 
 class ShotRunner:
-    """Runs steps on slate ticks: list of (delay_ticks, callable). Quits editor at end."""
+    """Runs steps on slate ticks: list of (delay_ticks, callable). A callable may return a predicate;
+    the runner then waits (max 900 ticks) until predicate() is True. Quits editor at end."""
 
     def __init__(self, steps, quit_at_end=True):
         self.steps = list(steps)
         self.i = 0
         self.wait = self.steps[0][0] if self.steps else 0
+        self.until = None
+        self.until_ticks = 0
         self.quit = quit_at_end
         self.h = unreal.register_slate_post_tick_callback(self.tick)
 
     def tick(self, dt):
+        if self.until is not None:
+            self.until_ticks += 1
+            if not self.until() and self.until_ticks < 900:
+                return
+            self.until = None
+            self.wait = 20
         if self.wait > 0:
             self.wait -= 1
             return
@@ -57,22 +66,46 @@ class ShotRunner:
             if self.quit:
                 unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
             return
+        r = None
         try:
-            self.steps[self.i][1]()
+            r = self.steps[self.i][1]()
         except Exception as e:
             log("SHOT_ERR", repr(e))
         self.i += 1
-        if self.i < len(self.steps):
+        if callable(r):
+            self.until, self.until_ticks = r, 0
+        elif self.i < len(self.steps):
             self.wait = self.steps[self.i][0]
 
 
-def shot_steps(shots, out_dir, settle=60):
+def _shoot(path):
+    """Request a 1920x1080 shot; re-request every 120 ticks until the file appears (requests get dropped sometimes)."""
+    if os.path.exists(path):
+        os.remove(path)
+    st = {"n": 0}
+
+    def req():
+        unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, path)
+    req()
+
+    def done():
+        st["n"] += 1
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            return True
+        if st["n"] % 120 == 0:
+            log("SHOT", "retry", path)
+            req()
+        return False
+    return done
+
+
+def shot_steps(shots, out_dir, settle=300):
     """shots: [(name, Vector, Rotator)] -> steps for ShotRunner."""
     os.makedirs(out_dir, exist_ok=True)
     steps = []
     for name, loc, rot in shots:
-        steps.append((60, lambda l=loc, r=rot: ue_sub.set_level_viewport_camera_info(l, r)))
-        steps.append((settle, lambda n=name: unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, os.path.join(out_dir, n))))
+        steps.append((40, lambda l=loc, r=rot: ue_sub.set_level_viewport_camera_info(l, r)))
+        steps.append((settle, lambda n=name: _shoot(os.path.join(out_dir, n))))
     steps.append((30, lambda: None))
     return steps
 

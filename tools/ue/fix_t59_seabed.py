@@ -9,6 +9,7 @@ n = 0
 for a in C.actor_sub.get_all_level_actors():
     if a.get_actor_label() == "OceanSeabed_Far":
         a.set_actor_scale3d(unreal.Vector(4200.0, 4200.0, 1.0))
+        l = a.get_actor_location(); a.set_actor_location(unreal.Vector(l.x, l.y, -12000.0), False, False)
         n += 1
 C.log("T59", C.world().get_name(), "seabed limited", n)
 C.lvl_sub.save_current_level()

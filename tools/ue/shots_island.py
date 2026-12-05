@@ -19,4 +19,4 @@ shots = [
     (f"{P}_horizon.png", C.V(9000 * K, 2000 * K, 250), C.R(-1, 20)),
     (f"{P}_inland.png", C.V(0, -3000, gz(0, -3000, 170)), C.R(-4, 60)),
 ]
-C.ShotRunner([(60, lambda: None)] + C.shot_steps(shots, r"C:\SaltHorizon\shots\t59", settle=90))
+C.ShotRunner([(60, lambda: None)] + C.shot_steps(shots, r"C:\SaltHorizon\shots\t59"))
