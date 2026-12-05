@@ -1,0 +1,29 @@
+{
+  "name": "SeaRod_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    17.7,
+    21.7,
+    66.2
+  ],
+  "triangles": 222444,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_SeaRod_A_BC.png (sRGB)",
+    "N": "T_SeaRod_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_SeaRod_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Морские прутья (горгонария Plexaura) ~70 см: канделябр гибких веток с пушистыми полипами. Без коллизии, медленное покачивание WPO по высоте (как ламинария)."
+}

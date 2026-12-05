@@ -1,0 +1,29 @@
+{
+  "name": "Coral_Pillar_A",
+  "type": "static",
+  "category": "Reef",
+  "size_cm": [
+    46.7,
+    41.2,
+    83.1
+  ],
+  "triangles": 161464,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Coral_Pillar_A_BC.png (sRGB)",
+    "N": "T_Coral_Pillar_A_N.png (Normalmap, DirectX)",
+    "ORM": "T_Coral_Pillar_A_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Колонновидный коралл (Dendrogyra) ~0,8 м: 9 вертикальных колонн из общего основания, пушистые вытянутые полипы (геометрия). Ставить по одному на рифе."
+}
