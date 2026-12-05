@@ -41,6 +41,7 @@ R_ANAL = (0.245, 0.005, 0.47, 0.205)
 R_PECT = (0.63, 0.215, 0.995, 0.41)
 R_PELV = (0.48, 0.005, 0.70, 0.205)
 R_DORSAL2 = (0.71, 0.005, 0.995, 0.205)
+R_TEETH = (0.30, 0.4115, 0.60, 0.4185)     # enamel strip in the gutter between fins and body
 
 
 def smooth(e0, e1, x):
@@ -133,6 +134,29 @@ SPECIES = {
             pelv=dict(t=0.33, len=0.09, rays=6),
         ),
     ),
+    # Great barracuda (T48): long torpedo body, nearly round section, long flat head,
+    # jutting lower jaw with fangs, two widely spaced dorsals, small low pectorals,
+    # abdominal pelvics under the first dorsal, forked tail with pale lobe tips.
+    "Fish_Barracuda_A": dict(
+        SL=1.08, n=2.15, seed=53, jaw=0.022, feat=3.0,
+        prof_t=[0, 0.02, 0.05, 0.10, 0.17, 0.26, 0.38, 0.5, 0.62, 0.74, 0.85, 0.93, 1.0],
+        top=[0, 0.008, 0.017, 0.029, 0.043, 0.057, 0.067, 0.069, 0.064, 0.052, 0.038, 0.030, 0.029],
+        bot=[0, -0.006, -0.015, -0.027, -0.040, -0.053, -0.062, -0.063, -0.057, -0.045, -0.033, -0.027, -0.026],
+        wid_t=[0, 0.02, 0.05, 0.10, 0.2, 0.35, 0.5, 0.65, 0.8, 0.92, 1.0],
+        wid=[0, 0.008, 0.017, 0.028, 0.043, 0.054, 0.054, 0.047, 0.034, 0.022, 0.018],
+        eye=(0.150, 0.46, 0.022), op_t=0.300, mouth=((0.0, 0.001), (0.128, -0.016)), beak=0.0,
+        scale=1 / 130, scale_h=0.30, lateral=(0.30, 0.02), iris_noise=0.10,
+        teeth=dict(n=13, t=(0.034, 0.118), fang=(0.021, 0.0042), small=(0.0095, 0.0024)),
+        note="Барракуда T48: выступающая нижняя челюсть, клыки — отдельная геометрия в слоте Body. ",
+        fins=dict(
+            dorsal=dict(t=(0.385, 0.445), spines=5, soft=0, h=[(0, 0.070), (0.2, 0.074), (1, 0.030)], rake=(30, 58), notch_sp=0.18, notch_soft=0.0),
+            dorsal2=dict(t=(0.680, 0.765), spines=1, soft=9, h=[(0, 0.068), (0.12, 0.072), (0.5, 0.040), (1, 0.034)], rake=(32, 58), notch_sp=0.05, notch_soft=0.03),
+            anal=dict(t=(0.695, 0.780), spines=2, soft=8, h=[(0, 0.060), (0.12, 0.064), (0.5, 0.036), (1, 0.030)], rake=(32, 58), notch_sp=0.05, notch_soft=0.03),
+            caudal=dict(len=0.235, spread=34, fork_min=0.42, q=1.25, rays=17),
+            pect=dict(t=0.292, z=(-0.12, -0.42), len=0.125, rays=13, peak=0.25, down=12),
+            pelv=dict(t=0.395, len=0.085, rays=6),
+        ),
+    ),
 }
 
 
@@ -171,6 +195,10 @@ class Body:
         yc = np.sign(c) * np.abs(c) ** e
         zs = np.sign(s) * np.abs(s) ** e
         x = self.SL * (0.5 - t)
+        jaw = self.sp.get("jaw", 0.0)
+        if jaw:
+            # lower jaw juts past the upper: shear the lower half of the snout forward
+            x = x + jaw * self.SL * (1 - smooth(0.0, 0.10, t)) ** 1.6 * smooth(0.25, -0.65, zs)
         y = self.wid(t) * yc
         z = np.where(s >= 0, self.top(t) * zs, -self.bot(t) * zs)
         return np.stack(np.broadcast_arrays(x, y, z), -1)
@@ -230,7 +258,8 @@ def body_grid(body, rows=220, cols=144):
     # gill cover: the head side stands 0.8 mm proud of the body behind the edge
     zf = body.zfrac(T, P[..., 2])
     g = T - body.gill_t(zf)
-    disp += 0.0008 * smooth(0.004, -0.003, g) * smooth(0.98, 0.85, np.abs(zf))
+    fs = body.sp.get("feat", 1.0)
+    disp += 0.0008 * min(fs, 1.8) * smooth(0.004, -0.003, g) * smooth(0.98, 0.85, np.abs(zf))
     # mouth groove (side view distance to the mouth line)
     (t0, z0), (t1, z1) = body.sp["mouth"]
     a = np.array([t0 * SL, z0 * SL])
@@ -239,7 +268,7 @@ def body_grid(body, rows=220, cols=144):
     ab = b - a
     h = np.clip(((q - a) @ ab) / (ab @ ab), 0, 1)
     dist = np.linalg.norm(q - (a + h[..., None] * ab), axis=-1)
-    disp -= 0.0016 * smooth(0.0016, 0.0, dist) * (T < t1 + 0.01)
+    disp -= 0.0016 * fs * smooth(0.0016 * fs, 0.0, dist) * (T < t1 + 0.01)
     # mackerel-like keels on the peduncle
     if body.sp["fins"].get("finlets"):
         disp += 0.0018 * smooth(0.85, 0.97, T) * smooth(0.25, 0.0, np.abs(zf)) * (np.abs(np.cos(TH)) > 0.5)
@@ -310,6 +339,7 @@ def build_fins(mb, body, sp):
     SL = body.SL
     F = sp["fins"]
     Y = np.array([0, 1.0, 0])
+    tk = math.sqrt(sp.get("feat", 1.0))
 
     def median_fin(f, rect, up, rows_per_ray=4):
         nrays = f["spines"] + f["soft"]
@@ -325,16 +355,16 @@ def build_fins(mb, body, sp):
         notch = np.where(s < sp_frac, f["notch_sp"], f["notch_soft"])
         # notch varies per segment: build in two calls would split UV; use the larger, scaled per row
         nrm = np.repeat(Y[None], n, 0)
-        fin_mesh_var(mb, base, dirs * h[:, None], nrm, rect, nrays, notch, 0.05, 0.0024, 0.0005)
+        fin_mesh_var(mb, base, dirs * h[:, None], nrm, rect, nrays, notch, 0.05, 0.0024 * tk, 0.0005 * tk)
 
     median_fin(F["dorsal"], R_DORSAL, True)
     median_fin(F["anal"], R_ANAL, False)
     if "dorsal2" in F:
         # second dorsal on the left half of the shared rect, finlets on the right
         u0, v0, u1, v1 = R_DORSAL2
-        median_fin(F["dorsal2"], (u0, v0, u0 + (u1 - u0) * 0.45, v1), True)
-        fl = F["finlets"]
-        k = fl["n"]
+        fl = F.get("finlets")
+        median_fin(F["dorsal2"], (u0, v0, u0 + (u1 - u0) * (0.45 if fl else 1.0), v1), True)
+        k = fl["n"] if fl else 0
         for i in range(k):
             ta = fl["t"][0] + (fl["t"][1] - fl["t"][0]) * i / k
             tb = ta + (fl["t"][1] - fl["t"][0]) / k * 0.8
@@ -358,7 +388,7 @@ def build_fins(mb, body, sp):
     L = c["len"] * SL * (c["fork_min"] + (1 - c["fork_min"]) * m ** c["q"])
     L *= 1 - 0.35 * smooth(0.93, 1.0, m)               # pointed lobes, not square
     dirs = np.stack([-np.cos(phi), np.zeros(n), np.sin(phi)], -1)
-    fin_mesh_var(mb, base, dirs * L[:, None], np.repeat(Y[None], n, 0), R_CAUDAL, nr, np.full(n, 0.012), 0.035, 0.003, 0.0005)
+    fin_mesh_var(mb, base, dirs * L[:, None], np.repeat(Y[None], n, 0), R_CAUDAL, nr, np.full(n, 0.012), 0.035, 0.003 * tk, 0.0005 * tk)
 
     # pectoral and pelvic pairs (mirrored, shared UV)
     p = F["pect"]
@@ -378,7 +408,7 @@ def build_fins(mb, body, sp):
         bdir = np.gradient(base, axis=0)
         nrm = np.cross(bdir, rays)
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True) + 1e-12
-        fin_mesh_var(mb, base, rays, nrm, R_PECT, nr, np.full(n, 0.025), 0.010, 0.0022, 0.0004)
+        fin_mesh_var(mb, base, rays, nrm, R_PECT, nr, np.full(n, 0.025), 0.010, 0.0022 * tk, 0.0004 * tk)
     v = F["pelv"]
     nr = v["rays"]
     n = nr * 3 + 1
@@ -395,7 +425,70 @@ def build_fins(mb, body, sp):
         bdir = np.gradient(base, axis=0)
         nrm = np.cross(bdir, rays)
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True) + 1e-12
-        fin_mesh_var(mb, base, rays, nrm, R_PELV, nr, np.full(n, 0.03), 0.012, 0.002, 0.0004)
+        fin_mesh_var(mb, base, rays, nrm, R_PELV, nr, np.full(n, 0.03), 0.012, 0.002 * tk, 0.0004 * tk)
+
+
+def build_teeth(mb, body, sp):
+    """Barracuda dentition seen with the mouth shut: an uneven row of blade-like teeth along
+    each lip, the front canines of both jaws much longer. Opaque, body slot."""
+    td = sp.get("teeth")
+    if not td:
+        return
+    SL = body.SL
+    fs = sp.get("feat", 1.0)
+    (t0, z0), (t1, z1) = sp["mouth"]
+    rng = np.random.default_rng(sp["seed"] + 77)
+    u0, v0, u1, v1 = R_TEETH
+    K, RINGS = 7, 5
+    for side in (1, -1):
+        for jaw in (1, -1):                               # 1 upper row points down, -1 lower row points up
+            n = td["n"] if jaw > 0 else td["n"] - 4
+            ts = np.linspace(td["t"][0] + (0.0 if jaw < 0 else 0.012), td["t"][1] * (1.0 if jaw > 0 else 0.85), n)
+            ts = ts + rng.uniform(-0.0025, 0.0025, n)
+            tf = 0.036 if jaw < 0 else 0.046                # where the canines stand
+            for t in ts:
+                f = np.clip((t - t0) / (t1 - t0), 0, 1)
+                z = (z0 + (z1 - z0) * f) * SL + jaw * (0.0010 if jaw > 0 else 0.0007) * fs
+                th = body.theta_for(np.array([t]), body.zfrac(np.array([t]), np.array([z])), side)
+                P = body.point(np.array([t]), th)[0]
+                big = math.exp(-((t - tf) / 0.012) ** 2)
+                L = (td["small"][0] + (td["fang"][0] - td["small"][0]) * big) * rng.uniform(0.7, 1.15)
+                r = (td["small"][1] + (td["fang"][1] - td["small"][1]) * big) * rng.uniform(0.85, 1.1)
+                if rng.random() < 0.12 and big < 0.3:
+                    L *= 0.45                               # broken / replacement tooth
+                out = 0.30 if jaw > 0 else 0.22
+                d = np.array([-0.18 * jaw + rng.normal(0, 0.06), side * out, -jaw * 1.0])
+                d /= np.linalg.norm(d)
+                bend = np.array([-1.0, 0, 0])                # tips hook backwards (into the throat)
+                bend -= d * (bend @ d)
+                bend /= np.linalg.norm(bend) + 1e-9
+                w = np.cross(d, bend)
+                w /= np.linalg.norm(w) + 1e-9
+                root = P - d * L * (0.45 if jaw > 0 else 0.25) - np.array([0, side, 0]) * r * (0.6 if jaw > 0 else 1.2)
+                verts, uvs = [], []
+                for k in range(RINGS):
+                    a = k / (RINGS - 1)
+                    c = root + d * L * a + bend * L * 0.18 * a * a
+                    rad = r * (1 - a) ** 0.85
+                    for j in range(K):
+                        phi = math.tau * j / K
+                        verts.append(c + bend * rad * math.cos(phi) + w * rad * 0.55 * math.sin(phi))
+                tip = root + d * L * 1.04 + bend * L * 0.19
+                base = mb.add_verts(verts + [tip, root])
+                it, ir = base + RINGS * K, base + RINGS * K + 1
+                for k in range(RINGS - 1):
+                    for j in range(K):
+                        a_, b_ = base + k * K + j, base + k * K + (j + 1) % K
+                        c_, d_ = base + (k + 1) * K + (j + 1) % K, base + (k + 1) * K + j
+                        ua, ub = u0 + (u1 - u0) * j / K, u0 + (u1 - u0) * (j + 1) / K
+                        va, vb = v0 + (v1 - v0) * k / RINGS, v0 + (v1 - v0) * (k + 1) / RINGS
+                        mb.face((a_, b_, c_, d_), ((ua, va), (ub, va), (ub, vb), (ua, vb)), 0)
+                for j in range(K):
+                    a_, b_ = base + (RINGS - 1) * K + j, base + (RINGS - 1) * K + (j + 1) % K
+                    ua, ub = u0 + (u1 - u0) * j / K, u0 + (u1 - u0) * (j + 1) / K
+                    mb.face((a_, b_, it), ((ua, v1 - 0.001), (ub, v1 - 0.001), ((ua + ub) / 2, v1 - 0.0005)), 0)
+                    a_, b_ = base + j, base + (j + 1) % K
+                    mb.face((b_, a_, ir), ((ub, v0 + 0.0005), (ua, v0 + 0.0005), ((ua + ub) / 2, v0 + 0.0005)), 0)
 
 
 def fin_mesh_var(mb, base, rays, nrm, rect, nrays, notch_arr, pleat, th_root, th_tip):
@@ -432,6 +525,13 @@ PALETTES = {
         head=(0.30, 0.45, 0.48), iris=(0.45, 0.42, 0.30), fin=(0.62, 0.64, 0.60), fin_ray=(0.40, 0.42, 0.40),
         fin_margin=(0.30, 0.32, 0.30), pect=(0.55, 0.60, 0.62), metal=0.0, rough=0.22, sheen=0.3,
         bar=(0.02, 0.04, 0.06), finlet=(0.80, 0.76, 0.48),
+    ),
+    "Fish_Barracuda_A": dict(
+        stops=[(-1.0, (0.96, 0.96, 0.95)), (-0.45, (0.90, 0.91, 0.91)), (0.0, (0.76, 0.79, 0.80)),
+               (0.32, (0.50, 0.56, 0.58)), (0.62, (0.27, 0.33, 0.35)), (1.0, (0.17, 0.22, 0.24))],
+        head=(0.42, 0.47, 0.48), iris=(0.82, 0.78, 0.58), fin=(0.36, 0.37, 0.41), fin_ray=(0.22, 0.23, 0.27),
+        fin_margin=(0.14, 0.14, 0.17), pect=(0.50, 0.53, 0.54), metal=0.05, rough=0.22, sheen=0.10,
+        bar=(0.11, 0.14, 0.17), spot=(0.025, 0.028, 0.035), tip=(0.93, 0.93, 0.91),
     ),
 }
 
@@ -554,9 +654,10 @@ def paint_body(body, sp, pal, size):
     ab = b - a
     hh = np.clip(((q - a) @ ab) / (ab @ ab), 0, 1)
     md = np.linalg.norm(q - (a + hh[..., None] * ab), axis=-1)
-    lips = smooth(0.006, 0.0015, md) * (T < t1 + 0.02)
+    fs = sp.get("feat", 1.0)
+    lips = smooth(0.006 * fs, 0.0015 * fs, md) * (T < t1 + 0.02)
     col = mix(col, col * 0.85 + 0.08, lips * 0.35)
-    col = col * (1 - 0.75 * smooth(0.0014, 0.0, md)[..., None] * (T < t1 + 0.012)[..., None])
+    col = col * (1 - 0.75 * smooth(0.0014 * fs, 0.0, md)[..., None] * (T < t1 + 0.012)[..., None])
     if sp["beak"] > 0:
         beak = smooth(sp["beak"] + 0.006, sp["beak"], T)
         col = mix(col, np.array(pal["beak"]) * (0.92 + 0.08 * noise_m[..., None]), beak)
@@ -597,6 +698,45 @@ def paint_body(body, sp, pal, size):
         metal = metal + flank * 0.75 + back * 0.25 * (1 - bar)
         rough = rough - flank * 0.06
         col = mix(col, col * np.array([1.0, 0.92, 0.80]), smooth(-0.2, -0.55, zn) * smooth(-0.9, -0.6, zn) * 0.35)
+    elif name == "Fish_Barracuda_A":
+        # 18-23 dark oblique bars on the upper flank, uneven, soft-edged, fading toward the tail
+        period = SL * 0.031
+        lzl = lz0 + (lz1 - lz0) * np.clip((T - gill) / (1 - gill), 0, 1)
+        f = (X + 0.30 * (zn - lzl) * SL * 0.07) / period + 0.18 * noise_l + 0.04 * noise_m
+        k = np.floor(f)
+        d = np.abs((f % 1.0) - 0.5)
+        wbar = 0.24 + 0.08 * hash2(k.astype(np.int64), np.zeros_like(k, np.int64), seed)
+        strength = 0.55 + 0.45 * hash2(k.astype(np.int64), np.ones_like(k, np.int64), seed + 3)
+        back = smooth(lzl - 0.10, lzl + 0.12, zn) * smooth(0.95, 0.55, zn)
+        back = back * smooth(0.30, 0.36, T) * smooth(0.90, 0.78, T)
+        bar = smooth(wbar, wbar * 0.30, d) * back * strength
+        col = mix(col, np.array(pal["bar"]), bar * 0.62)
+        # silver flank: brushed-steel sheen with faint pearl hue shifts
+        flank = smooth(lzl + 0.12, lzl - 0.25, zn) * smooth(-0.95, -0.55, zn)
+        irid = 0.5 + 0.5 * np.sin(noise_l * 2.5 + zn * 3.0 + X * 9.0)
+        tint = mix(np.array([0.97, 0.93, 0.97]), np.array([0.90, 0.97, 0.98]), irid)
+        col = mix(col, col * tint, flank * 0.5)
+        metal = metal + flank * 0.70 + (1 - flank) * 0.18 * smooth(-0.3, 0.6, zn) * (1 - bar)
+        rough = rough - flank * 0.05
+        # a few inky blotches scattered on the lower rear flank
+        cell = SL * 0.055
+        ci = np.floor(X / cell).astype(np.int64)
+        cj = np.floor(Yc / cell).astype(np.int64)
+        spots = np.zeros_like(X, np.float32)
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                ii, jj = ci + di, cj + dj
+                keep = hash2(ii, jj, seed + 11) < 0.33
+                cx = (ii + hash2(ii, jj, seed + 12)) * cell
+                cy = (jj + hash2(ii, jj, seed + 13)) * cell
+                rr = cell * (0.10 + 0.14 * hash2(ii, jj, seed + 14))
+                dd = np.sqrt(((X - cx) / 1.4) ** 2 + (Yc - cy) ** 2) / rr
+                spots = np.maximum(spots, keep * smooth(1.0, 0.6, dd + 0.25 * noise_f))
+        zone = smooth(0.48, 0.60, T) * smooth(0.95, 0.88, T) * smooth(-0.85, -0.6, zn) * smooth(0.05, -0.15, zn)
+        col = mix(col, np.array(pal["spot"]), spots * zone * 0.9)
+        metal = metal * (1 - spots * zone)
+        # dusky snout and lower-jaw tip
+        col = mix(col, col * 0.7, smooth(0.06, 0.0, T) * 0.6)
 
     # eyes: cornea, iris, pupil; dark orbit ring
     eyes, er = body.eye_centres()
@@ -605,7 +745,7 @@ def paint_body(body, sp, pal, size):
         iris = smooth(1.0, 0.92, d)
         pupil = smooth(0.50, 0.44, d)
         ring = smooth(1.25, 1.0, d) * (1 - iris)
-        icol = np.array(pal["iris"]) * (0.75 + 0.35 * noise_f[..., None]) * (0.65 + 0.35 * smooth(0.95, 0.6, d))[..., None]
+        icol = np.array(pal["iris"]) * (0.75 + sp.get("iris_noise", 0.35) * noise_f[..., None]) * (0.65 + 0.35 * smooth(0.95, 0.6, d))[..., None]
         icol = icol * (1 - 0.4 * smooth(0.55, 0.62, d) * smooth(0.75, 0.62, d))[..., None]
         col = mix(col, col * 0.55, ring * 0.6)
         col = mix(col, icol, iris)
@@ -657,6 +797,13 @@ def paint_fin(rect, size, pal, nrays, spines_frac, kind, seed):
     if name == "Fish_Parrot_A" and kind == "caudal":
         lobe = smooth(0.15, 0.05, np.abs(R - (0.55 + 0.25 * np.abs(2 * S - 1))))
         col = mix(col, np.array(pal["scale_edge"]), lobe * 0.55)
+    if name == "Fish_Barracuda_A" and kind == "caudal":
+        lobe = smooth(0.70, 0.92, R) * smooth(0.55, 0.85, np.abs(2 * S - 1))
+        col = mix(col, np.array(pal["tip"]), lobe * 0.85)
+        col = mix(col, col * 0.6, smooth(0.5, 0.95, R) * smooth(0.6, 0.2, np.abs(2 * S - 1)) * 0.5)
+    if name == "Fish_Barracuda_A" and kind in ("dorsal2", "anal"):
+        lobe = smooth(0.62, 0.90, R) * smooth(0.40, 0.08, S)
+        col = mix(col, np.array(pal["tip"]), lobe * 0.8)
     if name == "Fish_Snapper_A" and kind == "caudal":
         col = mix(col, np.array([0.30, 0.09, 0.09]), smooth(0.80, 0.99, R) * 0.45)
     height = 0.35 + 0.55 * ray - 0.25 * joints + 0.03 * noise
@@ -689,8 +836,19 @@ def paint_atlas(body, sp, size):
     if "dorsal2" in F:
         u0, v0, u1, v1 = R_DORSAL2
         d2 = F["dorsal2"]
-        parts.append(paint_fin((u0, v0, u0 + (u1 - u0) * 0.45, v1), size, pal, d2["soft"], 0.0, "dorsal", 6))
-        parts.append(paint_fin((u0 + (u1 - u0) * 0.46, v0, u1, v1), size, pal, 15, 0.0, "finlet", 7))
+        if "finlets" in F:
+            parts.append(paint_fin((u0, v0, u0 + (u1 - u0) * 0.45, v1), size, pal, d2["soft"], 0.0, "dorsal", 6))
+            parts.append(paint_fin((u0 + (u1 - u0) * 0.46, v0, u1, v1), size, pal, 15, 0.0, "finlet", 7))
+        else:
+            n2 = d2["spines"] + d2["soft"]
+            parts.append(paint_fin(R_DORSAL2, size, pal, n2, d2["spines"] / n2, "dorsal2", 6))
+    if "teeth" in sp:
+        u0, v0, u1, v1 = R_TEETH
+        W, H = int(size * (u1 - u0)), max(2, int(round(size * (v1 - v0))))
+        r = np.linspace(0, 1, H)[:, None] * np.ones((1, W))
+        tc = mix(np.array([0.70, 0.66, 0.56]), np.array([0.95, 0.94, 0.90]), smooth(0.0, 0.6, r))
+        parts.append(((u0, v0, W, H), tc, np.full((H, W), 0.5, np.float32), np.full((H, W), 0.22, np.float32),
+                      np.zeros((H, W), np.float32), np.ones((H, W), np.float32)))
     for (u0, v0, W, H), c, h, r, m, al in parts:
         x0, y0 = int(round(u0 * size)), int(round(v0 * size))
         x1, y1 = min(size, x0 + W), min(size, y0 + H)
@@ -751,6 +909,7 @@ def build(name, out, tex):
     mb = MeshBuilder()
     build_body(mb, body)
     build_fins(mb, body, sp)
+    build_teeth(mb, body, sp)
     bc, hgt, rgh, met, alp = paint_atlas(body, sp, tex)
     imgs = [to_image(name + "_bc", bc, False, alp), to_image(name + "_h", hgt, True),
             to_image(name + "_r", rgh, True), to_image(name + "_m", met, True)]
@@ -769,6 +928,7 @@ def build(name, out, tex):
                         material="M_Fish", nanite=False, uv="keep", ao_distance=0.03, alpha=True, two_sided=True, preview_style="underwater",
                         slots=["Body", "Fins"],
                         notes=f"Рыба {total * 100:.0f} см (без хвоста {SL * 100:.0f} см), нос вдоль +X, центр — середина. "
+                              + sp.get("note", "") +
                               "Реалистичная версия T24: чешуя, лучи плавников, глаз с роговицей — в нормалях и геометрии. "
                               "Два слота материала: 0 Body — M_Fish (непрозрачный, слабое подповерхностное рассеяние, альфа BC = 1); "
                               "1 Fins — M_FishFin: двусторонний, полупрозрачный по альфе BC (лучи плотные, перепонка ~40 %), "
