@@ -337,6 +337,8 @@ private:
 	void PlayFPOneShot(UAnimSequence* Anim);
 	void UpdateFPArmsMode();
 	void RestoreFPAnimBlueprint();
+	/** The T67 arms anim instance on the first person mesh, if that is what it runs. */
+	class USHFPArmsAnimInstance* GetFPArms() const;
 
 	// action sounds (T63)
 	UFUNCTION()

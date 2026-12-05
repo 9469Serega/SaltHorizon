@@ -57,3 +57,22 @@ TObjectPtr<USoundBase> UnderwaterAmbienceSound = nullptr; // -> SC_Underwater_Am
 ## 4. Слот AnimInstance
 
 - Оба монтажа используют стандартный слот `DefaultGroup.DefaultSlot`, который уже встроен в граф `ABP_FirstPerson` шаблона First Person UE 5.8 (`Slot 'DefaultSlot'` перед выходом позы). Никаких дополнительных слотов создавать не требуется.
+
+## 5. T67: `USHFPArmsAnimInstance` вместо `ABP_FP_Copy`
+
+С T67 руки работают от нативного класса `USHFPArmsAnimInstance` (`Source/SaltHorizon/Player/SHFPArmsAnimInstance.*`),
+граф AnimBP не нужен: `FirstPersonMesh → Animation Mode = Use Animation Blueprint, Anim Class = SHFPArmsAnimInstance`.
+
+- Клипы `A_FP_*` грузятся по имени из `ClipFolder` (`/Game/SaltHorizon/Characters/FPArms`), если не назначены явно.
+- Сам читает с персонажа: скорость (покой → ходьба → бег), падение (толчок → полёт → приземление по скорости
+  падения), плавание (`IsSwimmingInWater`, голова под водой → `A_FP_SwimUnder`, частота гребков от скорости),
+  нырок с поверхности и вылезание из воды на плот.
+- `ASHCharacter` зовёт: `PlayStrike(Item)` (в `MulticastToolSwing`), `SetHeldItem(Item)` (смена предмета),
+  `PlayEat` / `PlayDrink` (использование еды/воды), `PlayPickUp` (подбор). Одиночные анимации больше не
+  подменяют AnimBP (`PlayFPOneShot` / `UpdateFPArmsMode` уходят в инстанс, если он стоит).
+- Инструменты по имени предмета: `*spear*` → копьё, `*axe*`/`*hammer*` → топор, `*knife*` → нож; точные id —
+  в `ToolOverrides`.
+- **Камера.** Клипы сделаны для глаза `AuthoredEye = (0, 3.5, 168.5)` см в пространстве меша. Каждый кадр
+  ключицы сдвигаются так, что этот глаз попадает в реальную камеру, и поворачиваются вокруг него на pitch
+  взгляда (`PitchAxis = (1,0,0)`, `PitchFollow = 1`). Если при взгляде вверх руки уходят вниз — `PitchFollow = -1`.
+- Тест: `SaltHorizon.Player.FPArmsTools`.
