@@ -1,0 +1,29 @@
+{
+  "name": "Build_stone_floor",
+  "type": "static",
+  "category": "Build",
+  "size_cm": [
+    200.0,
+    200.0,
+    20.0
+  ],
+  "triangles": 643200,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Build_stone_floor_BC.png (sRGB)",
+    "N": "T_Build_stone_floor_N.png (Normalmap, DirectX)",
+    "ORM": "T_Build_stone_floor_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Каменный пол 2×2 м: неровные плиты известняка, песчаника и базальта на известковом растворе, сверху затёрты, швы утоплены. Верх Z=0, низ −20 см. Начало — центр клетки. Имя детали: stone_floor."
+}

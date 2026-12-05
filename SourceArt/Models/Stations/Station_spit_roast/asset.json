@@ -1,0 +1,29 @@
+{
+  "name": "Station_spit_roast",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    133.3,
+    72.0,
+    58.8
+  ],
+  "triangles": 92840,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_spit_roast_BC.png (sRGB)",
+    "N": "T_Station_spit_roast_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_spit_roast_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Вертел: очаг в кольце камней между двумя рогатинами, вертел из сырой жерди с ручкой-воротом. Ось вертела: X, Z = 52 см (сюда игра вешает еду); огонь — эффектом, точка ~(0, 0, 8 см). Деталь строительства `spit_roast`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 140×90×85."
+}

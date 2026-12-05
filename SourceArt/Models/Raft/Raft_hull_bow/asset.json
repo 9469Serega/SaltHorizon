@@ -1,0 +1,29 @@
+{
+  "name": "Raft_hull_bow",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    203.7,
+    202.9,
+    68.2
+  ],
+  "triangles": 103192,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_hull_bow_BC.png (sRGB)",
+    "N": "T_Raft_hull_bow_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_hull_bow_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Нос лодки 2×2 м: обшивка поясами сходится к форштевню на +X, днище поднимается к носу, палуба по форме носа (Z=0), низ −60 см у кормового края. Ставится носом по ходу (+X). Имя детали: hull_bow."
+}

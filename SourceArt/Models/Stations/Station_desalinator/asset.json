@@ -1,0 +1,29 @@
+{
+  "name": "Station_desalinator",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    86.3,
+    51.7,
+    47.3
+  ],
+  "triangles": 100444,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_desalinator_BC.png (sRGB)",
+    "N": "T_Station_desalinator_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_desalinator_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Опреснитель-перегонка: мятая алюминиевая кастрюля с морской водой на каменном очаге (угли, зола); пар уходит по бамбуковой трубке через крышку (стык обмазан глиной), конденсируется под мокрой тканью на наклонном участке, трубка лежит на рогатине, пресная вода капает в глиняный кувшин. Рядом черпак из скорлупы кокоса. Огонь/пар — эффектами: очаг ~(−20, 0, 8 см), капля ~(30, 0, 33 см). Деталь строительства `desalinator`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 90×60×80."
+}

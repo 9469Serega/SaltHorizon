@@ -1,0 +1,29 @@
+{
+  "name": "Station_shark_net",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    199.4,
+    12.5,
+    140.0
+  ],
+  "triangles": 139596,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_shark_net_BC.png (sRGB)",
+    "N": "T_Station_shark_net_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_shark_net_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Сетка от акул: толстые заострённые столбы, тяжёлая верёвочная сеть с крупной ячейкой 15 см, поплавки из кокосовой шелухи по верхней верёвке. Ребро клетки: начало — середина стороны на уровне палубы, деталь вдоль X, наружу — по Y (как стены плота T20). Деталь строительства `shark_net`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 200×16×140."
+}

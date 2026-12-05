@@ -1,0 +1,29 @@
+{
+  "name": "Station_helm",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    57.8,
+    39.0,
+    115.0
+  ],
+  "triangles": 61336,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_helm_BC.png (sRGB)",
+    "N": "T_Station_helm_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_helm_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Штурвал: восьмиспицевое колесо с точёными рукоятками на оси сквозь стойку из двух толстых досок на основании с подкосами; сзади барабан с намотанным штуртросом, концы уходят вниз к палубе. Колесо смотрит на −Y (рулевой стоит с −Y), ось на Z = 86 см. Деталь строительства `helm`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 60×50×120."
+}

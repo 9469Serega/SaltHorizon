@@ -1,0 +1,29 @@
+{
+  "name": "Station_big_sail",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    66.1,
+    360.9,
+    742.0
+  ],
+  "triangles": 523260,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "none",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_big_sail_BC.png (sRGB)",
+    "N": "T_Station_big_sail_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_big_sail_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Большой парус: мачта в гнезде из досок с клиньями, рейковый прямой парус из старой залатанной парусины (швы полотнищ, заплаты, ликтрос, риф-сезни) на рее и гике, пузом вперёд (+X); фал к топу мачты, шкоты к палубным планкам. Парус поперёк, по Y (ширина 3.4 м) — шире коллизии, это нормально. Высота мачты 7.40 м. Деталь строительства `big_sail`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 80×80×750."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Station_crab_trap",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    52.7,
+    53.1,
+    38.6
+  ],
+  "triangles": 70388,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_crab_trap_BC.png (sRGB)",
+    "N": "T_Station_crab_trap_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_crab_trap_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Плетёная крабовая ловушка: купол из гнутых прутьев с воронкой-входом сверху, внутри плоский камень-груз, кокосовая верёвка и поплавок из кокосовой шелухи. Деталь строительства `crab_trap`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 60×60×40."
+}

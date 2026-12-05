@@ -1,0 +1,29 @@
+{
+  "name": "Station_torch",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    28.2,
+    28.2,
+    138.0
+  ],
+  "triangles": 90476,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_torch_BC.png (sRGB)",
+    "N": "T_Station_torch_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_torch_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Факел на подставке: шест на крестовине из досок с четырьмя подкосами, головка из просмолённой кокосовой мочалы и ткани, обмотанная шнуром, верх обуглен. Огонь — эффектом в точке ~(0, 0, 135 см). Деталь строительства `torch`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 30×30×140."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Station_chest",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    97.5,
+    55.9,
+    58.3
+  ],
+  "triangles": 132544,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_chest_BC.png (sRGB)",
+    "N": "T_Station_chest_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_chest_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Сундук из досок: угловые стойки, доски бортов и торцов, дно на двух полозьях, крышка из досок с тремя планками на кожаных петлях, верёвочные ручки по торцам, застёжка — колышек и петля. Крышка закрыта; ось петель — задняя кромка, Y = +24,5 см, Z = 53 см. Деталь строительства `chest`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 100×60×70."
+}

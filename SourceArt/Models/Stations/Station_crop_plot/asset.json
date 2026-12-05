@@ -1,0 +1,29 @@
+{
+  "name": "Station_crop_plot",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    119.3,
+    78.5,
+    17.8
+  ],
+  "triangles": 58556,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_crop_plot_BC.png (sRGB)",
+    "N": "T_Station_crop_plot_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_crop_plot_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Грядка: рама из четырёх брёвен с корой на кольях, внутри тёмная компостная земля, взрыхлённая в три гряды вдоль X (гребни на Y ≈ −20, 0, +20 см, Z ≈ 14 см). Растения ставит игра. Деталь строительства `crop_plot`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 120×80×30."
+}

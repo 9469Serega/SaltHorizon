@@ -1,0 +1,29 @@
+{
+  "name": "Build_stone_wall_window",
+  "type": "static",
+  "category": "Build",
+  "size_cm": [
+    199.6,
+    30.3,
+    299.4
+  ],
+  "triangles": 67152,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x4",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Build_stone_wall_window_BC.png (sRGB)",
+    "N": "T_Build_stone_wall_window_N.png (Normalmap, DirectX)",
+    "ORM": "T_Build_stone_wall_window_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Каменная стена с окном 70×70 см: грубо отёсанные камни (известняк, базальт) рядами на известковом растворе, длинные перемычки над проёмами. 200×300 см, толщина 28 см. Ребро клетки: начало — середина стороны на уровне палубы, деталь вдоль X, наружу — по Y (как стены плота T20). Имя детали: stone_wall_window."
+}

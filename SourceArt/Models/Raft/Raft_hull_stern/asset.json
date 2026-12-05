@@ -1,0 +1,29 @@
+{
+  "name": "Raft_hull_stern",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    228.5,
+    202.9,
+    99.0
+  ],
+  "triangles": 220520,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_hull_stern_BC.png (sRGB)",
+    "N": "T_Raft_hull_stern_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_hull_stern_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Корма с рулём 2×2 м: обшивка поясами к наклонному транцу на −X (днище поднимается к корме), перо руля на верёвочных петлях за транцем, румпель над палубой вперёд. Руль выступает за клетку на ~40 см по −X. Ось руля ~(−96, 0) — для поворота в игре. Имя детали: hull_stern."
+}

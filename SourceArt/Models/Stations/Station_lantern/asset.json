@@ -1,0 +1,29 @@
+{
+  "name": "Station_lantern",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    28.3,
+    28.2,
+    155.4
+  ],
+  "triangles": 53056,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_lantern_BC.png (sRGB)",
+    "N": "T_Station_lantern_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_lantern_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Фонарный столб: шест на крестовине, вверху кронштейн-сук, на шнуре висит фонарь из жестяной банки с пробитым узором и конусной крышкой. Свет — точечным источником в центре фонаря ~(8, 0, 113 см). Деталь строительства `lantern`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 30×30×160."
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Station_boat_dock",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    161.1,
+    54.8,
+    99.5
+  ],
+  "triangles": 191416,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_boat_dock_BC.png (sRGB)",
+    "N": "T_Station_boat_dock_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_boat_dock_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Причал для лодок: две толстые сваи с корой на крестовинах с подкосами, швартовый брус с утками, кранцы из кокосовой шелухи на воду (−Y), бухта швартова. Лодка встаёт вдоль X со стороны −Y. Деталь строительства `boat_dock`: начало — центр низа на уровне пола (Z=0), X — вперёд; помещается в SizeCm 165×100×100."
+}

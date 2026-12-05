@@ -1,0 +1,29 @@
+{
+  "name": "Raft_plank_hull",
+  "type": "static",
+  "category": "Raft",
+  "size_cm": [
+    199.0,
+    202.9,
+    61.2
+  ],
+  "triangles": 189512,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Raft_plank_hull_BC.png (sRGB)",
+    "N": "T_Raft_plank_hull_N.png (Normalmap, DirectX)",
+    "ORM": "T_Raft_plank_hull_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "",
+  "notes": "Дощатый корпус 2×2 м: обшивка из пяти поясов досок вгладь с просмолёнными пазами, днище из досок вдоль X, сверху палубный настил (Z=0), низ −60 см. Ниже ватерлинии (−18 см) доски мокрые с тиной. Начало — центр клетки. Имя детали: plank_hull."
+}
