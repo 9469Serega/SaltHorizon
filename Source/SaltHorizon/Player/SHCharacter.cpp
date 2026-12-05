@@ -1,5 +1,6 @@
 #include "Player/SHCharacter.h"
 #include "Player/SHCharacterMovementComponent.h"
+#include "Player/SHFPArmsAnimInstance.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Interaction/SHInteractionComponent.h"
@@ -554,7 +555,17 @@ void ASHCharacter::ServerUseTool_Implementation()
 void ASHCharacter::MulticastToolSwing_Implementation(FName Item, bool bHit, FVector_NetQuantize HitLocation, uint8 HitSurface)
 {
 	PlayArmsMontage(StrikeMontage, false);
-	PlayFPOneShot(StrikeAnimFP);
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		if (IsLocallyControlled())
+		{
+			Arms->PlayStrike(Item);
+		}
+	}
+	else
+	{
+		PlayFPOneShot(StrikeAnimFP);
+	}
 	if (ToolSwingSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ToolSwingSound, GetPawnViewLocation());
@@ -602,6 +613,11 @@ void ASHCharacter::PlayFPOneShot(UAnimSequence* AnimSeq)
 	{
 		return;
 	}
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		Arms->PlayAction(AnimSeq);   // T67 arms blend it themselves; never swap them out for a single node
+		return;
+	}
 	bFPOneShot = true;
 	bFPSwimLoop = false;
 	FP->PlayAnimation(AnimSeq, false);
@@ -619,10 +635,20 @@ void ASHCharacter::RestoreFPAnimBlueprint()
 	UpdateFPArmsMode();
 }
 
+USHFPArmsAnimInstance* ASHCharacter::GetFPArms() const
+{
+	USkeletalMeshComponent* FP = GetFirstPersonMesh();
+	return FP ? Cast<USHFPArmsAnimInstance>(FP->GetAnimInstance()) : nullptr;
+}
+
 void ASHCharacter::UpdateFPArmsMode()
 {
 	USkeletalMeshComponent* FP = GetFirstPersonMesh();
 	USHCharacterMovementComponent* Move = GetSHMovement();
+	if (GetFPArms())
+	{
+		return; // T67: swimming, walking, jumping are blended by USHFPArmsAnimInstance
+	}
 	if (!FP || !Move || bFPOneShot || !SwimAnimFP)
 	{
 		return;
@@ -921,6 +947,10 @@ void ASHCharacter::HandleHeldItemChanged(FName Item)
 			Held->SetVisibility(ItemMesh != nullptr);
 		}
 	}
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		Arms->SetHeldItem(Item);
+	}
 }
 
 void ASHCharacter::HandleRevived()
@@ -988,6 +1018,17 @@ void ASHCharacter::HandleItemUsed(FName Item)
 		return;
 	}
 	USoundBase* Sound = Row.Water > Row.Food ? DrinkSound.Get() : (Row.Food > 0.f || Row.Health > 0.f ? EatSound.Get() : nullptr);
+	if (USHFPArmsAnimInstance* Arms = GetFPArms())
+	{
+		if (Row.Water > Row.Food)
+		{
+			Arms->PlayDrink();
+		}
+		else if (Row.Food > 0.f || Row.Health > 0.f)
+		{
+			Arms->PlayEat();
+		}
+	}
 	if (Sound)
 	{
 		PlayFeedback2D(this, Sound);
@@ -1048,6 +1089,13 @@ void ASHCharacter::UpdateActionSounds()
 	{
 		LastPickupSoundTime = Now;
 		PlayFeedback2D(this, PickupSound);
+		if (USHFPArmsAnimInstance* Arms = GetFPArms())
+		{
+			if (!Arms->IsPlayingAction())
+			{
+				Arms->PlayPickUp();
+			}
+		}
 	}
 	else if (Total < Before && Build && Build->IsBuilding() && BuildPlaceSound)
 	{
