@@ -78,11 +78,26 @@ REEF = {
     "sponge": "/Game/SaltHorizon/Reef/Sponge_Barrel_A/SM_Sponge_Barrel_A",
     "urchin": "/Game/SaltHorizon/Reef/Urchin_A/SM_Urchin_A",
     "kelp": "/Game/SaltHorizon/Reef/Seaweed_Kelp_A/SM_Seaweed_Kelp_A",
+    # T74 species
+    "boulder": "/Game/SaltHorizon/Reef/Coral_Boulder_A/SM_Coral_Boulder_A",
+    "elkhorn": "/Game/SaltHorizon/Reef/Coral_Elkhorn_A/SM_Coral_Elkhorn_A",
+    "pillar": "/Game/SaltHorizon/Reef/Coral_Pillar_A/SM_Coral_Pillar_A",
+    "mushroom": "/Game/SaltHorizon/Reef/Coral_Mushroom_A/SM_Coral_Mushroom_A",
+    "leather": "/Game/SaltHorizon/Reef/Coral_Leather_A/SM_Coral_Leather_A",
+    "searod": "/Game/SaltHorizon/Reef/SeaRod_A/SM_SeaRod_A",
+    "tube": "/Game/SaltHorizon/Reef/Sponge_Tube_A/SM_Sponge_Tube_A",
+    "anemone": "/Game/SaltHorizon/Reef/Anemone_A/SM_Anemone_A",
+    "seagrass": "/Game/SaltHorizon/Reef/Seagrass_A/SM_Seagrass_A",
+    "halimeda": "/Game/SaltHorizon/Reef/Halimeda_A/SM_Halimeda_A",
 }
 # (kind, weight, min depth cm, max depth cm, scale range)
 MIX = [("brain", 5, 90, 1600, (0.7, 1.6)), ("branch", 6, 90, 1200, (0.7, 1.5)), ("finger", 5, 90, 1000, (0.7, 1.4)),
        ("table", 3, 150, 1400, (0.7, 1.5)), ("fan", 3, 200, 1800, (0.8, 1.6)), ("sponge", 3, 250, 2000, (0.8, 1.7)),
-       ("urchin", 4, 80, 1500, (0.7, 1.3)), ("kelp", 4, 350, 2100, (0.8, 1.4))]
+       ("urchin", 4, 80, 1500, (0.7, 1.3)), ("kelp", 4, 350, 2100, (0.8, 1.4)),
+       # T74: boulder / elkhorn / pillar build the reef, the soft ones fill in, mushrooms lie loose
+       ("boulder", 5, 100, 1700, (0.7, 1.4)), ("elkhorn", 4, 80, 900, (0.8, 1.4)), ("pillar", 2, 150, 1400, (0.8, 1.3)),
+       ("leather", 3, 100, 1400, (0.8, 1.3)), ("searod", 3, 150, 1800, (0.8, 1.4)), ("tube", 3, 200, 2000, (0.8, 1.4)),
+       ("anemone", 3, 80, 1200, (0.8, 1.3)), ("mushroom", 3, 100, 1600, (0.8, 1.5))]
 
 
 def scatter_reef():
@@ -105,7 +120,7 @@ def scatter_reef():
     n = 0
     wsum = sum(m[1] for m in MIX)
     for ci, (cx, cy) in enumerate(centers):
-        for j in range(rng.randint(10, 20)):
+        for j in range(rng.randint(14, 26)):
             x = cx + rng.gauss(0, 260); y = cy + rng.gauss(0, 260)
             z = h_new(x, y); depth = -z
             pick = rng.uniform(0, wsum)
@@ -131,6 +146,35 @@ def scatter_reef():
             a.set_folder_path("Reef/GentleSlope")
             n += 1
     C.log("SEABED", "patch reefs", len(centers), "pieces", n)
+    scatter_meadows(meshes)
+
+
+def scatter_meadows(meshes):
+    """Seagrass meadows with Halimeda tufts on the sand between the beach and the reef (T74)."""
+    rng = random.Random(20261206)
+    n = 0; patches = 0; tries = 0
+    while patches < 140 and tries < 30000:
+        tries += 1
+        ang = rng.uniform(0, 2 * math.pi); r = rng.uniform(4000, 10000)
+        cx, cy = r * math.cos(ang), r * math.sin(ang)
+        if not (-600 < h_new(cx, cy) < -50): continue
+        patches += 1
+        for j in range(rng.randint(5, 11)):
+            x = cx + rng.gauss(0, 220); y = cy + rng.gauss(0, 220)
+            z = h_new(x, y)
+            if not (-650 < z < -45): continue
+            kind = "halimeda" if rng.random() < 0.3 else "seagrass"
+            s = rng.uniform(0.7, 1.3) if kind == "seagrass" else rng.uniform(0.9, 1.6)
+            a = C.actor_sub.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, z - 3.0), unreal.Rotator(rng.uniform(-4, 4), rng.uniform(0, 360), rng.uniform(-4, 4)))
+            smc = a.static_mesh_component
+            smc.set_static_mesh(meshes[kind])
+            a.set_actor_scale3d(unreal.Vector(s, s, s * (0.6 if kind == "seagrass" and z > -120 else 1.0)))
+            smc.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+            smc.set_editor_property("cast_shadow", False)
+            a.set_actor_label("Reef2_meadow_%s_%03d_%02d" % (kind, patches, j))
+            a.set_folder_path("Reef/Meadows")
+            n += 1
+    C.log("SEABED", "meadows", patches, "pieces", n)
 
 
 if os.environ.get("SH_REEF_ONLY") == "1":
