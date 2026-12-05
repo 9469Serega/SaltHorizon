@@ -180,8 +180,6 @@ ok = sub.regenerate_lod(sk, 4, True, True)
 eal.save_asset(sk.get_path_name(), only_if_is_dirty=False)
 print(f"T69: LOD regen={ok} lods={sk.get_lod_num() if hasattr(sk, 'get_lod_num') else '?'}")
 print("T69: DONE")
-# Root-scale fix for the clips (see the script).
-exec(open("C:/SaltHorizon/tools/ue/fix_t69_shark_clips.py", encoding="utf-8").read())
 # The FBX import creates SK_Shark_Hammerhead_Skeleton and _PhysicsAsset in memory only; save the whole folder,
 # or the clips lose their skeleton on the next editor start.
 for extra in (skel, sk.get_editor_property("physics_asset")):
