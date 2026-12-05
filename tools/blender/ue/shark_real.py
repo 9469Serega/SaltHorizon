@@ -1142,6 +1142,44 @@ def make_action(arm, clip):
     return act
 
 
+def to_scene_cm(arm, o, k):
+    """Scale the rig and mesh DATA by k (object transforms stay identity) and set the scene unit so that one
+    Blender unit is 1/k m. With k = 100 the FBX carries centimetres with scale 1 on the Armature node: Unreal
+    folds the Armature node into the root bone, so any scale left there ends up on the mesh's root bone while
+    the clips key the root at scale 1 (the shark collapsed in game, T69)."""
+    from mathutils import Matrix
+    o.data.transform(Matrix.Scale(k, 4))
+    o.data.update()
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        eb.head = eb.head * k
+        eb.tail = eb.tail * k
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.context.scene.unit_settings.scale_length = bpy.context.scene.unit_settings.scale_length / k
+
+
+def check_fbx_rig(path, expect_cm):
+    """Fail loudly unless the FBX is in centimetres with no scale on the Armature / mesh nodes."""
+    from io_scene_fbx import parse_fbx
+    root, _ = parse_fbx.parse(path)
+
+    def kids(e, name):
+        return [c for c in e.elems if c.id == name]
+    gs = kids(kids(root, b"GlobalSettings")[0], b"Properties70")[0]
+    unit = [p.props[-1] for p in kids(gs, b"P") if p.props[0] == b"UnitScaleFactor"][0]
+    bad = []
+    for m in kids(kids(root, b"Objects")[0], b"Model"):
+        nm = m.props[1].split(b"\x00")[0].decode()
+        for p in kids(kids(m, b"Properties70")[0], b"P"):
+            if p.props[0] == b"Lcl Scaling" and max(abs(float(v) - 1.0) for v in p.props[-3:]) > 1e-3:
+                bad.append((nm, p.props[-3:]))
+    if abs(unit - 1.0) > 1e-6 or bad:
+        raise RuntimeError(f"{path}: UnitScaleFactor {unit}, scaled nodes {bad}")
+    print(f"FBX OK {os.path.basename(path)}: cm, no node scale (spine_01 offset {expect_cm} cm)")
+
+
 def export_sk(arm, o, path):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
@@ -1271,10 +1309,15 @@ def run_full(a):
         _save_png(imgs[k], os.path.join(out_dir, f"T_Shark_Hammerhead_{suffix}.png"))
     shark_material(low, imgs)
     arm = build_rig(low)
+    to_scene_cm(arm, low, 100.0)
+    sp = round((arm.data.bones["spine_01"].head_local - arm.data.bones["root"].head_local).length, 1)
     export_sk(arm, low, os.path.join(out_dir, "SK_Shark_Hammerhead.fbx"))
+    check_fbx_rig(os.path.join(out_dir, "SK_Shark_Hammerhead.fbx"), sp)
     for clip in CLIPS:
         act = make_action(arm, clip)
         export_anim(arm, act, os.path.join(out_dir, f"A_Shark_Hammerhead_{clip}.fbx"))
+        check_fbx_rig(os.path.join(out_dir, f"A_Shark_Hammerhead_{clip}.fbx"), sp)
+    to_scene_cm(arm, low, 0.01)                                # back to metres for the previews
     info = dict(length_cm=round(TL * 100, 1), hammer_span_cm=round(HAMMER["span"] * TL * 100, 1),
                 tris=len(low.data.polygons), clips={k: dict(seconds=v[0], loop=v[1]) for k, v in CLIPS.items()},
                 bones=[b.name for b in arm.data.bones], forward="+X", origin="centre of the body")

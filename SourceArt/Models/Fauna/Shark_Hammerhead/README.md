@@ -18,6 +18,10 @@ To import into UE, run `tools/ue/import_t69_shark.py` with the editor closed. It
   - **Body colouring:** countershaded, with a bronze-grey back, a white belly and a wavy boundary between them. Fin tips are dusky.
   - **Surface detail:** scars, the lateral line, ampullae pores, eyes, gills, the mouth interior and a denticle grain.
 
+## FBX units (fixed after the first import)
+
+The FBX files are in centimetres and carry no scale on the Armature or mesh nodes. The first export (021c161) had scale ×100 on the Armature node, which Unreal folded into the mesh's root bone while the clips keyed the root at 1, so the shark collapsed. `shark_real.py` now scales the rig data to centimetres before export and checks every file (`check_fbx_rig`). Use the same check on future rigs.
+
 ## Skeleton (13 bones)
 
 `root` → `spine_01..06` → `caudal_01..02` (tail), plus `head` → `jaw` and `pec_l` / `pec_r` (pectoral fins).
