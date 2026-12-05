@@ -10,6 +10,8 @@
 class ASHCharacter;
 class ASHPickupActor;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequenceBase;
 
 UCLASS(Blueprintable)
 class SALTHORIZON_API ASHBarracudaActor : public AActor
@@ -26,6 +28,11 @@ public:
 	/** Tail beats per second: idle cruising .. full speed. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fish|Look")
 	FVector2D TailBeatHz = FVector2D(0.9f, 3.6f);
+
+	/** One tail-beat cycle of the rig (A_Fish_*_Swim). Its time follows the tail phase, so the
+	 *  speed sets the beat rate. Leave empty to keep the static mesh with the WPO sway. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Look")
+	TObjectPtr<UAnimSequenceBase> SwimAnim;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Barracuda|Hunt", meta = (ClampMin = "100.0", ClampMax = "10000.0"))
 	float DetectionRadius = 1800.f;
@@ -100,6 +107,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	/** Skeletal body with the swim rig (SK_Fish_*, T66). When it has a mesh, the static Mesh is
+	 *  hidden and only keeps the collision. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USkeletalMeshComponent> Body;
 
 private:
 	TWeakObjectPtr<ASHCharacter> CurrentTarget;

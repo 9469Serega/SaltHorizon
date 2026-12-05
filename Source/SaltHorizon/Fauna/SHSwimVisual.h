@@ -1,10 +1,14 @@
 // Salt Horizon — cosmetic swimming for fish (T66): drives the tail wave of M_FishSwim through
 // custom primitive data (0 = wave phase, 1 = amplitude scale), banks the body into turns
 // and gives every fish its own size. Runs on server and clients (pure visuals).
+// With the skeletal rig (SK_Fish_* + A_Fish_*_Swim, T66) the same phase drives the swim cycle:
+// the anim's time follows the tail phase, so the beat rate follows the speed with no popping.
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
 
 struct FSHSwimVisual
 {
@@ -65,5 +69,61 @@ struct FSHSwimVisual
 		Mesh->SetCustomPrimitiveDataFloat(0, Phase);
 		Mesh->SetCustomPrimitiveDataFloat(1, Amp);
 		return Bank;
+	}
+
+	/**
+	 * Use the skeletal body if it has a mesh: hide the static stand-in (it keeps the collision
+	 * that spears and knives trace) and hold the swim cycle so DriveSkeletal can scrub it.
+	 * Returns true when the skeleton is in use.
+	 */
+	static bool SetupSkeletal(UStaticMeshComponent* Mesh, USkeletalMeshComponent* Body, UAnimSequenceBase* SwimAnim)
+	{
+		if (!Body)
+		{
+			return false;
+		}
+		if (!Body->GetSkeletalMeshAsset())
+		{
+			Body->SetVisibility(false);
+			return false;
+		}
+		if (Mesh)
+		{
+			Mesh->SetVisibility(false);
+		}
+		Body->SetVisibility(true);
+		if (SwimAnim)
+		{
+			Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+			Body->PlayAnimation(SwimAnim, true);
+			Body->SetPlayRate(0.f);
+		}
+		return true;
+	}
+
+	/** Put the swim cycle at the current tail phase (one cycle of the anim = one tail beat). */
+	void DriveSkeletal(USkeletalMeshComponent* Body, const UAnimSequenceBase* SwimAnim) const
+	{
+		if (!Body || !SwimAnim || !Body->IsVisible())
+		{
+			return;
+		}
+		const float Len = SwimAnim->GetPlayLength();
+		if (Len <= KINDA_SMALL_NUMBER)
+		{
+			return;
+		}
+		const float Cycle = FMath::Frac(FMath::Max(Phase, 0.f) / (2.f * PI));
+		Body->SetPosition(Cycle * Len, false);
+	}
+
+	/** Shared setup of the skeletal body component in the actor constructors. */
+	static void InitBodyComponent(USkeletalMeshComponent* Body)
+	{
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Body->SetGenerateOverlapEvents(false);
+		Body->SetCanEverAffectNavigation(false);
+		Body->bReceivesDecals = false;
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
 };

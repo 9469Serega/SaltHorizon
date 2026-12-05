@@ -2,6 +2,8 @@
 #include "Interaction/SHPickupActor.h"
 #include "World/SHWaterSubsystem.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -18,6 +20,10 @@ ASHFishActor::ASHFishActor()
 	Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // spears and knives trace Visibility
 	Mesh->SetGenerateOverlapEvents(false);
 	RootComponent = Mesh;
+
+	Body = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(Mesh);
+	FSHSwimVisual::InitBodyComponent(Body);
 }
 
 void ASHFishActor::BeginPlay()
@@ -27,6 +33,7 @@ void ASHFishActor::BeginPlay()
 	{
 		SetActorScale3D(FVector(FSHSwimVisual::PickScale(this, SizeRange)));
 	}
+	FSHSwimVisual::SetupSkeletal(Mesh, Body, SwimAnim);
 	Home = GetActorLocation();
 	Velocity = GetActorForwardVector() * CruiseSpeed;
 	if (HasAuthority())
@@ -79,6 +86,7 @@ void ASHFishActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float BankDeg = SwimVisual.Update(Mesh, this, DeltaSeconds, CruiseSpeed, FleeSpeed, TailBeatHz);
+	SwimVisual.DriveSkeletal(Body, SwimAnim);
 	if (bDead || !HasAuthority())
 	{
 		return;

@@ -7,6 +7,8 @@
 #include "Survival/SHSurvivalComponent.h"
 #include "World/SHWaterSubsystem.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
@@ -32,6 +34,10 @@ ASHBarracudaActor::ASHBarracudaActor()
 	Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	Mesh->SetGenerateOverlapEvents(false);
 	RootComponent = Mesh;
+
+	Body = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(Mesh);
+	FSHSwimVisual::InitBodyComponent(Body);
 }
 
 void ASHBarracudaActor::BeginPlay()
@@ -41,6 +47,7 @@ void ASHBarracudaActor::BeginPlay()
 	{
 		SetActorScale3D(FVector(FSHSwimVisual::PickScale(this, SizeRange)));
 	}
+	FSHSwimVisual::SetupSkeletal(Mesh, Body, SwimAnim);
 	HomeLocation = GetActorLocation();
 	SanitizeSettings();
 	Velocity = GetActorForwardVector() * CruiseSpeed;
@@ -197,6 +204,7 @@ void ASHBarracudaActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float BankDeg = SwimVisual.Update(Mesh, this, DeltaSeconds, CruiseSpeed, ChaseSpeed, TailBeatHz);
+	SwimVisual.DriveSkeletal(Body, SwimAnim);
 	if (!HasAuthority() || bDead || DeltaSeconds <= 0.f)
 	{
 		return;
