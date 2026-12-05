@@ -187,3 +187,24 @@
 2. Поставь 1–3 барракуды у внешнего рифа в L_IslandSlice. Начальные параметры: обнаружение 18 м, атака 1,8 м, урон 18, перезарядка 2,5 с, поиск игроков 0,35 с, глубины 0,8–8 м. Новых Input Actions не нужно.
 3. На listen server проверь: цель выбирается только среди живых плавающих игроков; на суше атаки нет; урон и смерть применяются сервером; после перезарядки возможна следующая атака; копьё/нож могут убить барракуду, появляется один raw_meat, событие On Bite проигрывается на клиентах.
 4. Тест чистых правил: SaltHorizon.Fauna.BarracudaRules. Причина смерти отображается локализуемым текстом «Барракуда».
+
+## T56: плавание, которое работает (Claude, 2026-12-05)
+
+Что изменилось в C++:
+- **Вода из Water-плагина.** `USHWaterSubsystem` сам находит `WaterBodyOcean` в уровне. `GetWaterSurfaceZ` — средний (ровный) уровень моря = Z актёра океана; `GetWaveSurfaceZ` — видимая поверхность с Gerstner-волнами (`GetWaterSurfaceInfoAtLocation`). Плот, мусор (`USHBuoyancyComponent`) и игрок качаются в такт с водой на экране. `SHOceanLevel` нужен только в уровнях без океана плагина (если океан есть — Z `SHOceanLevel` игнорируется). В `Build.cs` добавлен модуль `Water`.
+- **Вход/выход по глубине дна.** Плаваем, когда дно под игроком глубже `SwimEnterWaterDepth = 135` см (или ¾ тела в воде при падении, или дна нет в пределах 8 м). Встаём, когда есть пол и глубина < `SwimExitWaterDepth = 115` см.
+- **Вброд.** На мелководье (35–120 см воды над ступнями) ходьба и бег замедляются до ×0,55 (`WadeStartDepth`, `WadeFullDepth`, `WadeMinSpeedScale`).
+- **На плаву глаза на 12 см над гребнем** (`EyesAboveWater`), игрок покачивается на волнах. Space — вверх, `IA_Dive` — вниз, вперёд — куда смотришь (как было).
+- **Залезть на плот/камень:** Space у поверхности лицом к уступу не выше `ClimbMaxHeight = 130` см над водой в пределах `ClimbReach = 70` см — прыжок на него (предсказывается на клиенте, сервер повторяет).
+- **События** (`BlueprintAssignable` на `CharacterMovement`): `OnSwimmingChanged(bool)`, `OnHeadUnderwaterChanged(bool)`, `OnSwimStroke` (каждые 160 см заплыва). Срабатывают на сервере и всех клиентах.
+- **Отладка:** консоль `sh.Debug.Swim 1` — строка на экране: режим, есть ли море и откуда (`WaterBodyOcean`/`SHOceanLevel`), уровень моря, волна, погружение ступней, глубина дна, голова под водой, скорость.
+- Тест `SaltHorizon.Player.SwimRules` (правила в `Player/SHSwimRules.h`).
+- Удалены свойства `SwimEnterDepth`, `SwimExitDepth`, `FloatDepth` (если в `BP_FirstPersonCharacter` их переопределяли — значения просто пропадут).
+
+Что сделать `ag`:
+1. Собрать ветку `claude/T56-swimming`, прогнать `Automation RunTests SaltHorizon` (должно быть 20/20).
+2. До T53 (океан ещё `WaterBodyCustom`) плавание идёт от `SHOceanLevel` — проверить в PIE на `L_IslandSlice`: зайти с пляжа в лагуну → вброд замедляешься → на ~1,35 м поплыл → C/Ctrl ныряешь → Space всплываешь → к берегу: встал и пошёл. С `sh.Debug.Swim 1` прислать скриншот строки, если что-то не так.
+3. Проверить, что в `IMC_Default` есть `IA_Dive` (C и Left Ctrl) и `IA_Jump` (Space), а в `BP_FirstPersonCharacter` заполнено поле `DiveAction`.
+4. Вода не должна блокировать Pawn: если игрок стоит на воде, у `Ocean_Tropical` → `CustomMeshComponent` поставить Collision = `NoCollision` (а с T53 — коллизия `WaterBodyCollision` только Overlap).
+5. В `BP_FirstPersonCharacter` привязать `OnSwimStroke` → `SC_Swim_Stroke`, `OnHeadUnderwaterChanged` → подводный звук `SA_Underwater`/фильтр, а анимацию `A_FP_Swim` включать по `IsSwimmingInWater` (T51).
+6. После T53: актёр `WaterBodyOcean` должен стоять на Z = уровень моря (0), `SHOceanLevel` можно удалить. В мультиплеере проверить, что волны у клиента и сервера совпадают (нет дёрганья игрока на плаву); если дёргается — написать в журнал, сделаю плавание по ровному уровню.
