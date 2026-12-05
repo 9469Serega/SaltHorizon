@@ -57,6 +57,12 @@ def tick(dt):
         fm = p.get_editor_property("first_person_mesh")
         C.log("MHFP", "bones", fm.get_num_bones(), [str(fm.get_bone_name(i)) for i in range(fm.get_num_bones())])
         C.log("MHFP", "fp mesh", fm.get_skeletal_mesh_asset(), "socket", fm.does_socket_exist("HandGrip_R"), "pawn", p.get_actor_location())
+        av = p.get_editor_property("fp_arms_visual")
+        if os.environ.get("SH_FPTEST") == "fparms":
+            av.set_skeletal_mesh_asset(unreal.load_asset("/Game/SaltHorizon/Characters/FPArms/SK_FPArms"))
+        if os.environ.get("SH_FPTEST") == "mat":
+            av.set_material(0, unreal.load_asset("/Game/SaltHorizon/Characters/FPArms/MI_FPArms"))
+        C.log("MHFP", "visual", av.get_skeletal_mesh_asset(), av.is_visible(), av.get_editor_property("leader_pose_component"))
         inv = p.get_component_by_class(unreal.SHInventoryComponent)
         inv.add_item("axe", 1); inv.add_item("coconut", 2)
         for i in range(9):  # empty hands first

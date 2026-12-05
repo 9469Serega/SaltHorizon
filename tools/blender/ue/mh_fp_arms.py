@@ -4,6 +4,7 @@ SourceArt/Characters/MetaHuman/MH_FPArms.fbx and MH_FPSleeves.fbx on the same sk
 Run: blender -b -P tools/blender/ue/mh_fp_arms.py"""
 import bpy, bmesh, os
 SRC = r"C:\SaltHorizon\SourceArt\Characters\MetaHuman"
+MANNY_FBX = r"C:\SaltHorizon\SourceArt\Models\Characters\FPArms\SK_FPArms.fbx"
 ARM = ("lowerarm", "hand_", "thumb", "index", "middle", "ring", "pinky", "wrist")  # forearms and hands: upper arms sit right at the FP camera
 
 def is_arm(name):
@@ -74,6 +75,36 @@ def cut(src, dst, keep_threshold, sleeve_only=False):
         arm.data.edit_bones.remove(eb)
     bpy.ops.object.mode_set(mode="OBJECT")
     print("MHFP bones kept", len(arm.data.bones))
+    # Bone frames: the MetaHuman's local bone axes differ from the mannequin's (pelvis is turned 180 deg, the hands
+    # and fingers by 10-20 deg). Clips and the leader pose carry mannequin frames, so the posed arms twisted into
+    # spikes. Give every bone the frame it has in SK_FPArms (mannequin skeleton) while keeping its MetaHuman position;
+    # the rest shape does not change.
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.fbx(filepath=MANNY_FBX, use_anim=False, ignore_leaf_bones=False, automatic_bone_orientation=False)
+    new = [o for o in bpy.context.scene.objects if o not in before]
+    marm = next(o for o in new if o.type == "ARMATURE")
+    mframes = {}
+    for b in marm.data.bones:
+        m = marm.matrix_world @ b.matrix_local
+        mframes[b.name] = m.to_quaternion()
+    for o in new:
+        bpy.data.objects.remove(o)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    inv = arm.matrix_world.to_quaternion().inverted()
+    fixed = 0
+    for eb in arm.data.edit_bones:
+        q = mframes.get(eb.name)
+        if q is None:
+            continue
+        head = eb.head.copy(); ln = eb.length
+        rm = (inv @ q).to_matrix().to_4x4()
+        rm.translation = head
+        eb.matrix = rm
+        eb.length = ln
+        fixed += 1
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("MHFP bone frames set from SK_FPArms", fixed)
     # UE's FBX puts the armature under an object named after the mesh: that object became bone 0 and broke the
     # leader pose. Make the armature the top node, named "root" like the leader's first bone, with an identity
     # transform, and the mesh its child.
@@ -87,10 +118,14 @@ def cut(src, dst, keep_threshold, sleeve_only=False):
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # data is in metres now; make it centimetres in a 0.01 m-unit scene so the FBX carries no 100x node scale
+    arm.scale = (100.0, 100.0, 100.0)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.context.scene.unit_settings.scale_length = 0.01
     arm.name = "root"
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=os.path.join(SRC, dst), use_selection=True, add_leaf_bones=False,
-                             bake_anim=False, mesh_smooth_type="FACE", use_armature_deform_only=False)
+                             bake_anim=False, mesh_smooth_type="FACE", use_armature_deform_only=False, global_scale=1.0, apply_unit_scale=True)
     print("MHFP wrote", dst)
 
 cut("MH_Body.fbx", "MH_FPArms.fbx", 0.5)

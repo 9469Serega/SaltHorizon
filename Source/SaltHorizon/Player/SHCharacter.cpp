@@ -138,8 +138,7 @@ ASHCharacter::ASHCharacter(const FObjectInitializer& ObjectInitializer)
 		V->SetCastShadow(false);
 		*Slot = V;
 	}
-	// MetaHuman forearms (SK_MH_FPArms) are off until their posed skinning is fixed: SK_FPArms stays visible.
-	// FPArmsVisualMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/FP/SK_MH_FPArms.SK_MH_FPArms")));
+	FPArmsVisualMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/FP/SK_MH_FPArms.SK_MH_FPArms")));
 	// FPSleevesVisualMesh: empty, the survivor wears short sleeves (set it for a long-sleeved outfit)
 	BodyVisualClass = TSoftClassPtr<AActor>(FSoftObjectPath(TEXT("/Game/SaltHorizon/Characters/MetaHuman/Survivor/Survivor/BP_Survivor.BP_Survivor_C")));
 
