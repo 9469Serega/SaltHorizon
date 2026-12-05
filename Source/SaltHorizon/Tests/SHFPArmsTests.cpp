@@ -3,6 +3,8 @@
 
 #include "Misc/AutomationTest.h"
 #include "Player/SHFPArmsAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "UObject/Package.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -11,7 +13,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSHFPArmsToolTest, "SaltHorizon.Player.FPArmsTo
 
 bool FSHFPArmsToolTest::RunTest(const FString& Parameters)
 {
-	USHFPArmsAnimInstance* Arms = NewObject<USHFPArmsAnimInstance>();
+	// An anim instance must live inside a skeletal mesh component (ClassWithin).
+	USkeletalMeshComponent* Mesh = NewObject<USkeletalMeshComponent>(GetTransientPackage());
+	USHFPArmsAnimInstance* Arms = NewObject<USHFPArmsAnimInstance>(Mesh);
 	TestNotNull(TEXT("instance"), Arms);
 	if (!Arms)
 	{
