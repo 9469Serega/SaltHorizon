@@ -1,4 +1,5 @@
 #include "Player/SHCharacter.h"
+#include "Player/SHFaceAnimInstance.h"
 #include "UI/SHSettings.h"
 #include "Camera/CameraComponent.h"
 #include "Player/SHCharacterMovementComponent.h"
@@ -1168,6 +1169,18 @@ void ASHCharacter::SetupBodyVisual()
 		{
 			// a follower draws the leader's component-space pose in its own space, so the spaces must match
 			Sk->SetWorldTransform(Driver->GetComponentTransform());
+			const USkeletalMesh* SkMesh = Sk->GetSkeletalMeshAsset();
+			if (SkMesh && SkMesh->GetName().Contains(TEXT("FaceMesh")))
+			{
+				// The face keeps its own anim instance: it copies the body pose like the MetaHuman ABP_Face
+				// and adds expression curves for RigLogic (pain, hunger, holding breath, blinking ...).
+				Sk->SetAnimInstanceClass(USHFaceAnimInstance::StaticClass());
+				if (USHFaceAnimInstance* Face = Cast<USHFaceAnimInstance>(Sk->GetAnimInstance()))
+				{
+					Face->SetCharacter(this);
+				}
+				continue;
+			}
 			Sk->SetLeaderPoseComponent(Driver, true);
 		}
 	}

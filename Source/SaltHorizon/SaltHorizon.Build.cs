@@ -22,7 +22,7 @@ public class SaltHorizon : ModuleRules
 			"Water"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "AnimGraphRuntime" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"SaltHorizon",
