@@ -1153,15 +1153,24 @@ def to_scene_cm(arm, o, k):
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
+    # read every head / tail first: with connected bones, moving a parent's tail drags the child's head, so a
+    # one-pass in-place scale multiplies the chain twice (5089cc0: spine_02.. offsets x100 too long)
+    rest = {eb.name: (eb.head.copy(), eb.tail.copy(), eb.use_connect) for eb in arm.data.edit_bones}
     for eb in arm.data.edit_bones:
-        eb.head = eb.head * k
-        eb.tail = eb.tail * k
+        eb.use_connect = False
+    for eb in arm.data.edit_bones:
+        h, t, _ = rest[eb.name]
+        eb.head = h * k
+        eb.tail = t * k
+    for eb in arm.data.edit_bones:
+        eb.use_connect = rest[eb.name][2]
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.context.scene.unit_settings.scale_length = bpy.context.scene.unit_settings.scale_length / k
 
 
-def check_fbx_rig(path, expect_cm):
-    """Fail loudly unless the FBX is in centimetres with no scale on the Armature / mesh nodes."""
+def check_fbx_rig(path, expect_cm, offsets=None):
+    """Fail loudly unless the FBX is in centimetres with no scale on the Armature / mesh nodes and, given
+    offsets {bone: cm from the parent's head}, every bone's local offset has that length (1 %)."""
     from io_scene_fbx import parse_fbx
     root, _ = parse_fbx.parse(path)
 
@@ -1175,6 +1184,15 @@ def check_fbx_rig(path, expect_cm):
         for p in kids(kids(m, b"Properties70")[0], b"P"):
             if p.props[0] == b"Lcl Scaling" and max(abs(float(v) - 1.0) for v in p.props[-3:]) > 1e-3:
                 bad.append((nm, p.props[-3:]))
+    if offsets:
+        for m in kids(kids(root, b"Objects")[0], b"Model"):
+            nm = m.props[1].split(b"\x00")[0].decode()
+            if nm not in offsets:
+                continue
+            tr = [p.props[-3:] for p in kids(kids(m, b"Properties70")[0], b"P") if p.props[0] == b"Lcl Translation"]
+            got = float(np.linalg.norm(np.array(tr[0], float))) if tr else 0.0
+            if abs(got - offsets[nm]) > 0.01 * max(offsets[nm], 1.0):
+                bad.append((nm, f"offset {got:.2f} cm, expected {offsets[nm]:.2f}"))
     if abs(unit - 1.0) > 1e-6 or bad:
         raise RuntimeError(f"{path}: UnitScaleFactor {unit}, scaled nodes {bad}")
     print(f"FBX OK {os.path.basename(path)}: cm, no node scale (spine_01 offset {expect_cm} cm)")
@@ -1301,22 +1319,38 @@ def run_full(a):
     for p in low.data.polygons:
         p.use_smooth = True
     print("teeth verts", nt)
-    imgs = bake_maps(low, high, a.tex)
+    if a.reuse_tex:                       # the mesh, UVs and bake are deterministic: reuse earlier maps
+        imgs = {k: bpy.data.images.load(os.path.join(a.reuse_tex, f"T_Shark_Hammerhead_{s_}.png"))
+                for k, s_ in (("bc", "BC"), ("n", "N"), ("orm", "ORM"))}
+        for k in ("n", "orm"):
+            imgs[k].colorspace_settings.name = "Non-Color"
+    else:
+        imgs = bake_maps(low, high, a.tex)
     high.hide_render = True
     out_dir = os.path.join(a.out, "Fauna", "Shark_Hammerhead")
     os.makedirs(out_dir, exist_ok=True)
     for k, suffix in (("bc", "BC"), ("n", "N"), ("orm", "ORM")):
-        _save_png(imgs[k], os.path.join(out_dir, f"T_Shark_Hammerhead_{suffix}.png"))
+        dst = os.path.join(out_dir, f"T_Shark_Hammerhead_{suffix}.png")
+        if a.reuse_tex:
+            import shutil
+            if os.path.abspath(os.path.join(a.reuse_tex, os.path.basename(dst))) != os.path.abspath(dst):
+                shutil.copyfile(os.path.join(a.reuse_tex, os.path.basename(dst)), dst)
+        else:
+            _save_png(imgs[k], dst)
     shark_material(low, imgs)
     arm = build_rig(low)
     to_scene_cm(arm, low, 100.0)
     sp = round((arm.data.bones["spine_01"].head_local - arm.data.bones["root"].head_local).length, 1)
+    offs = {b.name: (b.head_local - b.parent.head_local).length for b in arm.data.bones if b.parent}
+    print("bone offsets cm", {k: round(v, 1) for k, v in offs.items()})
+    if max(offs.values()) > TL * 100:
+        raise RuntimeError(f"bone offsets longer than the shark: {offs}")
     export_sk(arm, low, os.path.join(out_dir, "SK_Shark_Hammerhead.fbx"))
-    check_fbx_rig(os.path.join(out_dir, "SK_Shark_Hammerhead.fbx"), sp)
+    check_fbx_rig(os.path.join(out_dir, "SK_Shark_Hammerhead.fbx"), sp, offs)
     for clip in CLIPS:
         act = make_action(arm, clip)
         export_anim(arm, act, os.path.join(out_dir, f"A_Shark_Hammerhead_{clip}.fbx"))
-        check_fbx_rig(os.path.join(out_dir, f"A_Shark_Hammerhead_{clip}.fbx"), sp)
+        check_fbx_rig(os.path.join(out_dir, f"A_Shark_Hammerhead_{clip}.fbx"), sp, offs)
     to_scene_cm(arm, low, 0.01)                                # back to metres for the previews
     info = dict(length_cm=round(TL * 100, 1), hammer_span_cm=round(HAMMER["span"] * TL * 100, 1),
                 tris=len(low.data.polygons), clips={k: dict(seconds=v[0], loop=v[1]) for k, v in CLIPS.items()},
@@ -1338,6 +1372,7 @@ def main(argv):
     ap.add_argument("--tex", type=int, default=4096)
     ap.add_argument("--stage", default="shape")
     ap.add_argument("--vox", type=float, default=0.005)
+    ap.add_argument("--reuse-tex", default="", help="folder with T_Shark_Hammerhead_BC/N/ORM.png to skip the bake")
     ap.add_argument("--tris", type=int, default=42000, help="LOD0 triangles (UE builds LOD1-3 from it)")
     ap.add_argument("--preview", default="/tmp/shark_shape.png")
     a = ap.parse_args(argv)
