@@ -51,6 +51,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
 	TSubclassOf<USHHUDWidget> HUDWidgetClass;
 
+	/** T64: use the modern HUD laid out in C++ (USHHUDWidget builds its own tree) instead of HUDWidgetClass. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="UI")
+	bool bUseNativeHUD = true;
+
 	/** Pointer to the mobile controls widget */
 	UPROPERTY()
 	TObjectPtr<UUserWidget> MobileControlsWidget;

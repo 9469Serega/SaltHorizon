@@ -307,8 +307,9 @@ void USHHUDWidget::UpdateInventory()
 		Txt_SlotCount_5, Txt_SlotCount_6, Txt_SlotCount_7, Txt_SlotCount_8
 	};
 
-	const FLinearColor SelectedColor(0.95f, 0.68f, 0.25f, 1.f);
-	const FLinearColor DefaultColor(0.45f, 0.34f, 0.22f, 0.85f);
+	// Native (T64) HUD: the slot border is a thin frame, accent when selected. Designer HUD: wooden tint.
+	const FLinearColor SelectedColor = bNativeTree ? FLinearColor(1.f, 0.76f, 0.34f, 1.f) : FLinearColor(0.95f, 0.68f, 0.25f, 1.f);
+	const FLinearColor DefaultColor = bNativeTree ? FLinearColor(1.f, 1.f, 1.f, 0.10f) : FLinearColor(0.45f, 0.34f, 0.22f, 0.85f);
 	const TArray<FSHItemStack>& Slots = InventoryComponent->GetSlotsRef();
 	const int32 SelectedSlot = InventoryComponent->GetSelectedSlot();
 	for (int32 Index = 0; Index < 9; ++Index)
@@ -319,9 +320,20 @@ void USHHUDWidget::UpdateInventory()
 		{
 			SlotBorders[Index]->SetBrushColor(Index == SelectedSlot ? SelectedColor : DefaultColor);
 		}
+		UTexture2D* Icon = ItemRow && SlotIcons.IsValidIndex(Index) ? FindItemIcon(SlotStack.Item) : nullptr;
+		if (SlotIcons.IsValidIndex(Index) && SlotIcons[Index])
+		{
+			if (Icon)
+			{
+				SlotIcons[Index]->SetBrushFromTexture(Icon);
+				SlotIcons[Index]->SetDesiredSizeOverride(FVector2D(52.f, 52.f));
+			}
+			SlotIcons[Index]->SetVisibility(Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		}
 		if (SlotNames[Index])
 		{
-			SlotNames[Index]->SetText(ItemRow ? ItemRow->DisplayName : FText::GetEmpty());
+			// With an icon the name moves to the held-item caption; without one the slot shows the name.
+			SlotNames[Index]->SetText(ItemRow && !Icon ? ItemRow->DisplayName : FText::GetEmpty());
 		}
 		if (SlotCounts[Index])
 		{
@@ -504,7 +516,7 @@ void USHHUDWidget::ClearHUD()
 	{
 		if (SlotBorders[Index])
 		{
-			SlotBorders[Index]->SetBrushColor(FLinearColor::White);
+			SlotBorders[Index]->SetBrushColor(bNativeTree ? FLinearColor(1.f, 1.f, 1.f, 0.10f) : FLinearColor::White);
 		}
 		if (SlotNames[Index])
 		{

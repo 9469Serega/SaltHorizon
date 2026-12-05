@@ -54,12 +54,13 @@ void ASaltHorizonPlayerController::BeginPlay()
 
 void ASaltHorizonPlayerController::CreateHUDWidget()
 {
-	if (!IsLocalPlayerController() || HUDWidget || !HUDWidgetClass)
+	const TSubclassOf<USHHUDWidget> ClassToUse = bUseNativeHUD ? TSubclassOf<USHHUDWidget>(USHHUDWidget::StaticClass()) : HUDWidgetClass;
+	if (!IsLocalPlayerController() || HUDWidget || !ClassToUse)
 	{
 		return;
 	}
 
-	HUDWidget = CreateWidget<USHHUDWidget>(this, HUDWidgetClass);
+	HUDWidget = CreateWidget<USHHUDWidget>(this, ClassToUse);
 	if (!HUDWidget)
 	{
 		UE_LOG(LogSaltHorizon, Warning, TEXT("Could not create the HUD widget."));
