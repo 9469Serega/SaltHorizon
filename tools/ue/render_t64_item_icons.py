@@ -62,6 +62,7 @@ else:
     mel.connect_material_property(p, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     mel.recompile_material(bgm); eal.save_asset(BG)
 world = C.world()
+unreal.SystemLibrary.execute_console_command(world, "r.TextureStreaming 0")  # full-res textures in the capture (4K item sets came out as pale low mips)
 
 sub = C.actor_sub
 item_actor = sub.spawn_actor_from_class(unreal.StaticMeshActor, ORIGIN)
@@ -161,7 +162,7 @@ cap.set_editor_property("post_process_blend_weight", 1.0)
 
 VIEW = unreal.Vector(-0.62, -0.52, 0.58)  # from front-left-above
 VIEW = VIEW * (1.0 / VIEW.length())
-st = {"i": 0, "phase": 0, "wait": 0}
+st = {"i": 0, "phase": 0, "wait": 120}  # let shaders, Nanite and textures of the first item get ready
 
 def frame(sm):
     item_actor.static_mesh_component.set_static_mesh(sm)
@@ -213,7 +214,7 @@ def tick(dt):
             C.log("ICONS", "no mesh", item); st["i"] += 1; return
         frame(sm)
         bg_mid.set_vector_parameter_value("Color", unreal.LinearColor(0, 0, 0, 1))
-        st["phase"] = 1; st["wait"] = 3
+        st["phase"] = 1; st["wait"] = 30
     elif st["phase"] == 1:
         cap.capture_scene()
         st["phase"] = 2; st["wait"] = 2
