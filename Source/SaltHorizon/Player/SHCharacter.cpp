@@ -1165,6 +1165,14 @@ void ASHCharacter::SetupBodyVisual()
 		P->SetOwnerNoSee(true);
 		P->bCastHiddenShadow = true;
 		P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (P->GetClass()->GetName().Contains(TEXT("Groom")))
+		{
+			// own hair strands are never seen in first person, but their interpolation and hair shadows cost
+			// ~1.5-2 ms of GPU at 1440p even when hidden: take them out of the scene (DebugOutsideView puts them back)
+			P->SetVisibility(false);
+			P->UnregisterComponent();
+			continue;
+		}
 		if (USkeletalMeshComponent* Sk = Cast<USkeletalMeshComponent>(P))
 		{
 			// a follower draws the leader's component-space pose in its own space, so the spaces must match
@@ -1200,6 +1208,18 @@ void ASHCharacter::DebugOutsideView(bool bOn, FVector Eye, FVector Target)
 		for (UPrimitiveComponent* P : Prims)
 		{
 			P->SetOwnerNoSee(!bOn);
+			if (P->GetClass()->GetName().Contains(TEXT("Groom")))
+			{
+				P->SetVisibility(bOn);
+				if (bOn && !P->IsRegistered())
+				{
+					P->RegisterComponent();
+				}
+				else if (!bOn && P->IsRegistered())
+				{
+					P->UnregisterComponent();
+				}
+			}
 		}
 	}
 	for (USkeletalMeshComponent* V : { FPArmsVisual.Get(), FPSleevesVisual.Get() })
