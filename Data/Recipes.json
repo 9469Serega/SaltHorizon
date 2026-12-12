@@ -756,5 +756,21 @@
   "Research": "None",
   "Category": "Tools",
   "ReturnsItem": "None"
+ },
+ {
+  "Name": "herbal_kit",
+  "Output": "herbal_kit",
+  "OutputCount": 1,
+  "Cost": {
+   "bandage": 1,
+   "leaves": 4,
+   "kelp_leaf": 2
+  },
+  "RequiredTool": "None",
+  "Station": "None",
+  "CraftTimeSeconds": 2.0,
+  "Research": "None",
+  "Category": "Survival",
+  "ReturnsItem": "None"
  }
 ]

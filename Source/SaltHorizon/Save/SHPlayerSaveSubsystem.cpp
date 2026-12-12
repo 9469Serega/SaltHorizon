@@ -126,6 +126,9 @@ namespace
 		OutRecord.Health = SafeHealth;
 		OutRecord.bDoorOpen = FSHBuildableSaveRules::NormalizeDoorState(
 			Buildable->IsDoorOpen(), Row->Flags.Contains(FName(TEXT("door"))));
+		OutRecord.Stored = Buildable->GetStored();
+		OutRecord.StationProgress = Buildable->GetStationProgress();
+		OutRecord.LitSeconds = Buildable->GetLitSeconds();
 		return true;
 	}
 
@@ -639,6 +642,7 @@ bool USHPlayerSaveSubsystem::LoadBuildables(APlayerController* AuthorityControll
 			break;
 		}
 		NewBuildable->FinishSpawning(Record.Transform);
+		NewBuildable->SetStationState(Record.Stored, Record.StationProgress, Record.LitSeconds);
 		SpawnedBuildables.Add(NewBuildable);
 	}
 

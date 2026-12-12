@@ -1,0 +1,29 @@
+{
+  "name": "Item_compass",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    8.1,
+    14.4,
+    8.7
+  ],
+  "triangles": 11645,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_compass_BC.png (sRGB)",
+    "N": "T_Item_compass_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_compass_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Seadogs Compass (Benny Weimer), CC0, https://polyhaven.com/a/seadogs_compass",
+  "notes": "Компас: стрелка на метеостанцию"
+}

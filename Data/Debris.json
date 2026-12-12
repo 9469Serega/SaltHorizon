@@ -77,6 +77,11 @@
     "Item": "wood",
     "Min": 1,
     "Max": 2
+   },
+   {
+    "Item": "jerrycan",
+    "Min": 0,
+    "Max": 1
    }
   ]
  },

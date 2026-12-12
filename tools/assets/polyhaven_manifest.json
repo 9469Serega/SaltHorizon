@@ -1,0 +1,122 @@
+[
+ {
+  "id": "brass_pan_01",
+  "name": "Brass Pan 01",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/brass_pan_01",
+  "gltf": "Intermediate/Downloads/PolyHaven/brass_pan_01/brass_pan_01_2k.gltf"
+ },
+ {
+  "id": "lambis_shell",
+  "name": "Lambis Shell",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/lambis_shell",
+  "gltf": "Intermediate/Downloads/PolyHaven/lambis_shell/lambis_shell_2k.gltf"
+ },
+ {
+  "id": "medical_box",
+  "name": "Medical Box",
+  "authors": [
+   "Ulan Cabanilla"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/medical_box",
+  "gltf": "Intermediate/Downloads/PolyHaven/medical_box/medical_box_2k.gltf"
+ },
+ {
+  "id": "metal_jerrycan",
+  "name": "Metal Jerrycan",
+  "authors": [
+   "Sean Buckley"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/metal_jerrycan",
+  "gltf": "Intermediate/Downloads/PolyHaven/metal_jerrycan/metal_jerrycan_2k.gltf"
+ },
+ {
+  "id": "plastic_container",
+  "name": "Plastic Container",
+  "authors": [
+   "PierreB3D"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/plastic_container",
+  "gltf": "Intermediate/Downloads/PolyHaven/plastic_container/plastic_container_2k.gltf"
+ },
+ {
+  "id": "portable_generator",
+  "name": "Portable Generator",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/portable_generator",
+  "gltf": "Intermediate/Downloads/PolyHaven/portable_generator/portable_generator_2k.gltf"
+ },
+ {
+  "id": "seadogs_compass",
+  "name": "Seadogs Compass",
+  "authors": [
+   "Benny Weimer"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/seadogs_compass",
+  "gltf": "Intermediate/Downloads/PolyHaven/seadogs_compass/seadogs_compass_2k.gltf"
+ },
+ {
+  "id": "stone_fire_pit",
+  "name": "Stone Fire Pit",
+  "authors": [
+   "Sebastian Platen"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/stone_fire_pit",
+  "gltf": "Intermediate/Downloads/PolyHaven/stone_fire_pit/stone_fire_pit_2k.gltf"
+ },
+ {
+  "id": "vintage_radio_transceiver",
+  "name": "Vintage Radio Transceiver",
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/vintage_radio_transceiver",
+  "gltf": "Intermediate/Downloads/PolyHaven/vintage_radio_transceiver/vintage_radio_transceiver_2k.gltf"
+ },
+ {
+  "id": "wicker_basket_01",
+  "name": "Wicker Basket 01",
+  "authors": [
+   "Kuutti Siitonen"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wicker_basket_01",
+  "gltf": "Intermediate/Downloads/PolyHaven/wicker_basket_01/wicker_basket_01_2k.gltf"
+ },
+ {
+  "id": "wooden_crate_01",
+  "name": "Wooden Crate 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wooden_crate_01",
+  "gltf": "Intermediate/Downloads/PolyHaven/wooden_crate_01/wooden_crate_01_2k.gltf"
+ },
+ {
+  "id": "wooden_lantern_01",
+  "name": "Wooden Lantern 01",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/wooden_lantern_01",
+  "gltf": "Intermediate/Downloads/PolyHaven/wooden_lantern_01/wooden_lantern_01_2k.gltf"
+ }
+]

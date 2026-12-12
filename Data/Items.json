@@ -2065,5 +2065,113 @@
    "A": 1.0
   },
   "Uses": 0
+ },
+ {
+  "Name": "herbal_kit",
+  "DisplayName": "Травяная аптечка",
+  "Description": "Травы, бинты и мазь. Лечит, останавливает кровь, снимает отравление и озноб.",
+  "Kind": "Heal",
+  "MaxStack": 3,
+  "Food": 0.0,
+  "Water": 0.0,
+  "Health": 30.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [
+   "bleeding",
+   "poison",
+   "cold"
+  ],
+  "ReturnsItem": "None",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "herbal_kit",
+  "IconTint": {
+   "R": 0.8,
+   "G": 0.3,
+   "B": 0.25,
+   "A": 1.0
+  },
+  "Uses": 0
+ },
+ {
+  "Name": "jerrycan",
+  "DisplayName": "Пустая канистра",
+  "Description": "Наполните у дождесборника (3 порции воды).",
+  "Kind": "Gear",
+  "MaxStack": 1,
+  "Food": 0.0,
+  "Water": 0.0,
+  "Health": 0.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [],
+  "ReturnsItem": "None",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "jerrycan",
+  "IconTint": {
+   "R": 0.3,
+   "G": 0.45,
+   "B": 0.3,
+   "A": 1.0
+  },
+  "Uses": 0
+ },
+ {
+  "Name": "jerrycan_fresh",
+  "DisplayName": "Канистра пресной воды",
+  "Description": "Много воды за раз. Пустая канистра остаётся.",
+  "Kind": "Drink",
+  "MaxStack": 1,
+  "Food": 0.0,
+  "Water": 60.0,
+  "Health": 0.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [],
+  "ReturnsItem": "jerrycan",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "jerrycan",
+  "IconTint": {
+   "R": 0.3,
+   "G": 0.55,
+   "B": 0.65,
+   "A": 1.0
+  },
+  "Uses": 0
+ },
+ {
+  "Name": "compass",
+  "DisplayName": "Компас",
+  "Description": "Старый морской компас экспедиции.",
+  "Kind": "Gear",
+  "MaxStack": 1,
+  "Food": 0.0,
+  "Water": 0.0,
+  "Health": 0.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [],
+  "ReturnsItem": "None",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "compass",
+  "IconTint": {
+   "R": 0.7,
+   "G": 0.55,
+   "B": 0.3,
+   "A": 1.0
+  },
+  "Uses": 0
  }
 ]

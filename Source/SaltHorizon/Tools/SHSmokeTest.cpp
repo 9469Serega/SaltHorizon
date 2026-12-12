@@ -21,6 +21,9 @@
 #include "World/SHEnvironmentSubsystem.h"
 #include "World/SHWeatherSubsystem.h"
 #include "Inventory/SHInventoryComponent.h"
+#include "Building/SHBuildable.h"
+#include "Building/SHBuildComponent.h"
+#include "EngineUtils.h"
 #include "WaterSubsystem.h"
 #include "UI/SHMainMenu.h"
 #include "UObject/UObjectIterator.h"
@@ -42,6 +45,8 @@ namespace SHSmoke
 		FVector LandSpot = FVector::ZeroVector;
 		double SavedHours = 0.0;
 		int32 NotesBefore = 0;
+		FVector SeaSpot = FVector::ZeroVector;
+		TWeakObjectPtr<ASHBuildable> Catcher, Fire, Trap, Pan;
 		FTSTicker::FDelegateHandle Handle;
 	};
 	TUniquePtr<FRun> Run;
@@ -110,6 +115,34 @@ namespace SHSmoke
 	{
 		UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE %s %s"), bOk ? TEXT("PASS") : TEXT("FAIL"), What);
 		Run->Failures += bOk ? 0 : 1;
+	}
+
+	/** R3: build a rain catcher, a signal fire and a salt pan in front of the survivor, and a fish trap in the sea. */
+	void SpawnStations(UWorld* World, APlayerController* PC)
+	{
+		ASHCharacter* Survivor = PC ? Cast<ASHCharacter>(PC->GetPawn()) : nullptr;
+		USHBuildComponent* Build = Survivor ? Survivor->GetBuild() : nullptr;
+		if (!Build)
+		{
+			return;
+		}
+		const FRotator Yaw(0.f, PC->GetControlRotation().Yaw, 0.f);
+		auto Place = [&](FName Piece, const FVector& Local) -> ASHBuildable*
+		{
+			FVector At = Survivor->GetActorLocation() + Yaw.RotateVector(Local);
+			float GroundZ = static_cast<float>(At.Z) - 90.f;
+			USHWeatherSubsystem::TraceGround(World, At + FVector(0.f, 0.f, 300.f), GroundZ);
+			At.Z = GroundZ;
+			return Build->DebugSpawnFree(Piece, At, Yaw.Yaw + 180.f);
+		};
+		Run->Catcher = Place(FName(TEXT("rain_catcher")), FVector(320.f, -170.f, 0.f));
+		Run->Fire = Place(FName(TEXT("signal_fire")), FVector(420.f, 40.f, 0.f));
+		Run->Pan = Place(FName(TEXT("salt_pan")), FVector(300.f, 230.f, 0.f));
+		if (!Run->SeaSpot.IsZero())
+		{
+			const FVector Floor(Run->SeaSpot.X, Run->SeaSpot.Y, SeaFloorZ(World, Run->SeaSpot, Survivor));
+			Run->Trap = Build->DebugSpawnFree(FName(TEXT("fish_trap")), Floor, 0.f);
+		}
 	}
 
 	bool IsMenuMap(UWorld* World)
@@ -258,6 +291,7 @@ namespace SHSmoke
 				}
 				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE sea spot %s"), *SeaSpot.ToString());
 				Check(!SeaSpot.IsZero(), TEXT("found deep water near the camp"));
+				Run->SeaSpot = SeaSpot;
 				if (!SeaSpot.IsZero())
 				{
 					GamePC->GetPawn()->SetActorLocation(SeaSpot, false, nullptr, ETeleportType::TeleportPhysics);
@@ -326,6 +360,7 @@ namespace SHSmoke
 				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE low tide: flood %.0f cm"), Flood);
 				Check(Flood >= 0.f && Flood < 20.f, TEXT("low tide drops the ocean"));
 				Shot(TEXT("9_low_tide"));
+				SpawnStations(World, GamePC);
 				GEngine->Exec(World, TEXT("sh.Weather storm"));
 				Next();
 			}
@@ -339,6 +374,12 @@ namespace SHSmoke
 					Weather ? Weather->GetRain() : -1.f, Env ? Env->GetRain() : -1.f, Env ? Env->GetAirTemperature() : -1.f);
 				Check(Weather && Weather->GetRain() > 0.5f, TEXT("storm brings rain"));
 				Check(Env && Env->GetRain() > 0.5f, TEXT("rain reaches MPC_Weather and the survival rules"));
+				if (ASHBuildable* Catcher = Run->Catcher.Get())
+				{
+					Catcher->StepStation(60.f);
+					UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE rain catcher holds %d"), Catcher->GetStored());
+					Check(Catcher->GetStored() > 0, TEXT("the rain catcher fills in the storm"));
+				}
 				Shot(TEXT("10_storm"));
 				GEngine->Exec(World, TEXT("sh.Weather auto"));
 				Next();
@@ -382,6 +423,79 @@ namespace SHSmoke
 				const ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
 				Check(Survivor && Survivor->NotesRead == Run->NotesBefore + 1, TEXT("reading a bottle note"));
 				Shot(TEXT("11_note"));
+				Next();
+			}
+			break;
+		case 18: // R3: working stations
+			if (Run->Clock > 2.f)
+			{
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				USHInventoryComponent* Inventory = Survivor ? Survivor->GetInventory() : nullptr;
+				ASHBuildable* Fire = Run->Fire.Get();
+				ASHBuildable* Trap = Run->Trap.Get();
+				Check(Fire && Trap && Run->Pan.IsValid() && Run->Catcher.IsValid(), TEXT("stations are built"));
+				if (Survivor && Inventory && Fire && Trap)
+				{
+					Inventory->AddItem(FName(TEXT("wood")), 3);
+					Fire->UseStation(Survivor);
+					const USHEnvironmentSubsystem* Env = World->GetSubsystem<USHEnvironmentSubsystem>();
+					UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE signal fire burns %.0f s"), Fire->GetLitSeconds());
+					Check(Fire->GetLitSeconds() > 0.f && Env && Env->IsNearFire(Fire->GetActorLocation() + FVector(150.f, 0.f, 0.f)), TEXT("the signal fire lights and warms"));
+
+					Trap->StepStation(10.f);
+					Trap->StepStation(240.f);
+					const int32 FishBefore = Inventory->CountItem(FName(TEXT("raw_fish")));
+					UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE fish trap holds %d"), Trap->GetStored());
+					Trap->UseStation(Survivor);
+					Check(Inventory->CountItem(FName(TEXT("raw_fish"))) > FishBefore, TEXT("the fish trap catches fish"));
+
+					const FVector Eyes = Survivor->GetPawnViewLocation();
+					GamePC->SetControlRotation((Fire->GetActorLocation() + FVector(0.f, 0.f, 40.f) - Eyes).Rotation());
+				}
+				Next();
+			}
+			break;
+		case 19:
+			if (Run->Clock > 4.f)
+			{
+				Shot(TEXT("12_stations"));
+				if (ASaltHorizonPlayerController* GamePlayer = Cast<ASaltHorizonPlayerController>(GamePC))
+				{
+					Check(GamePlayer->SaveGame(ASaltHorizonPlayerController::WorldSlot), TEXT("save with stations"));
+				}
+				Next();
+			}
+			break;
+		case 20:
+			if (Run->Clock > 2.f)
+			{
+				if (ASaltHorizonPlayerController* GamePlayer = Cast<ASaltHorizonPlayerController>(GamePC))
+				{
+					Check(GamePlayer->LoadGame(ASaltHorizonPlayerController::WorldSlot), TEXT("load with stations"));
+				}
+				Next();
+			}
+			break;
+		case 21:
+			if (Run->Clock > 4.f)
+			{
+				int32 Stations = 0;
+				float FireLeft = 0.f;
+				for (TActorIterator<ASHBuildable> It(World); It; ++It)
+				{
+					const FName P = It->GetPieceName();
+					if (P == FName(TEXT("rain_catcher")) || P == FName(TEXT("fish_trap")) || P == FName(TEXT("salt_pan")) || P == FName(TEXT("signal_fire")))
+					{
+						++Stations;
+					}
+					if (P == FName(TEXT("signal_fire")))
+					{
+						FireLeft = It->GetLitSeconds();
+					}
+				}
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE after load: %d stations, fire %.0f s"), Stations, FireLeft);
+				Check(Stations == 4, TEXT("stations come back after loading"));
+				Check(FireLeft > 0.f, TEXT("the signal fire still burns after loading"));
 				Next();
 			}
 			break;

@@ -1,0 +1,29 @@
+{
+  "name": "Item_herbal_kit",
+  "type": "static",
+  "category": "Items",
+  "size_cm": [
+    52.5,
+    35.0,
+    9.8
+  ],
+  "triangles": 3718,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Item_herbal_kit_BC.png (sRGB)",
+    "N": "T_Item_herbal_kit_N.png (Normalmap, DirectX)",
+    "ORM": "T_Item_herbal_kit_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Medical Box (Ulan Cabanilla), CC0, https://polyhaven.com/a/medical_box",
+  "notes": "Травяная аптечка"
+}

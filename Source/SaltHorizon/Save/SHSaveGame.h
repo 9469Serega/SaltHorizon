@@ -88,6 +88,16 @@ struct SALTHORIZON_API FSHSavedBuildableRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	bool bDoorOpen = false;
+
+	/** R3: what a working station holds, its progress, and how long a signal fire still burns. */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	int32 Stored = 0;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float StationProgress = 0.f;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float LitSeconds = 0.f;
 };
 
 USTRUCT(BlueprintType)

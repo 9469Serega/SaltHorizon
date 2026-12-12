@@ -1,0 +1,29 @@
+{
+  "name": "Station_salt_pan",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    42.1,
+    98.9,
+    11.6
+  ],
+  "triangles": 4340,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_salt_pan_BC.png (sRGB)",
+    "N": "T_Station_salt_pan_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_salt_pan_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Brass Pan 01 (Rico Cilliers), CC0, https://polyhaven.com/a/brass_pan_01",
+  "notes": "Солеварня: медный противень, соль из морской воды на солнце (модель увеличена в 2,2 раза)"
+}

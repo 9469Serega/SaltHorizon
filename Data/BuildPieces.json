@@ -99,7 +99,9 @@
    "Z": 30.0
   },
   "OffsetZCm": 15.0,
-  "Flags": [],
+  "Flags": [
+   "free"
+  ],
   "MenuOrder": 18
  },
  {
@@ -561,7 +563,9 @@
    "Z": 110.0
   },
   "OffsetZCm": 55.0,
-  "Flags": [],
+  "Flags": [
+   "free"
+  ],
   "MenuOrder": 22
  },
  {
@@ -989,5 +993,48 @@
   "OffsetZCm": 39.0,
   "Flags": [],
   "MenuOrder": 36
+ },
+ {
+  "Name": "salt_pan",
+  "DisplayName": "Солеварня",
+  "Slot": "Object",
+  "Cost": {
+   "scrap": 2,
+   "stone": 4
+  },
+  "MaxHealth": 50.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 45.0,
+   "Y": 100.0,
+   "Z": 15.0
+  },
+  "OffsetZCm": 7.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 1000
+ },
+ {
+  "Name": "signal_fire",
+  "DisplayName": "Сигнальный костёр",
+  "Slot": "Object",
+  "Cost": {
+   "stone": 8,
+   "wood": 4,
+   "leaves": 6
+  },
+  "MaxHealth": 80.0,
+  "Research": "None",
+  "SizeCm": {
+   "X": 145.0,
+   "Y": 145.0,
+   "Z": 40.0
+  },
+  "OffsetZCm": 20.0,
+  "Flags": [
+   "free"
+  ],
+  "MenuOrder": 1001
  }
 ]

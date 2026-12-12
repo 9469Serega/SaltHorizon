@@ -31,6 +31,7 @@ BORROW = {
     "stone": "/Game/SaltHorizon/Beach/Pebbles_A/SM_Pebbles_A",
     "scrap": "/Game/SaltHorizon/Debris/Debris_scrap/SM_Debris_scrap",
     "plastic": "/Game/SaltHorizon/Debris/Debris_bottle/SM_Debris_bottle",
+    "bottle_note": "/Game/SaltHorizon/Debris/Debris_bottle/SM_Debris_bottle",
     "kelp_leaf": "/Game/SaltHorizon/Reef/Seaweed_Kelp_A/SM_Seaweed_Kelp_A",
     "urchin_roe": "/Game/SaltHorizon/Reef/Urchin_A/SM_Urchin_A",
     "turtle_shell": "/Game/SaltHorizon/Beach/Shell_Cockle_A/SM_Shell_Cockle_A",

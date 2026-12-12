@@ -1,0 +1,29 @@
+{
+  "name": "Station_signal_fire",
+  "type": "static",
+  "category": "Stations",
+  "size_cm": [
+    144.8,
+    143.3,
+    38.8
+  ],
+  "triangles": 3887,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Station_signal_fire_BC.png (sRGB)",
+    "N": "T_Station_signal_fire_N.png (Normalmap, DirectX)",
+    "ORM": "T_Station_signal_fire_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Stone Fire Pit (Sebastian Platen), CC0, https://polyhaven.com/a/stone_fire_pit",
+  "notes": "Сигнальный костёр"
+}

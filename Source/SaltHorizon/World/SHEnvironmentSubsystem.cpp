@@ -3,6 +3,7 @@
 #include "World/SHEnvironmentSubsystem.h"
 
 #include "Building/SHBuildable.h"
+#include "Building/SHRaft.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"
@@ -125,9 +126,25 @@ bool USHEnvironmentSubsystem::IsNearFire(const FVector& Location, float Radius) 
 	const float RadiusSq = Radius * Radius;
 	for (TActorIterator<ASHBuildable> It(World); It; ++It)
 	{
-		if (It->GetPieceName() == SHEnvironmentLocal::CampfirePiece && FVector::DistSquared(It->GetActorLocation(), Location) <= RadiusSq)
+		if (It->IsWarmFire() && FVector::DistSquared(It->GetActorLocation(), Location) <= RadiusSq)
 		{
 			return true;
+		}
+	}
+	// A campfire built on a raft deck.
+	for (TActorIterator<ASHRaft> It(World); It; ++It)
+	{
+		if (FVector::DistSquared(It->GetActorLocation(), Location) > FMath::Square(Radius + 1500.f))
+		{
+			continue;
+		}
+		for (const FSHRaftPiece& RaftPiece : It->GetPieces())
+		{
+			if (RaftPiece.Piece == SHEnvironmentLocal::CampfirePiece
+				&& FVector::DistSquared((It->PieceTransform(RaftPiece) * It->GetActorTransform()).GetLocation(), Location) <= RadiusSq)
+			{
+				return true;
+			}
 		}
 	}
 	return false;

@@ -39,6 +39,25 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Build")
 	FSHOnBuildableChanged OnBuildableChanged;
 
+	// --- R3 working stations (see SHStationRules.h) -------------------------------------------------
+
+	/** Units ready to take (fish, crabs, salt, rain water). */
+	int32 GetStored() const { return Stored; }
+	/** Seconds the signal fire still burns. */
+	float GetLitSeconds() const { return LitSeconds; }
+	/** A fire that warms: any campfire, a burning signal fire. */
+	bool IsWarmFire() const;
+	/** Save/load and tests. */
+	void SetStationState(int32 InStored, float InProgress, float InLitSeconds);
+	float GetStationProgress() const { return StationProgress; }
+	/** Advance the station by Seconds (Tick calls it once a second). */
+	void StepStation(float Seconds);
+	/** E on a station: take the catch, fill cups and canisters with rain water, light the signal fire. */
+	void UseStation(class ASHCharacter* Survivor);
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -75,4 +94,19 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Build")
 	TObjectPtr<UStaticMeshComponent> PieceMesh;
+
+private:
+	bool IsStation() const;
+	bool LookedAtBy(const APawn* Pawn) const;
+	float WaterDepthHere() const;
+	void UpdateFireFX();
+
+	int32 Stored = 0;
+	float StationProgress = 0.f;
+	float LitSeconds = 0.f;
+	float CachedWaterDepth = 0.f;
+	float WaterProbeAge = 1000.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> FireFX;
 };
