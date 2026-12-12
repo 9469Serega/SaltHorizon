@@ -22,6 +22,7 @@
 #include "World/SHWeatherSubsystem.h"
 #include "Inventory/SHInventoryComponent.h"
 #include "Building/SHBuildable.h"
+#include "Fauna/SHSharkActor.h"
 #include "Building/SHBuildComponent.h"
 #include "EngineUtils.h"
 #include "WaterSubsystem.h"
@@ -47,6 +48,8 @@ namespace SHSmoke
 		int32 NotesBefore = 0;
 		FVector SeaSpot = FVector::ZeroVector;
 		TWeakObjectPtr<ASHBuildable> Catcher, Fire, Trap, Pan;
+		TWeakObjectPtr<ASHSharkActor> Shark;
+		float HealthBefore = 0.f;
 		FTSTicker::FDelegateHandle Handle;
 	};
 	TUniquePtr<FRun> Run;
@@ -496,6 +499,60 @@ namespace SHSmoke
 				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE after load: %d stations, fire %.0f s"), Stations, FireLeft);
 				Check(Stations == 4, TEXT("stations come back after loading"));
 				Check(FireLeft > 0.f, TEXT("the signal fire still burns after loading"));
+				Next();
+			}
+			break;
+		case 22: // R4: a shark circles a calm swimmer before it bites
+			if (Run->Clock > 1.f && GamePC && GamePC->GetPawn() && !Run->SeaSpot.IsZero())
+			{
+				ASHCharacter* Survivor = Cast<ASHCharacter>(GamePC->GetPawn());
+				Survivor->SetActorLocation(Run->SeaSpot, false, nullptr, ETeleportType::TeleportPhysics);
+				Run->HealthBefore = Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals().Health : 0.f;
+				const FVector SharkAt(Run->SeaSpot.X + 900.f, Run->SeaSpot.Y, Run->SeaSpot.Z - 200.f);
+				Run->Shark = ASHSharkActor::SpawnShark(World, SharkAt, FRotator(0.f, 180.f, 0.f));
+				Next();
+			}
+			else if (Run->Clock > 1.f)
+			{
+				Run->Step = 100;
+			}
+			break;
+		case 23:
+			if (Run->Clock > 6.f)
+			{
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				const ASHSharkActor* Shark = Run->Shark.Get();
+				const float Health = Survivor && Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals().Health : 0.f;
+				const float SharkDist = Shark && Survivor ? FVector::Dist(Shark->GetActorLocation(), Survivor->GetActorLocation()) : -1.f;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE shark: state %d, %.0f cm away, health %.1f -> %.1f"),
+					Shark ? static_cast<int32>(Shark->GetState()) : -1, SharkDist, Run->HealthBefore, Health);
+				Check(Shark && Shark->GetState() == ESHSharkState::Chase, TEXT("the shark notices the swimmer"));
+				Check(Shark && Shark->GetBitesStarted() == 0 && Health >= Run->HealthBefore - 1.f, TEXT("the shark circles before it bites"));
+				Shot(TEXT("13_shark_circles"));
+				if (Survivor)
+				{
+					Survivor->GetSurvival()->AddBleeding(20.f);
+				}
+				Next();
+			}
+			break;
+		case 24:
+			if (Run->Clock > 9.f)
+			{
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				const float Health = Survivor && Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals().Health : 0.f;
+				const int32 Bites = Run->Shark.IsValid() ? Run->Shark->GetBitesStarted() : 0;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE shark after circling: %d bites, health %.1f"), Bites, Health);
+				Check(Bites > 0, TEXT("after circling the shark attacks"));
+				if (ASHSharkActor* Shark = Run->Shark.Get())
+				{
+					Shark->Destroy();
+				}
+				if (Survivor)
+				{
+					Survivor->SetActorLocation(Run->LandSpot + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+					Survivor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
 				Next();
 			}
 			break;

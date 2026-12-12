@@ -1,6 +1,8 @@
 #include "Fauna/SHSharkActor.h"
 
 #include "Fauna/SHBarracudaRules.h"
+#include "Fauna/SHSharkRules.h"
+#include "World/SHWeatherSubsystem.h"
 #include "Fauna/SHFXPuffs.h"
 #include "Interaction/SHPickupActor.h"
 #include "Player/SHCharacter.h"
@@ -114,6 +116,7 @@ void ASHSharkActor::BeginPlay()
 	Super::BeginPlay();
 	LoadDefaultAssets();
 
+	MaxHealth = FMath::Max(1.f, Health);
 	HomeLocation = GetActorLocation();
 	LastLocation = HomeLocation;
 	Velocity = GetActorForwardVector() * CruiseSpeed;
@@ -156,7 +159,9 @@ void ASHSharkActor::PickWanderTarget()
 ASHCharacter* ASHSharkActor::FindNearestSwimmer() const
 {
 	ASHCharacter* Nearest = nullptr;
-	float Best = FMath::Square(DetectionRadius);
+	float Best = TNumericLimits<float>::Max();
+	const USHWeatherSubsystem* Weather = GetWorld()->GetSubsystem<USHWeatherSubsystem>();
+	const float Storm = Weather ? Weather->GetStormAmount() : 0.f;
 	for (TActorIterator<ASHCharacter> It(GetWorld()); It; ++It)
 	{
 		ASHCharacter* Candidate = *It;
@@ -170,7 +175,11 @@ ASHCharacter* ASHSharkActor::FindNearestSwimmer() const
 			continue;
 		}
 		const float D2 = FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation());
-		if (SHBarracudaRules::CanAcquireTarget(true, true, D2, DetectionRadius) && D2 < Best)
+		const bool bBleeding = Candidate->GetSurvival()->GetVitals().BleedSeconds > 0.f;
+		const bool bSplashing = Candidate->GetVelocity().Size2D() > SHSharkRules::SplashSpeed;
+		const bool bAlreadyHunted = CurrentTarget.Get() == Candidate;
+		const float Radius = SHSharkRules::SenseRadius(DetectionRadius, bBleeding, Storm, bSplashing) * (bAlreadyHunted ? 1.3f : 1.f);
+		if (SHBarracudaRules::CanAcquireTarget(true, true, D2, Radius) && D2 < Best)
 		{
 			Nearest = Candidate;
 			Best = D2;
@@ -202,6 +211,23 @@ void ASHSharkActor::ServerThink()
 		return;
 	}
 	State = ESHSharkState::Chase;
+	if (CircledTarget.Get() != CurrentTarget.Get())
+	{
+		// A new swimmer: circle first, unless it smells blood or was struck.
+		CircledTarget = CurrentTarget;
+		const bool bBleeding = CurrentTarget->GetSurvival() && CurrentTarget->GetSurvival()->GetVitals().BleedSeconds > 0.f;
+		FirstBiteTime = Now + SHSharkRules::CircleSeconds(bBleeding, bProvoked);
+		OrbitSign = FMath::RandBool() ? 1.f : -1.f;
+	}
+	else if (CurrentTarget->GetSurvival() && CurrentTarget->GetSurvival()->GetVitals().BleedSeconds > 0.f)
+	{
+		// Fresh blood while it circles: it closes in sooner.
+		FirstBiteTime = FMath::Min(FirstBiteTime, Now + SHSharkRules::CircleSeconds(true, false));
+	}
+	if (Now < FirstBiteTime)
+	{
+		return;
+	}
 	// Bite from the hammer: measure from the head, not the body centre.
 	const FVector Head = GetActorLocation() + GetActorForwardVector() * 150.f;
 	const float D2 = FVector::DistSquared(Head, CurrentTarget->GetActorLocation());
@@ -235,6 +261,7 @@ void ASHSharkActor::StartBite()
 {
 	UWorld* World = GetWorld();
 	State = ESHSharkState::Bite;
+	++BitesStarted;
 	NextAttackTime = World->GetTimeSeconds() + AttackInterval;
 	MulticastBiteStart();
 	World->GetTimerManager().SetTimer(BiteTimer, this, &ASHSharkActor::BiteSnap, BiteHitTime, false);
@@ -323,6 +350,11 @@ void ASHSharkActor::Tick(float DeltaSeconds)
 	{
 		Destination = CurrentTarget->GetActorLocation();
 		WantSpeed = State == ESHSharkState::Bite ? ChaseSpeed * 0.45f : ChaseSpeed;
+		if (State == ESHSharkState::Chase && Now < FirstBiteTime)
+		{
+			Destination = SHSharkRules::OrbitPoint(Loc, CurrentTarget->GetActorLocation(), SHSharkRules::CircleRadius, OrbitSign);
+			WantSpeed = CruiseSpeed * 1.8f;
+		}
 	}
 	const float Turn = State == ESHSharkState::Bite ? TurnRate * 1.8f : TurnRate;
 	const FVector Desired = SHBarracudaRules::SteerToward(Velocity, Loc, Destination, WantSpeed, Turn, DeltaSeconds);
@@ -480,10 +512,27 @@ float ASHSharkActor::TakeDamage(float DamageAmount, FDamageEvent const& DamageEv
 		{
 			MulticastHit();
 		}
-		// A hurt shark turns on whoever hurt it.
-		if (ASHCharacter* Attacker = Cast<ASHCharacter>(DamageCauser ? DamageCauser : (EventInstigator ? EventInstigator->GetPawn() : nullptr)))
+		ASHCharacter* Attacker = Cast<ASHCharacter>(DamageCauser ? DamageCauser : (EventInstigator ? EventInstigator->GetPawn() : nullptr));
+		if (SHSharkRules::ShouldFlee(Before - Health, Health, MaxHealth) && State != ESHSharkState::Bite)
+		{
+			// Badly hurt: it bolts away from the attacker and calms down before hunting again.
+			const FVector Away = Attacker ? (GetActorLocation() - Attacker->GetActorLocation()).GetSafeNormal2D() : GetActorForwardVector();
+			WanderTarget = ClampToWater(GetActorLocation() + Away * 2500.f);
+			WanderTargetEndTime = GetWorld()->GetTimeSeconds() + 10.f;
+			State = ESHSharkState::Recover;
+			RecoverUntil = GetWorld()->GetTimeSeconds() + 10.f;
+			CurrentTarget = nullptr;
+			CircledTarget = nullptr;
+			bProvoked = false;
+			return Before - Health;
+		}
+		// A hurt shark turns on whoever hurt it, at once.
+		if (Attacker)
 		{
 			CurrentTarget = Attacker;
+			CircledTarget = Attacker;
+			bProvoked = true;
+			FirstBiteTime = GetWorld()->GetTimeSeconds();
 		}
 		return Before - Health;
 	}

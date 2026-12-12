@@ -49,7 +49,7 @@ public:
 
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
-	float DetectionRadius = 2600.f;
+	float DetectionRadius = 2200.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
 	float AttackRadius = 260.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
@@ -58,7 +58,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
 	float BiteHitTime = 0.45f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
-	float AttackInterval = 3.5f;
+	float AttackInterval = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shark|Hunt")
 	float Health = 300.f;
 
@@ -84,6 +84,8 @@ public:
 	ESHSharkState GetState() const { return State; }
 	UFUNCTION(BlueprintPure, Category = "Shark")
 	bool IsDead() const { return State == ESHSharkState::Dead; }
+	/** Bites started so far (tests). */
+	int32 GetBitesStarted() const { return BitesStarted; }
 
 	/** Spawn a shark in the world of WorldContextObject (tests, cheats, spawners). */
 	UFUNCTION(BlueprintCallable, Category = "Shark", meta = (WorldContext = "WorldContextObject"))
@@ -136,6 +138,13 @@ private:
 	void MulticastDeath();
 
 	ESHSharkState State = ESHSharkState::Patrol;
+	// R4: circling before the first bite, provoked by a hit
+	TWeakObjectPtr<ASHCharacter> CircledTarget;
+	float FirstBiteTime = 0.f;
+	float OrbitSign = 1.f;
+	bool bProvoked = false;
+	int32 BitesStarted = 0;
+	float MaxHealth = 300.f;
 	TWeakObjectPtr<ASHCharacter> CurrentTarget;
 	FTimerHandle ThinkTimer;
 	FTimerHandle BiteTimer;
