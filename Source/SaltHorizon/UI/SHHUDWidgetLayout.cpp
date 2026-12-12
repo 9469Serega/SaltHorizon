@@ -222,7 +222,6 @@ void USHHUDWidget::BuildNativeTree()
 	// --- Notice (saves, findings), top right ---------------------------------------------------------
 	Box_Notice = MakePanel(Tree, 14.f, Glass, FMargin(16.f, 8.f));
 	Txt_Notice = MakeText(Tree, 13, Text);
-	Txt_Notice->SetAutoWrapText(true);
 	Txt_Notice->SetWrapTextAt(420.f);
 	Box_Notice->SetContent(Txt_Notice);
 	Box_Notice->SetVisibility(ESlateVisibility::Collapsed);
