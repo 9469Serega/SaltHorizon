@@ -13,7 +13,7 @@
 
 namespace
 {
-	const TCHAR* Section = TEXT("SaltHorizon.Settings");
+	const TCHAR* SettingsSection = TEXT("SaltHorizon.Settings");
 }
 
 FSHPlayerSettings& FSHPlayerSettings::Get()
@@ -34,11 +34,11 @@ void FSHPlayerSettings::Load()
 	{
 		return;
 	}
-	GConfig->GetFloat(Section, TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
-	GConfig->GetBool(Section, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
-	GConfig->GetFloat(Section, TEXT("FieldOfView"), FieldOfView, GGameUserSettingsIni);
-	GConfig->GetFloat(Section, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
-	GConfig->GetBool(Section, TEXT("ShowFPS"), bShowFPS, GGameUserSettingsIni);
+	GConfig->GetFloat(SettingsSection, TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
+	GConfig->GetBool(SettingsSection, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
+	GConfig->GetFloat(SettingsSection, TEXT("FieldOfView"), FieldOfView, GGameUserSettingsIni);
+	GConfig->GetFloat(SettingsSection, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
+	GConfig->GetBool(SettingsSection, TEXT("ShowFPS"), bShowFPS, GGameUserSettingsIni);
 	MouseSensitivity = FMath::Clamp(MouseSensitivity, 0.2f, 3.f);
 	FieldOfView = FMath::Clamp(FieldOfView, 70.f, 110.f);
 	MasterVolume = FMath::Clamp(MasterVolume, 0.f, 1.f);
@@ -50,11 +50,11 @@ void FSHPlayerSettings::Save() const
 	{
 		return;
 	}
-	GConfig->SetFloat(Section, TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
-	GConfig->SetBool(Section, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
-	GConfig->SetFloat(Section, TEXT("FieldOfView"), FieldOfView, GGameUserSettingsIni);
-	GConfig->SetFloat(Section, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
-	GConfig->SetBool(Section, TEXT("ShowFPS"), bShowFPS, GGameUserSettingsIni);
+	GConfig->SetFloat(SettingsSection, TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
+	GConfig->SetBool(SettingsSection, TEXT("InvertY"), bInvertY, GGameUserSettingsIni);
+	GConfig->SetFloat(SettingsSection, TEXT("FieldOfView"), FieldOfView, GGameUserSettingsIni);
+	GConfig->SetFloat(SettingsSection, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
+	GConfig->SetBool(SettingsSection, TEXT("ShowFPS"), bShowFPS, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
