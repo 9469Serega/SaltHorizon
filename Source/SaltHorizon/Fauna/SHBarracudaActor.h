@@ -125,6 +125,8 @@ private:
 	FVector Velocity = FVector::ZeroVector;
 	float WanderTargetEndTime = 0.f;
 	float NextAttackTime = 0.f;
+	/** R4: a new target is sized up first (half a shark's circling) before the first bite. */
+	TWeakObjectPtr<ASHCharacter> SizedUpTarget;
 	bool bDead = false;
 	FSHSwimVisual SwimVisual;
 };

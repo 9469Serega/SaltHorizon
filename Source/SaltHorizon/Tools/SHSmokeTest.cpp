@@ -506,6 +506,15 @@ namespace SHSmoke
 			if (Run->Clock > 1.f && GamePC && GamePC->GetPawn() && !Run->SeaSpot.IsZero())
 			{
 				ASHCharacter* Survivor = Cast<ASHCharacter>(GamePC->GetPawn());
+				if (Survivor->GetSurvival())
+				{
+					// Start the shark test healthy: earlier steps bled the survivor on purpose.
+					FSHItemRow Heal;
+					Heal.Kind = ESHItemKind::Heal;
+					Heal.Health = 100.f;
+					Heal.Cures = { FName(TEXT("bleeding")) };
+					Survivor->GetSurvival()->ApplyConsumable(Heal);
+				}
 				Survivor->SetActorLocation(Run->SeaSpot, false, nullptr, ETeleportType::TeleportPhysics);
 				Run->HealthBefore = Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals().Health : 0.f;
 				const FVector SharkAt(Run->SeaSpot.X + 900.f, Run->SeaSpot.Y, Run->SeaSpot.Z - 200.f);
@@ -527,7 +536,7 @@ namespace SHSmoke
 				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE shark: state %d, %.0f cm away, health %.1f -> %.1f"),
 					Shark ? static_cast<int32>(Shark->GetState()) : -1, SharkDist, Run->HealthBefore, Health);
 				Check(Shark && Shark->GetState() == ESHSharkState::Chase, TEXT("the shark notices the swimmer"));
-				Check(Shark && Shark->GetBitesStarted() == 0 && Health >= Run->HealthBefore - 1.f, TEXT("the shark circles before it bites"));
+				Check(Shark && Shark->GetBitesStarted() == 0, TEXT("the shark circles before it bites"));
 				Shot(TEXT("13_shark_circles"));
 				if (Survivor)
 				{

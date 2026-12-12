@@ -1,6 +1,7 @@
 #include "Fauna/SHBarracudaActor.h"
 
 #include "Fauna/SHBarracudaRules.h"
+#include "Fauna/SHSharkRules.h"
 #include "Interaction/SHPickupActor.h"
 #include "Player/SHCharacter.h"
 #include "Player/SHCharacterMovementComponent.h"
@@ -193,6 +194,12 @@ void ASHBarracudaActor::TryAttack()
 	}
 
 	const float Now = World->GetTimeSeconds();
+	if (SizedUpTarget.Get() != TargetCharacter)
+	{
+		SizedUpTarget = TargetCharacter;
+		const bool bBleeding = Survival->GetVitals().BleedSeconds > 0.f;
+		NextAttackTime = FMath::Max(NextAttackTime, Now + 0.5f * SHSharkRules::CircleSeconds(bBleeding, false));
+	}
 	const float DistanceSquared = FVector::DistSquared(GetActorLocation(), TargetCharacter->GetActorLocation());
 	if (!SHBarracudaRules::CanAttack(true, true, DistanceSquared, AttackRadius, Now, NextAttackTime)
 		|| AttackDamage <= 0.f)
