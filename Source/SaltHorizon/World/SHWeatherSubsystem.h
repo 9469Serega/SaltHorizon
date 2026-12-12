@@ -78,6 +78,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|World")
 	float GetStormAmount() const { return Storm; }
 
+	/** 0 clear .. 1 storm sky. */
+	float GetCloud() const { return Cloud; }
+
+	/** How much of the clear-sky sun, sky light and fog the weather leaves (unit-tested). */
+	static float SunScaleRule(float CloudAmount);
+	static float SkyLightScaleRule(float CloudAmount);
+	static float FogScaleRule(float CloudAmount);
+
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|World")
 	bool IsStormSeason() const { return IsStormSeasonDay(GetDay()); }
 
@@ -128,6 +136,7 @@ private:
 	void UpdateWeather(float DeltaTime);
 	void UpdateTide();
 	void ApplyToWorld(float DeltaTime);
+	void ApplyToSky();
 	ALevelSequenceActor* FindDayNight() const;
 	UMaterialParameterCollection* GetWeatherCollection();
 	AActor* GetStormFX();
@@ -144,6 +153,7 @@ private:
 	float Rain = 0.f;
 	float Wind = 0.2f;
 	float Storm = 0.f;
+	float Cloud = 0.f;
 	float GroundWet = 0.f;
 	float LightningTimer = 6.f;
 	float Flash = 0.f;
@@ -160,6 +170,16 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollection> WeatherCollection;
 	bool bWeatherCollectionTried = false;
+
+	/** Sky actors and their clear-weather values (the day/night sequence rewrites sun and fog every frame). */
+	TWeakObjectPtr<class UDirectionalLightComponent> SkySun;
+	TWeakObjectPtr<class USkyLightComponent> SkyLight;
+	TWeakObjectPtr<class UExponentialHeightFogComponent> SkyFog;
+	bool bSkySearched = false;
+	float SunBase = -1.f, SunWritten = -1.f;
+	float FogBase = -1.f, FogWritten = -1.f;
+	float SkyLightBase = -1.f;
+	FLinearColor FogColorBase = FLinearColor::Black;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> StormFX;

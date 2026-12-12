@@ -3,6 +3,12 @@
 #include "World/SHWeatherSubsystem.h"
 
 #include "Components/AudioComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
@@ -155,6 +161,22 @@ float USHWeatherSubsystem::TideRule(double Hours, float StormAmount)
 	const double Phase = 2.0 * PI * (Hours - 3.0) / 12.0;
 	return static_cast<float>(TideRangeCm * 0.5 * (1.0 + FMath::Cos(Phase))) + StormSurgeCm * FMath::Clamp(StormAmount, 0.f, 1.f);
 }
+
+namespace SHWeatherLocal
+{
+	/** Piecewise-linear over cloud 0, 0.3 (cloudy), 0.7 (rain), 1 (storm). */
+	float Curve(float C, float A, float B, float D, float E)
+	{
+		C = FMath::Clamp(C, 0.f, 1.f);
+		if (C < 0.3f) { return FMath::Lerp(A, B, C / 0.3f); }
+		if (C < 0.7f) { return FMath::Lerp(B, D, (C - 0.3f) / 0.4f); }
+		return FMath::Lerp(D, E, (C - 0.7f) / 0.3f);
+	}
+}
+
+float USHWeatherSubsystem::SunScaleRule(float C) { return SHWeatherLocal::Curve(C, 1.f, 0.6f, 0.17f, 0.06f); }
+float USHWeatherSubsystem::SkyLightScaleRule(float C) { return SHWeatherLocal::Curve(C, 1.f, 0.82f, 0.52f, 0.32f); }
+float USHWeatherSubsystem::FogScaleRule(float C) { return SHWeatherLocal::Curve(C, 1.f, 1.8f, 4.5f, 7.f); }
 
 ESHWeather USHWeatherSubsystem::ScheduledWeather(int32 Seed, int64 Block)
 {
@@ -322,13 +344,15 @@ void USHWeatherSubsystem::UpdateWeather(float DeltaTime)
 	float TargetRain = 0.f;
 	float TargetWind = 0.2f;
 	float TargetStorm = 0.f;
+	float TargetCloud = 0.f;
 	switch (Weather)
 	{
-	case ESHWeather::Cloudy: TargetWind = 0.35f; break;
-	case ESHWeather::Rain: TargetRain = 0.6f; TargetWind = 0.5f; break;
-	case ESHWeather::Storm: TargetRain = 1.f; TargetWind = 1.f; TargetStorm = 1.f; break;
+	case ESHWeather::Cloudy: TargetWind = 0.35f; TargetCloud = 0.3f; break;
+	case ESHWeather::Rain: TargetRain = 0.6f; TargetWind = 0.5f; TargetCloud = 0.7f; break;
+	case ESHWeather::Storm: TargetRain = 1.f; TargetWind = 1.f; TargetStorm = 1.f; TargetCloud = 1.f; break;
 	default: break;
 	}
+	Cloud = FMath::FInterpConstantTo(Cloud, TargetCloud, DeltaTime, 1.f / 50.f); // the sky darkens a little ahead of the rain
 	const float Ease = DeltaTime / 45.f; // about a minute and a half from clear to a downpour
 	Rain = FMath::FInterpConstantTo(Rain, TargetRain, DeltaTime, 1.f / 60.f);
 	Wind = FMath::FInterpConstantTo(Wind, TargetWind, DeltaTime, 1.f / 60.f);
@@ -440,6 +464,8 @@ void USHWeatherSubsystem::ApplyToWorld(float DeltaTime)
 		UKismetMaterialLibrary::SetScalarParameterValue(World, Collection, TEXT("LightningFlash"), Flash);
 	}
 
+	ApplyToSky();
+
 	const APlayerController* PC = World->GetFirstPlayerController();
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (!Pawn || (Rain < 0.02f && !StormFX))
@@ -473,6 +499,62 @@ void USHWeatherSubsystem::ApplyToWorld(float DeltaTime)
 		else if (Sound->IsPlaying())
 		{
 			Sound->Stop();
+		}
+	}
+}
+
+void USHWeatherSubsystem::ApplyToSky()
+{
+	UWorld* World = GetWorld();
+	if (!bSkySearched)
+	{
+		bSkySearched = true;
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			UDirectionalLightComponent* Light = Cast<UDirectionalLightComponent>(It->GetLightComponent());
+			if (Light && Light->IsUsedAsAtmosphereSunLight() && Light->GetAtmosphereSunLightIndex() == 0)
+			{
+				SkySun = Light;
+				break;
+			}
+		}
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			SkyLight = It->GetLightComponent();
+			SkyLightBase = SkyLight.IsValid() ? SkyLight->Intensity : -1.f;
+			break;
+		}
+		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+		{
+			SkyFog = It->GetComponent();
+			FogColorBase = SkyFog.IsValid() ? SkyFog->FogInscatteringLuminance : FLinearColor::Black;
+			break;
+		}
+	}
+	if (Cloud < 0.005f && SunWritten < 0.f && FogWritten < 0.f)
+	{
+		return; // clear sky, nothing touched yet
+	}
+	// The sequence writes its clear-weather value every frame; when it did not, the last base still holds.
+	if (UDirectionalLightComponent* Sun = SkySun.Get())
+	{
+		SunBase = FMath::IsNearlyEqual(Sun->Intensity, SunWritten) ? SunBase : Sun->Intensity;
+		SunWritten = SunBase * SunScaleRule(Cloud);
+		Sun->SetIntensity(SunWritten);
+	}
+	if (UExponentialHeightFogComponent* Fog = SkyFog.Get())
+	{
+		FogBase = FMath::IsNearlyEqual(Fog->FogDensity, FogWritten) ? FogBase : Fog->FogDensity;
+		FogWritten = FogBase * FogScaleRule(Cloud);
+		Fog->SetFogDensity(FogWritten);
+		const FLinearColor StormFog(0.06f, 0.09f, 0.14f, 1.f);
+		Fog->SetFogInscatteringColor(FMath::Lerp(FogColorBase, StormFog, FMath::Clamp(Cloud * 0.9f, 0.f, 1.f)));
+	}
+	if (USkyLightComponent* Sky = SkyLight.Get())
+	{
+		if (SkyLightBase >= 0.f)
+		{
+			Sky->SetIntensity(SkyLightBase * SkyLightScaleRule(Cloud) * (1.f + 2.5f * Flash));
 		}
 	}
 }

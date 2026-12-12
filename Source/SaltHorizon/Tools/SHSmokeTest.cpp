@@ -361,6 +361,11 @@ namespace SHSmoke
 					{
 						if (Slots[Index].Item == FName(TEXT("bottle_note")))
 						{
+							if (Index >= Inventory->HotbarSize)
+							{
+								Inventory->ServerMoveSlot(Index, 0); // the hotbar is full: swap it into slot 1
+								Index = 0;
+							}
 							Inventory->SelectHotbarSlot(Index);
 							break;
 						}

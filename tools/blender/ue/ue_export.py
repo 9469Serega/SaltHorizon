@@ -609,9 +609,9 @@ def _convert(a):
     for ob in objs:
         ob.matrix_world = rot @ ob.matrix_world
     export_asset(a.name, a.category, out_root=a.out, tex=a.tex, alpha=a.alpha, two_sided=a.alpha or a.two_sided,
-                 nanite=not a.no_nanite, foliage=a.foliage, collision=a.collision,
+                 nanite=not a.no_nanite, foliage=a.foliage, collision=a.collision, origin=a.origin,
                  material="M_Foliage" if a.foliage else "M_Prop", notes=a.notes,
-                 source=f"Godot asset {os.path.basename(a.glb)} (branch godot), rebaked")
+                 source=a.source or f"Godot asset {os.path.basename(a.glb)} (branch godot), rebaked")
 
 
 def main(argv):
@@ -628,10 +628,12 @@ def main(argv):
     c.add_argument("--yaw", type=float, default=-90.0)
     c.add_argument("--out", default="SourceArt/Models")
     c.add_argument("--notes", default="")
+    c.add_argument("--source", default="")
+    c.add_argument("--origin", default="bottom")
     a = p.parse_args(argv)
     if a.cmd == "convert":
         _convert(a)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])

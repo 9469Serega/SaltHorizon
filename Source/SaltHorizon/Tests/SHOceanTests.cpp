@@ -110,6 +110,11 @@ bool FSHCurrentsAndHudTest::RunTest(const FString& Parameters)
 		FString(TEXT("Ясно · отлив")));
 
 	TestFalse(TEXT("a bottle note has text"), W::BottleNoteText(0).IsEmpty());
+
+	TestEqual(TEXT("clear sky keeps the sun"), W::SunScaleRule(0.f), 1.f);
+	TestTrue(TEXT("storm dims the sun"), W::SunScaleRule(1.f) < 0.1f);
+	TestTrue(TEXT("sun dims monotonically"), W::SunScaleRule(0.2f) > W::SunScaleRule(0.5f) && W::SunScaleRule(0.5f) > W::SunScaleRule(0.9f));
+	TestTrue(TEXT("storm thickens the fog"), W::FogScaleRule(1.f) > 5.f && W::FogScaleRule(0.f) == 1.f);
 	return true;
 }
 
