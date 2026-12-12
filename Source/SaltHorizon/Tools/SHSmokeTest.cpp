@@ -9,6 +9,8 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -260,7 +262,11 @@ namespace SHSmoke
 				{
 					Survivor->GetSurvival()->AddBleeding(30.f);
 				}
-				GamePC->GetPawn()->SetActorLocation(Run->LandSpot, false, nullptr, ETeleportType::TeleportPhysics);
+				GamePC->GetPawn()->SetActorLocation(Run->LandSpot + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+				if (ACharacter* AsCharacter = Cast<ACharacter>(GamePC->GetPawn()))
+				{
+					AsCharacter->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
 				Next();
 			}
 			break;
