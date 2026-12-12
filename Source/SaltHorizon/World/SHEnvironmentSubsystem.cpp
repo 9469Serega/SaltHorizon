@@ -91,12 +91,23 @@ float USHEnvironmentSubsystem::GetRain() const
 		return FMath::Clamp(RainOverride, 0.f, 1.f);
 	}
 	UWorld* World = GetWorld();
-	UMaterialParameterCollection* Weather = LoadObject<UMaterialParameterCollection>(nullptr, SHEnvironmentLocal::WeatherMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialParameterCollection* Weather = GetWeatherCollection();
 	if (!World || !Weather)
 	{
 		return 0.f;
 	}
 	return FMath::Clamp(UKismetMaterialLibrary::GetScalarParameterValue(World, Weather, TEXT("RainIntensity")), 0.f, 1.f);
+}
+
+UMaterialParameterCollection* USHEnvironmentSubsystem::GetWeatherCollection() const
+{
+	// Loaded once: a missing asset must not trigger a blocking load every call.
+	if (!bWeatherCollectionTried)
+	{
+		bWeatherCollectionTried = true;
+		WeatherCollection = LoadObject<UMaterialParameterCollection>(nullptr, SHEnvironmentLocal::WeatherMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	return WeatherCollection;
 }
 
 float USHEnvironmentSubsystem::GetAirTemperature() const

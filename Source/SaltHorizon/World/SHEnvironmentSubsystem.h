@@ -50,6 +50,12 @@ public:
 private:
 	ADirectionalLight* FindSun() const;
 
+	UMaterialParameterCollection* GetWeatherCollection() const;
+
+	UPROPERTY(Transient)
+	mutable TObjectPtr<UMaterialParameterCollection> WeatherCollection;
+	mutable bool bWeatherCollectionTried = false;
+
 	mutable TWeakObjectPtr<ADirectionalLight> CachedSun;
 	mutable double NextSunSearch = -1.0;
 	float RainOverride = -1.f;

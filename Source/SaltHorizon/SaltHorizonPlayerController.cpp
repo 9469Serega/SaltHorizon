@@ -303,7 +303,7 @@ bool ASaltHorizonPlayerController::LoadGame(const FString& SlotName)
 
 void ASaltHorizonPlayerController::ShSave()
 {
-	ShowToast(SaveGame(WorldSlot) ? NSLOCTEXT("SaltHorizonUI", "Saved", "РРіСЂР° СЃРѕС…СЂР°РЅРµРЅР°") : NSLOCTEXT("SaltHorizonUI", "SaveFailed", "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ"));
+	ShowToast(SaveGame(WorldSlot) ? NSLOCTEXT("SaltHorizonUI", "Saved", "Игра сохранена") : NSLOCTEXT("SaltHorizonUI", "SaveFailed", "Не удалось сохранить"));
 }
 
 void ASaltHorizonPlayerController::ShLoad()
@@ -315,7 +315,7 @@ void ASaltHorizonPlayerController::Autosave()
 {
 	if (!IsMenuOpen() && SaveGame(WorldSlot))
 	{
-		ShowToast(NSLOCTEXT("SaltHorizonUI", "Autosaved", "РђРІС‚РѕСЃРѕС…СЂР°РЅРµРЅРёРµ"));
+		ShowToast(NSLOCTEXT("SaltHorizonUI", "Autosaved", "Автосохранение"));
 	}
 }
 
@@ -333,7 +333,7 @@ void ASaltHorizonPlayerController::LoadFromMenuIfRequested()
 	bLoadRequested = false;
 	if (LoadGame(WorldSlot))
 	{
-		ShowToast(NSLOCTEXT("SaltHorizonUI", "Loaded", "РРіСЂР° Р·Р°РіСЂСѓР¶РµРЅР°"));
+		ShowToast(NSLOCTEXT("SaltHorizonUI", "Loaded", "Игра загружена"));
 	}
 }
 

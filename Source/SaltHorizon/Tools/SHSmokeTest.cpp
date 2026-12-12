@@ -20,6 +20,8 @@
 #include "UI/SHMainMenu.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
+#include "WaterBodyActor.h"
+#include "WaterZoneActor.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSHSmoke, Log, All);
 
@@ -50,6 +52,29 @@ namespace SHSmoke
 			}
 		}
 		return nullptr;
+	}
+
+	/** Ground height under Location, skipping water bodies (their collision is the sea surface); very deep when nothing is hit. */
+	float SeaFloorZ(UWorld* World, const FVector& Location, AActor* Ignore)
+	{
+		FCollisionQueryParams Params;
+		Params.AddIgnoredActor(Ignore);
+		for (int32 Try = 0; Try < 6; ++Try)
+		{
+			FHitResult Hit;
+			if (!World->LineTraceSingleByChannel(Hit, FVector(Location.X, Location.Y, 5000.f), FVector(Location.X, Location.Y, -8000.f), ECC_WorldStatic, Params))
+			{
+				return -8000.f;
+			}
+			AActor* HitActor = Hit.GetActor();
+			if (HitActor && (HitActor->IsA<AWaterBody>() || HitActor->IsA<AWaterZone>()))
+			{
+				Params.AddIgnoredActor(HitActor);
+				continue;
+			}
+			return static_cast<float>(Hit.ImpactPoint.Z);
+		}
+		return 0.f;
 	}
 
 	USHMainMenu* FindMenu(UWorld* World)
@@ -207,11 +232,7 @@ namespace SHSmoke
 					{
 						const float A = Dir * 2.f * PI / 24.f;
 						const FVector Top = Run->LandSpot + FVector(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, 0.f);
-						FHitResult Hit;
-						FCollisionQueryParams Params;
-						Params.AddIgnoredActor(GamePC->GetPawn());
-						if (World->LineTraceSingleByChannel(Hit, FVector(Top.X, Top.Y, 5000.f), FVector(Top.X, Top.Y, -5000.f), ECC_WorldStatic, Params)
-							&& Hit.ImpactPoint.Z < -300.f)
+						if (SeaFloorZ(World, Top, GamePC->GetPawn()) < -300.f)
 						{
 							SeaSpot = FVector(Top.X, Top.Y, 20.f);
 							break;
