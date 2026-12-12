@@ -15,6 +15,7 @@
 #include "Player/SHCharacter.h"
 #include "Player/SHCharacterMovementComponent.h"
 #include "TimerManager.h"
+#include "World/SHWeatherSubsystem.h"
 
 namespace
 {
@@ -241,8 +242,55 @@ void USHHUDWidget::RefreshFromCharacter()
 	RefreshTransientIndicators();
 }
 
+FText USHHUDWidget::ClockText(int32 Day, float Hour)
+{
+	const int32 Minutes = FMath::Clamp(FMath::FloorToInt(Hour * 60.f), 0, 24 * 60 - 1);
+	return FText::FromString(FString::Printf(TEXT("День %d · %02d:%02d"), FMath::Max(1, Day), Minutes / 60, Minutes % 60));
+}
+
+FText USHHUDWidget::SeaText(uint8 Weather, bool bTideRising, bool bStormSeason, bool bCurrent)
+{
+	static const TCHAR* Names[] = { TEXT("Ясно"), TEXT("Облачно"), TEXT("Дождь"), TEXT("Шторм") };
+	FString Line = Names[FMath::Min<int32>(Weather, 3)];
+	Line += bTideRising ? TEXT(" · прилив") : TEXT(" · отлив");
+	if (bCurrent)
+	{
+		Line += TEXT(" · течение");
+	}
+	if (bStormSeason)
+	{
+		Line += TEXT(" · сезон штормов");
+	}
+	return FText::FromString(Line);
+}
+
+void USHHUDWidget::RefreshClock()
+{
+	UWorld* World = GetWorld();
+	const USHWeatherSubsystem* Weather = World ? World->GetSubsystem<USHWeatherSubsystem>() : nullptr;
+	if (!Weather || !Txt_Clock || !Txt_Sea)
+	{
+		return;
+	}
+	const ASHCharacter* CurrentCharacter = Character.Get();
+	const bool bCurrent = CurrentCharacter && CurrentCharacter->GetCurrentPush().Size() > 25.f;
+	const FText Clock = ClockText(Weather->GetDay(), Weather->GetHourOfDay());
+	const FText Sea = SeaText(static_cast<uint8>(Weather->GetWeather()), Weather->IsTideRising(), Weather->IsStormSeason(), bCurrent);
+	if (Clock.ToString() != LastClockString)
+	{
+		LastClockString = Clock.ToString();
+		Txt_Clock->SetText(Clock);
+	}
+	if (Sea.ToString() != LastSeaString)
+	{
+		LastSeaString = Sea.ToString();
+		Txt_Sea->SetText(Sea);
+	}
+}
+
 void USHHUDWidget::RefreshTransientIndicators()
 {
+	RefreshClock();
 	ASHCharacter* CurrentCharacter = Character.Get();
 	if (!CurrentCharacter)
 	{

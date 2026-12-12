@@ -20,7 +20,9 @@ public class SaltHorizon : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
-			"Water"
+			"Water",
+			"LevelSequence",
+			"MovieScene"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "AnimGraphRuntime" });

@@ -2039,5 +2039,31 @@
    "A": 1.0
   },
   "Uses": 0
+ },
+ {
+  "Name": "bottle_note",
+  "DisplayName": "Бутылка с запиской",
+  "Description": "Выброшена штормом. Используйте (ЛКМ), чтобы прочитать.",
+  "Kind": "Heal",
+  "MaxStack": 5,
+  "Food": 0.0,
+  "Water": 0.0,
+  "Health": 0.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [],
+  "ReturnsItem": "None",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "None",
+  "IconTint": {
+   "R": 0.35,
+   "G": 0.62,
+   "B": 0.55,
+   "A": 1.0
+  },
+  "Uses": 0
  }
 ]

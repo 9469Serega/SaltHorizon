@@ -44,6 +44,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon")
 	USHInteractionComponent* GetInteraction() const { return Interaction; }
 
+	/** R2: bottle notes read so far (the next one shows the next text); saved with the player. */
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Salt Horizon")
+	int32 NotesRead = 0;
+
+	/** R2: sea current pushing the survivor now, cm/s (zero out of the water or in the shallows). */
+	FVector GetCurrentPush() const { return CurrentPush; }
+
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon")
 	USHBuildComponent* GetBuild() const { return Build; }
 
@@ -358,6 +365,13 @@ private:
 	float HookChargeStart = -1.f;
 	bool bSwimUpHeld = false;
 	bool bSwimDownHeld = false;
+
+	// R2: sea current while swimming
+	void UpdateSeaCurrent(float DeltaSeconds, bool bSwimming);
+	void ReadBottleNote();
+	float SeaDepthProbeTimer = 0.f;
+	float SeaDepthCm = 0.f;
+	FVector CurrentPush = FVector::ZeroVector;
 
 	// first person feel
 	UFUNCTION()

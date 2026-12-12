@@ -37,6 +37,8 @@
 #include "Building/SHRaft.h"
 #include "Building/SHBuildable.h"
 #include "Engine/StaticMesh.h"
+#include "World/SHWeatherSubsystem.h"
+#include "World/SHWaterSubsystem.h"
 
 namespace
 {
@@ -388,6 +390,7 @@ void ASHCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	UpdateSeaCurrent(DeltaSeconds, Move->IsSwimmingInWater());
 	if (Move->IsSwimmingInWater())
 	{
 		const float Vertical = (bSwimUpHeld ? 1.f : 0.f) - (bSwimDownHeld ? 1.f : 0.f);
@@ -1049,11 +1052,51 @@ void ASHCharacter::HandleCraftQueueChanged()
 	bInventoryDirty = true;
 }
 
+void ASHCharacter::UpdateSeaCurrent(float DeltaSeconds, bool bSwimming)
+{
+	UWorld* World = GetWorld();
+	const USHWeatherSubsystem* Weather = World ? World->GetSubsystem<USHWeatherSubsystem>() : nullptr;
+	if (!bSwimming || !Weather)
+	{
+		CurrentPush = FVector::ZeroVector;
+		SeaDepthProbeTimer = 0.f;
+		return;
+	}
+	SeaDepthProbeTimer -= DeltaSeconds;
+	if (SeaDepthProbeTimer <= 0.f)
+	{
+		SeaDepthProbeTimer = 0.5f;
+		const USHWaterSubsystem* Water = World->GetSubsystem<USHWaterSubsystem>();
+		const float SurfaceZ = Water ? Water->GetWaterSurfaceZ(GetActorLocation()) : GetActorLocation().Z;
+		float FloorZ = 0.f;
+		SeaDepthCm = USHWeatherSubsystem::TraceGround(World, GetActorLocation(), FloorZ) ? SurfaceZ - FloorZ : 5000.f;
+	}
+	CurrentPush = Weather->GetCurrent(GetActorLocation(), SeaDepthCm);
+	if (!CurrentPush.IsNearlyZero())
+	{
+		AddActorWorldOffset(CurrentPush * DeltaSeconds, true);
+	}
+}
+
+void ASHCharacter::ReadBottleNote()
+{
+	const FText Note = USHWeatherSubsystem::BottleNoteText(NotesRead);
+	++NotesRead;
+	if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetController()))
+	{
+		PC->ShowToast(FText::Format(NSLOCTEXT("SaltHorizonUI", "BottleNote", "Записка из бутылки:\n{0}"), Note), 16.f);
+	}
+}
+
 void ASHCharacter::HandleItemUsed(FName Item)
 {
 	if (!IsLocallyControlled() || !Inventory)
 	{
 		return;
+	}
+	if (Item == FName(TEXT("bottle_note")))
+	{
+		ReadBottleNote();
 	}
 	FSHItemRow Row;
 	if (!Inventory->GetItemData(Item, Row))

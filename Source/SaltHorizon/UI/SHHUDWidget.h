@@ -31,6 +31,12 @@ public:
 	/** R1: "Холодно 35.2° · Мокрый 80% · Кровотечение"; empty when all is well. Unit-tested. */
 	static FText BodyStatusText(const FSHVitals& V);
 
+	/** R2: "День 3 · 14:20". Unit-tested. */
+	static FText ClockText(int32 Day, float Hour);
+
+	/** R2: "Дождь · прилив · течение", Weather is ESHWeather as a byte. Unit-tested. */
+	static FText SeaText(uint8 Weather, bool bTideRising, bool bStormSeason, bool bCurrent);
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
@@ -152,6 +158,13 @@ protected:
 	TObjectPtr<UBorder> Box_Notice;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_Notice;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_Clock;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_Sea;
+	FString LastClockString;
+	FString LastSeaString;
+	void RefreshClock();
 
 	UFUNCTION()
 	void HandleVitalsChanged(const FSHVitals& NewVitals);

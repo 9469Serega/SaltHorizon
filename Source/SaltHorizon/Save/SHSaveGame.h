@@ -42,6 +42,10 @@ struct SALTHORIZON_API FSHSavedPlayerRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	FRotator ViewRotation = FRotator::ZeroRotator;
+
+	/** R2: bottle notes read so far. */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	int32 NotesRead = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -102,6 +106,13 @@ struct SALTHORIZON_API FSHSavedPickupRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	FTransform Transform = FTransform::Identity;
+
+	/** R1: food freshness and tool wear of the dropped stack. */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float Freshness = 1.f;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	float Durability = 1.f;
 };
 
 UCLASS(BlueprintType)
@@ -133,4 +144,14 @@ public:
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	TArray<FSHSavedPickupRecord> Pickups;
+
+	/** R2: world clock and weather. */
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	bool bHasWorldData = false;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	double WorldHours = 9.5;
+
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	int32 WeatherSeed = 1;
 };

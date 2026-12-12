@@ -49,7 +49,7 @@ float USHWaterSubsystem::GetWaterSurfaceZ(const FVector& Location) const
 {
 	if (const UWaterBodyComponent* Ocean = FindOcean())
 	{
-		return static_cast<float>(Ocean->GetComponentLocation().Z);
+		return Ocean->GetConstantSurfaceZ(); // includes the tide (ocean height offset)
 	}
 	return bHasSea ? SeaLevelZ : NoWaterZ;
 }
@@ -64,7 +64,7 @@ float USHWaterSubsystem::GetWaveSurfaceZ(const FVector& Location) const
 		float WaterDepth = 0.f;
 		Ocean->GetWaterSurfaceInfoAtLocation(Location, SurfaceLocation, SurfaceNormal, WaterVelocity, WaterDepth, false);
 		const float Z = static_cast<float>(SurfaceLocation.Z);
-		return FMath::IsFinite(Z) ? Z : static_cast<float>(Ocean->GetComponentLocation().Z);
+		return FMath::IsFinite(Z) ? Z : Ocean->GetConstantSurfaceZ();
 	}
 	if (!bHasSea)
 	{

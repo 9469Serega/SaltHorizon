@@ -222,9 +222,21 @@ void USHHUDWidget::BuildNativeTree()
 	// --- Notice (saves, findings), top right ---------------------------------------------------------
 	Box_Notice = MakePanel(Tree, 14.f, Glass, FMargin(16.f, 8.f));
 	Txt_Notice = MakeText(Tree, 13, Text);
+	Txt_Notice->SetAutoWrapText(true);
+	Txt_Notice->SetWrapTextAt(420.f);
 	Box_Notice->SetContent(Txt_Notice);
 	Box_Notice->SetVisibility(ESlateVisibility::Collapsed);
 	Place(Canvas, Box_Notice, FAnchors(1.f, 0.f), FVector2D(1.f, 0.f), FVector2D(-28.f, 28.f));
+
+	// --- Clock and sea, top left ----------------------------------------------------------------------
+	UBorder* ClockPanel = MakePanel(Tree, 14.f, Glass, FMargin(14.f, 8.f));
+	UVerticalBox* ClockList = Tree->ConstructWidget<UVerticalBox>();
+	ClockPanel->SetContent(ClockList);
+	Txt_Clock = MakeText(Tree, 14, Text);
+	Txt_Sea = MakeText(Tree, 12, SHHUDStyle::TextDim);
+	ClockList->AddChildToVerticalBox(Txt_Clock);
+	ClockList->AddChildToVerticalBox(Txt_Sea)->SetPadding(FMargin(0.f, 2.f, 0.f, 0.f));
+	Place(Canvas, ClockPanel, FAnchors(0.f, 0.f), FVector2D(0.f, 0.f), FVector2D(28.f, 28.f));
 
 	// --- Death overlay, full screen ------------------------------------------------------------------
 	Overlay_Death = Tree->ConstructWidget<UBorder>();

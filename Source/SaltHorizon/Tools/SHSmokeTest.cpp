@@ -19,6 +19,9 @@
 #include "Player/SHCharacter.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "World/SHEnvironmentSubsystem.h"
+#include "World/SHWeatherSubsystem.h"
+#include "Inventory/SHInventoryComponent.h"
+#include "WaterSubsystem.h"
 #include "UI/SHMainMenu.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
@@ -37,6 +40,8 @@ namespace SHSmoke
 		int32 Failures = 0;
 		FVector SavedLocation = FVector::ZeroVector;
 		FVector LandSpot = FVector::ZeroVector;
+		double SavedHours = 0.0;
+		int32 NotesBefore = 0;
 		FTSTicker::FDelegateHandle Handle;
 	};
 	TUniquePtr<FRun> Run;
@@ -175,6 +180,7 @@ namespace SHSmoke
 				Shot(TEXT("3_island"));
 				APawn* Pawn = GamePC->GetPawn();
 				Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(300.f, 200.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+				GEngine->Exec(World, TEXT("sh.Time 13.0")); // a time the new game does not start at: continue must bring it back
 				Next();
 			}
 			else if (Run->Clock > 120.f)
@@ -187,6 +193,10 @@ namespace SHSmoke
 			if (Run->Clock > 3.f && GamePC && GamePC->GetPawn())
 			{
 				Run->SavedLocation = GamePC->GetPawn()->GetActorLocation();
+				if (const USHWeatherSubsystem* Weather = World->GetSubsystem<USHWeatherSubsystem>())
+				{
+					Run->SavedHours = Weather->GetWorldHours();
+				}
 				Check(GamePC->SaveGame(ASaltHorizonPlayerController::WorldSlot), TEXT("save game"));
 				Check(UGameplayStatics::DoesSaveGameExist(ASaltHorizonPlayerController::WorldSlot, 0), TEXT("save slot exists"));
 				UGameplayStatics::OpenLevel(World, FName(TEXT("/Game/SaltHorizon/Maps/L_MainMenu")));
@@ -213,6 +223,11 @@ namespace SHSmoke
 				const float Dist = FVector::Dist2D(GamePC->GetPawn()->GetActorLocation(), Run->SavedLocation);
 				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE continue: distance to saved spot %.0f cm"), Dist);
 				Check(Dist < 150.f, TEXT("continue restores the player position"));
+				if (const USHWeatherSubsystem* Weather = World->GetSubsystem<USHWeatherSubsystem>())
+				{
+					UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE clock: saved %.2f h, now %.2f h"), Run->SavedHours, Weather->GetWorldHours());
+					Check(FMath::Abs(Weather->GetWorldHours() - Run->SavedHours) < 0.6, TEXT("continue restores the time of day"));
+				}
 				Shot(TEXT("5_continued"));
 				Next();
 			}
@@ -281,6 +296,87 @@ namespace SHSmoke
 				Check(V.Wetness < 99.f, TEXT("drying on land"));
 				Check(V.BleedSeconds > 0.f && V.Health < 100.f, TEXT("bleeding hurts"));
 				Shot(TEXT("7_land_status"));
+				Next();
+			}
+			break;
+		case 12: // R2: high water at 15:00
+			if (Run->Clock > 1.f)
+			{
+				GEngine->Exec(World, TEXT("sh.Time 14.9"));
+				Next();
+			}
+			break;
+		case 13:
+			if (Run->Clock > 4.f)
+			{
+				const UWaterSubsystem* Water = UWaterSubsystem::GetWaterSubsystem(World);
+				const float Flood = Water ? Water->GetOceanFloodHeight() : -1.f;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE high tide: flood %.0f cm"), Flood);
+				Check(Flood > 60.f, TEXT("high tide lifts the ocean"));
+				Shot(TEXT("8_high_tide"));
+				GEngine->Exec(World, TEXT("sh.Time 9.0"));
+				Next();
+			}
+			break;
+		case 14:
+			if (Run->Clock > 4.f)
+			{
+				const UWaterSubsystem* Water = UWaterSubsystem::GetWaterSubsystem(World);
+				const float Flood = Water ? Water->GetOceanFloodHeight() : -1.f;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE low tide: flood %.0f cm"), Flood);
+				Check(Flood >= 0.f && Flood < 20.f, TEXT("low tide drops the ocean"));
+				Shot(TEXT("9_low_tide"));
+				GEngine->Exec(World, TEXT("sh.Weather storm"));
+				Next();
+			}
+			break;
+		case 15:
+			if (Run->Clock > 45.f)
+			{
+				const USHWeatherSubsystem* Weather = World->GetSubsystem<USHWeatherSubsystem>();
+				const USHEnvironmentSubsystem* Env = World->GetSubsystem<USHEnvironmentSubsystem>();
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE storm: rain %.2f, survival sees %.2f, air %.1f"),
+					Weather ? Weather->GetRain() : -1.f, Env ? Env->GetRain() : -1.f, Env ? Env->GetAirTemperature() : -1.f);
+				Check(Weather && Weather->GetRain() > 0.5f, TEXT("storm brings rain"));
+				Check(Env && Env->GetRain() > 0.5f, TEXT("rain reaches MPC_Weather and the survival rules"));
+				Shot(TEXT("10_storm"));
+				GEngine->Exec(World, TEXT("sh.Weather auto"));
+				Next();
+			}
+			break;
+		case 16:
+			if (Run->Clock > 2.f)
+			{
+				USHWeatherSubsystem* Weather = World->GetSubsystem<USHWeatherSubsystem>();
+				const int32 Landed = Weather ? Weather->WashUpBottles(2) : 0;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE bottles washed up: %d"), Landed);
+				Check(Landed > 0, TEXT("bottles wash up on the beach"));
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				USHInventoryComponent* Inventory = Survivor ? Survivor->GetInventory() : nullptr;
+				if (Inventory)
+				{
+					Inventory->AddItem(FName(TEXT("bottle_note")), 1);
+					const TArray<FSHItemStack>& Slots = Inventory->GetSlotsRef();
+					for (int32 Index = 0; Index < Slots.Num(); ++Index)
+					{
+						if (Slots[Index].Item == FName(TEXT("bottle_note")))
+						{
+							Inventory->SelectHotbarSlot(Index);
+							break;
+						}
+					}
+					Run->NotesBefore = Survivor->NotesRead;
+					Inventory->ServerUseSelected();
+				}
+				Next();
+			}
+			break;
+		case 17:
+			if (Run->Clock > 2.f)
+			{
+				const ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				Check(Survivor && Survivor->NotesRead == Run->NotesBefore + 1, TEXT("reading a bottle note"));
+				Shot(TEXT("11_note"));
 				Next();
 			}
 			break;

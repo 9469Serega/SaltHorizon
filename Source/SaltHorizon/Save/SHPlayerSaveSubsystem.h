@@ -47,6 +47,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Salt Horizon|Save")
 	bool LoadPickups(APlayerController* AuthorityController, const FString& SlotName);
 
+	/** R2: the world clock and weather seed. */
+	bool SaveWorld(APlayerController* AuthorityController, const FString& SlotName);
+	bool LoadWorld(APlayerController* AuthorityController, const FString& SlotName);
+
 private:
 	TWeakObjectPtr<UWorld> LoadedRaftsWorld;
 	TWeakObjectPtr<UWorld> LoadedBuildablesWorld;

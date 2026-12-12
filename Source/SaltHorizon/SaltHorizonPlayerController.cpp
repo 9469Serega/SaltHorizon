@@ -282,6 +282,7 @@ bool ASaltHorizonPlayerController::SaveGame(const FString& SlotName)
 	SaveSubsystem->SaveRafts(this, Slot);
 	SaveSubsystem->SaveBuildables(this, Slot);
 	SaveSubsystem->SavePickups(this, Slot);
+	SaveSubsystem->SaveWorld(this, Slot);
 	return bPlayer;
 }
 
@@ -298,6 +299,7 @@ bool ASaltHorizonPlayerController::LoadGame(const FString& SlotName)
 	SaveSubsystem->LoadRafts(this, Slot);
 	SaveSubsystem->LoadBuildables(this, Slot);
 	SaveSubsystem->LoadPickups(this, Slot);
+	SaveSubsystem->LoadWorld(this, Slot);
 	return SaveSubsystem->LoadPlayer(this, Slot);
 }
 
@@ -337,11 +339,11 @@ void ASaltHorizonPlayerController::LoadFromMenuIfRequested()
 	}
 }
 
-void ASaltHorizonPlayerController::ShowToast(const FText& Message)
+void ASaltHorizonPlayerController::ShowToast(const FText& Message, float Seconds)
 {
 	UE_LOG(LogSaltHorizon, Log, TEXT("SHTOAST %s"), *Message.ToString());
 	if (HUDWidget)
 	{
-		HUDWidget->ShowNotice(Message);
+		HUDWidget->ShowNotice(Message, Seconds);
 	}
 }

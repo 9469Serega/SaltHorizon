@@ -133,5 +133,5 @@ protected:
 	FTimerHandle AutosaveTimer;
 	FTimerHandle LoadTimer;
 public:
-	void ShowToast(const FText& Message);
+	void ShowToast(const FText& Message, float Seconds = 3.5f);
 };

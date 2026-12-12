@@ -23,6 +23,7 @@
 #include "Save/SHRaftSaveRules.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "UObject/SoftObjectPath.h"
+#include "World/SHWeatherSubsystem.h"
 
 namespace
 {
@@ -61,6 +62,7 @@ namespace
 		OutRecord.bHasTransform = true;
 		OutRecord.Location = Character->GetActorLocation();
 		OutRecord.ViewRotation = PlayerController->GetControlRotation();
+		OutRecord.NotesRead = Character->NotesRead;
 		if (USHCraftingComponent* CraftingComponent = Character->FindComponentByClass<USHCraftingComponent>())
 		{
 			OutRecord.bHasResearchData = CraftingComponent->ResearchTable != nullptr;
@@ -153,6 +155,8 @@ namespace
 		OutRecord.Item = Pickup->Item;
 		OutRecord.Count = SafeCount;
 		OutRecord.Transform = Transform;
+		OutRecord.Freshness = Pickup->Freshness;
+		OutRecord.Durability = Pickup->Durability;
 		return true;
 	}
 
@@ -293,6 +297,7 @@ bool USHPlayerSaveSubsystem::LoadPlayer(APlayerController* AuthorityController, 
 	}
 	InventoryComponent->SetSlots(Record.InventorySlots);
 	InventoryComponent->SelectHotbarSlot(Record.SelectedSlot);
+	Character->NotesRead = FMath::Clamp(Record.NotesRead, 0, 10000);
 	if (Record.bHasResearchData && CraftingComponent)
 	{
 		if (!SHCraftingRules::IsSafeResearchCount(Record.UnlockedResearch.Num()))
@@ -661,6 +666,46 @@ bool USHPlayerSaveSubsystem::LoadBuildables(APlayerController* AuthorityControll
 	return true;
 }
 
+bool USHPlayerSaveSubsystem::SaveWorld(APlayerController* AuthorityController, const FString& SlotName)
+{
+	UWorld* World = AuthorityController ? AuthorityController->GetWorld() : nullptr;
+	const USHWeatherSubsystem* Weather = World ? World->GetSubsystem<USHWeatherSubsystem>() : nullptr;
+	if (!IsAuthorityController(AuthorityController) || !Weather)
+	{
+		return false;
+	}
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	USHSaveGame* SaveData = LoadOrCreateSave(SafeSlotName);
+	if (!SaveData)
+	{
+		return false;
+	}
+	SaveData->bHasWorldData = true;
+	SaveData->WorldHours = Weather->GetWorldHours();
+	SaveData->WeatherSeed = Weather->GetWeatherSeed();
+	SaveData->SaveVersion = CurrentSaveVersion;
+	return UGameplayStatics::SaveGameToSlot(SaveData, SafeSlotName, 0);
+}
+
+bool USHPlayerSaveSubsystem::LoadWorld(APlayerController* AuthorityController, const FString& SlotName)
+{
+	UWorld* World = AuthorityController ? AuthorityController->GetWorld() : nullptr;
+	USHWeatherSubsystem* Weather = World ? World->GetSubsystem<USHWeatherSubsystem>() : nullptr;
+	const FString SafeSlotName = FSHSaveRules::SanitizeSlotName(SlotName);
+	if (!IsAuthorityController(AuthorityController) || !Weather || !UGameplayStatics::DoesSaveGameExist(SafeSlotName, 0))
+	{
+		return false;
+	}
+	const USHSaveGame* SaveData = Cast<USHSaveGame>(UGameplayStatics::LoadGameFromSlot(SafeSlotName, 0));
+	if (!SaveData || !SaveData->bHasWorldData || !FMath::IsFinite(SaveData->WorldHours))
+	{
+		return false;
+	}
+	Weather->SetWeatherSeed(SaveData->WeatherSeed);
+	Weather->SetWorldHours(FMath::Clamp(SaveData->WorldHours, 0.0, 24.0 * 10000.0));
+	return true;
+}
+
 bool USHPlayerSaveSubsystem::SavePickups(APlayerController* AuthorityController, const FString& SlotName)
 {
 	if (!IsAuthorityController(AuthorityController))
@@ -811,6 +856,8 @@ bool USHPlayerSaveSubsystem::LoadPickups(APlayerController* AuthorityController,
 		}
 
 		NewPickup->SetItem(Record.Item, SafeCount);
+		NewPickup->Freshness = FMath::IsFinite(Record.Freshness) ? FMath::Clamp(Record.Freshness, 0.f, 1.f) : 1.f;
+		NewPickup->Durability = FMath::IsFinite(Record.Durability) ? FMath::Clamp(Record.Durability, 0.f, 1.f) : 1.f;
 		NewPickup->FinishSpawning(Record.Transform);
 		if (!IsValid(NewPickup))
 		{
