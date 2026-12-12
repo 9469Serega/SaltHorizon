@@ -29,6 +29,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Replicated, Category = "Pickup", meta = (ClampMin = "1"))
 	int32 Count = 1;
 
+	/** R1: state of what lies here (dropped worn tool, aging fish). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	float Freshness = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pickup")
+	float Durability = 1.f;
+
 	/** Shared item meshes (DA_ItemVisuals). Used first; MeshByItem below is the older per-BP map. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Pickup")
 	TObjectPtr<USHItemVisuals> Visuals;

@@ -92,6 +92,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Crafting")
 	bool CancelCraft(int32 QueueIndex);
 
+	/** R1: what it costs to repair Item: half of the recipe that makes it (rounded up). False if nothing makes it. */
+	bool GetRepairCost(FName Item, TMap<FName, int32>& OutCost) const;
+
+	/** R1: repair a worn or broken tool in the owner's inventory slot, paying GetRepairCost. */
+	UFUNCTION(BlueprintCallable, Category = "Crafting")
+	bool RepairSlot(int32 SlotIndex);
+
+	/** R1, pure: half of a recipe cost, rounded up, at least 1 of each. */
+	static TMap<FName, int32> HalfCost(const TMap<FName, int32>& Cost);
+
 	UFUNCTION(BlueprintPure, Category = "Research")
 	TArray<FName> GetResearchNames() const;
 

@@ -250,7 +250,7 @@ void USHInventoryScreen::RebuildSlots()
 			Style.SetNormal(Rounded(10.f, Fill, Accent, 2.f));
 		}
 		Button->SetStyle(Style);
-		Button->SetToolTipText(Row ? Row->DisplayName : FText::GetEmpty());
+		Button->SetToolTipText(Row ? SlotTooltip(*Row, Stack) : FText::GetEmpty());
 
 		USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
 		Box->SetWidthOverride(InvSlotSize);
@@ -279,6 +279,31 @@ void USHInventoryScreen::RebuildSlots()
 				UOverlaySlot* NameSlot = Content->AddChildToOverlay(Name);
 				NameSlot->SetVerticalAlignment(VAlign_Center);
 				NameSlot->SetPadding(FMargin(3.f, 0.f));
+			}
+			// R1: wear of tools, freshness of food — a thin bar along the bottom of the slot.
+			const bool bWear = Row->Uses > 0 && Stack.Durability < 1.f;
+			const bool bFresh = Row->SpoilSeconds > 0.f && Stack.Freshness < 0.999f;
+			if (bWear || bFresh)
+			{
+				const float Value = bWear ? Stack.Durability : Stack.Freshness;
+				UProgressBar* Bar = MakeBar(WidgetTree, Value > 0.35f ? FLinearColor(0.48f, 0.85f, 0.55f, 1.f) : FLinearColor(0.93f, 0.45f, 0.25f, 1.f));
+				Bar->SetPercent(FMath::Max(Value, 0.02f));
+				USizeBox* BarBox = WidgetTree->ConstructWidget<USizeBox>();
+				BarBox->SetHeightOverride(4.f);
+				BarBox->AddChild(Bar);
+				UOverlaySlot* BarSlot = Content->AddChildToOverlay(BarBox);
+				BarSlot->SetHorizontalAlignment(HAlign_Fill);
+				BarSlot->SetVerticalAlignment(VAlign_Bottom);
+				BarSlot->SetPadding(FMargin(6.f, 0.f, 6.f, 4.f));
+			}
+			if (Stack.IsBroken())
+			{
+				UTextBlock* Broken = MakeText(WidgetTree, 9, FLinearColor(1.f, 0.55f, 0.4f, 1.f));
+				Broken->SetText(NSLOCTEXT("SaltHorizonUI", "BrokenTag", "сломан"));
+				UOverlaySlot* BrokenSlot = Content->AddChildToOverlay(Broken);
+				BrokenSlot->SetHorizontalAlignment(HAlign_Center);
+				BrokenSlot->SetVerticalAlignment(VAlign_Top);
+				BrokenSlot->SetPadding(FMargin(0.f, 3.f));
 			}
 			if (Stack.Count > 1)
 			{
@@ -441,6 +466,43 @@ void USHInventoryScreen::RebuildQueue()
 	QueueText->SetText(FText::FromString(Line));
 }
 
+FText USHInventoryScreen::SlotTooltip(const FSHItemRow& Row, const FSHItemStack& Stack)
+{
+	if (Row.Uses > 0)
+	{
+		return FText::Format(NSLOCTEXT("SaltHorizonUI", "TipWear", "{0}\nПрочность {1}%"), Row.DisplayName, FText::AsNumber(FMath::RoundToInt(Stack.Durability * 100.f)));
+	}
+	if (Row.SpoilSeconds > 0.f)
+	{
+		return FText::Format(NSLOCTEXT("SaltHorizonUI", "TipFresh", "{0}\nСвежесть {1}%"), Row.DisplayName, FText::AsNumber(FMath::RoundToInt(Stack.Freshness * 100.f)));
+	}
+	return Row.DisplayName;
+}
+
+void USHInventoryScreen::UpdateRepairHint()
+{
+	if (!HintText)
+	{
+		return;
+	}
+	const USHInventoryComponent* Inv = Inventory.Get();
+	const USHCraftingComponent* Craft = Crafting.Get();
+	const FText DefaultHint = NSLOCTEXT("SaltHorizonUI", "InventoryHint", "Щелчок по предмету, затем по другой ячейке, чтобы переложить.  Первый ряд это пояс (1–9).");
+	if (!Inv || !Craft || PendingMoveFrom == INDEX_NONE)
+	{
+		HintText->SetText(DefaultHint);
+		return;
+	}
+	const FSHItemStack Stack = Inv->GetSlot(PendingMoveFrom);
+	TMap<FName, int32> Cost;
+	if (Stack.IsEmpty() || Stack.Durability >= 1.f || !Craft->GetRepairCost(Stack.Item, Cost))
+	{
+		HintText->SetText(DefaultHint);
+		return;
+	}
+	HintText->SetText(FText::Format(NSLOCTEXT("SaltHorizonUI", "RepairHint", "R — починить: {0}"), CostText(Cost, Inv)));
+}
+
 void USHInventoryScreen::OnRecipeClicked(FName Recipe)
 {
 	if (USHCraftingComponent* Craft = Crafting.Get())
@@ -463,11 +525,13 @@ void USHInventoryScreen::OnSlotClicked(int32 SlotIndex)
 		{
 			PendingMoveFrom = SlotIndex;
 			RebuildSlots();
+			UpdateRepairHint();
 		}
 		return;
 	}
 	const int32 From = PendingMoveFrom;
 	PendingMoveFrom = INDEX_NONE;
+	UpdateRepairHint();
 	if (From != SlotIndex)
 	{
 		Inv->ServerMoveSlot(From, SlotIndex);
@@ -480,6 +544,17 @@ FReply USHInventoryScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FK
 	if (InKeyEvent.GetKey() == EKeys::Tab || InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::I)
 	{
 		OnCloseRequested.ExecuteIfBound();
+		return FReply::Handled();
+	}
+	if (InKeyEvent.GetKey() == EKeys::R && PendingMoveFrom != INDEX_NONE)
+	{
+		if (USHCraftingComponent* Craft = Crafting.Get())
+		{
+			Craft->RepairSlot(PendingMoveFrom);
+		}
+		PendingMoveFrom = INDEX_NONE;
+		RebuildSlots();
+		UpdateRepairHint();
 		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);

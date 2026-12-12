@@ -87,6 +87,10 @@ struct SALTHORIZON_API FSHItemRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tool")
 	float ReachCm = 0.f;
 
+	/** R1: hits/uses before the tool breaks (it is then repaired, not lost). 0 = never wears. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tool", meta = (ClampMin = "0"))
+	int32 Uses = 0;
+
 	/** Tree-chopping speed multiplier (axes). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tool")
 	float ChopMultiplier = 1.f;

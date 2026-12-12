@@ -76,6 +76,18 @@ namespace
 		{
 			return NSLOCTEXT("SaltHorizonHUD", "DeathOctopus", "Осьминог");
 		}
+		if (Cause == USHSurvivalComponent::CauseHypothermia)
+		{
+			return NSLOCTEXT("SaltHorizonHUD", "DeathHypothermia", "Переохлаждение");
+		}
+		if (Cause == USHSurvivalComponent::CauseHeatstroke)
+		{
+			return NSLOCTEXT("SaltHorizonHUD", "DeathHeatstroke", "Тепловой удар");
+		}
+		if (Cause == USHSurvivalComponent::CauseBleeding)
+		{
+			return NSLOCTEXT("SaltHorizonHUD", "DeathBleeding", "Кровопотеря");
+		}
 		return NSLOCTEXT("SaltHorizonHUD", "DeathUnknown", "Вы погибли");
 	}
 }
@@ -279,6 +291,13 @@ void USHHUDWidget::UpdateVitals(const FSHVitals& NewVitals)
 	const bool bHeadUnderwater = MovementComponent && MovementComponent->IsHeadUnderwater();
 	SetWidgetVisible(Box_Oxygen, NewVitals.Oxygen < 99.5f || bHeadUnderwater);
 
+	const FText Status = BodyStatusText(NewVitals);
+	SetWidgetVisible(Box_Status, !Status.IsEmpty());
+	if (Txt_Status)
+	{
+		Txt_Status->SetText(Status);
+	}
+
 	const bool bPoisoned = NewVitals.PoisonSeconds > 0.f;
 	SetWidgetVisible(Box_Poison, bPoisoned);
 	if (bPoisoned && Txt_Poison)
@@ -289,6 +308,37 @@ void USHHUDWidget::UpdateVitals(const FSHVitals& NewVitals)
 			NSLOCTEXT("SaltHorizonHUD", "PoisonTimer", "Отравление ({Seconds} с) — выпей травяной чай"),
 			FormatArgs));
 	}
+}
+
+FText USHHUDWidget::BodyStatusText(const FSHVitals& V)
+{
+	TArray<FText> Parts;
+	const FText Temp = FText::AsNumber(FMath::RoundToFloat(V.BodyTemp * 10.f) / 10.f);
+	if (V.IsHypothermic())
+	{
+		Parts.Add(FText::Format(NSLOCTEXT("SaltHorizonHUD", "StatusHypo", "Переохлаждение {0}° — к костру, в сухое"), Temp));
+	}
+	else if (V.IsCold())
+	{
+		Parts.Add(FText::Format(NSLOCTEXT("SaltHorizonHUD", "StatusCold", "Холодно {0}°"), Temp));
+	}
+	else if (V.BodyTemp > 39.2f)
+	{
+		Parts.Add(FText::Format(NSLOCTEXT("SaltHorizonHUD", "StatusHeatstroke", "Тепловой удар {0}° — в тень или в воду"), Temp));
+	}
+	else if (V.IsOverheated())
+	{
+		Parts.Add(FText::Format(NSLOCTEXT("SaltHorizonHUD", "StatusHot", "Перегрев {0}° — жажда сильнее"), Temp));
+	}
+	if (V.Wetness >= 30.f)
+	{
+		Parts.Add(FText::Format(NSLOCTEXT("SaltHorizonHUD", "StatusWet", "Мокрый {0}%"), FText::AsNumber(FMath::RoundToInt(V.Wetness))));
+	}
+	if (V.BleedSeconds > 0.f)
+	{
+		Parts.Add(NSLOCTEXT("SaltHorizonHUD", "StatusBleeding", "Кровотечение — нужен бинт"));
+	}
+	return FText::Join(FText::FromString(TEXT(" · ")), Parts);
 }
 
 void USHHUDWidget::UpdateInventory()

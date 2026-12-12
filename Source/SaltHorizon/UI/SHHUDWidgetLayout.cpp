@@ -121,6 +121,12 @@ void USHHUDWidget::BuildNativeTree()
 	Txt_Poison = MakeText(Tree, 12, Poison);
 	Box_Poison->AddChildToHorizontalBox(Txt_Poison)->SetVerticalAlignment(VAlign_Center);
 	AddRow(Box_Poison);
+
+	Box_Status = Tree->ConstructWidget<UHorizontalBox>();
+	Txt_Status = MakeText(Tree, 12, FLinearColor(0.75f, 0.88f, 1.f, 1.f));
+	Box_Status->AddChildToHorizontalBox(Txt_Status)->SetVerticalAlignment(VAlign_Center);
+	Box_Status->SetVisibility(ESlateVisibility::Collapsed);
+	AddRow(Box_Status);
 	Place(Canvas, VitalsPanel, FAnchors(0.f, 1.f), FVector2D(0.f, 1.f), FVector2D(32.f, -32.f));
 
 	// --- Hotbar, bottom centre -----------------------------------------------------------------------

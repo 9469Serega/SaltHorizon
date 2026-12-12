@@ -31,7 +31,86 @@ void USHInventoryComponent::BeginPlay()
 			AddItem(Stack.Item, Stack.Count);
 		}
 		UpdateHeldItem();
+		GetWorld()->GetTimerManager().SetTimer(SpoilTimer, this, &USHInventoryComponent::AgeFood, 1.f, true);
 	}
+}
+
+int32 USHInventoryComponent::AgeSlots(TArray<FSHItemStack>& InSlots, float Seconds, TFunctionRef<float(FName)> SpoilSecondsOf, FName SpoiledItem)
+{
+	int32 Spoiled = 0;
+	for (FSHItemStack& Stack : InSlots)
+	{
+		if (Stack.IsEmpty())
+		{
+			continue;
+		}
+		const float Life = SpoilSecondsOf(Stack.Item);
+		if (Life <= 0.f)
+		{
+			continue;
+		}
+		Stack.Freshness = FMath::Max(Stack.Freshness - Seconds / Life, 0.f);
+		if (Stack.Freshness <= 0.f && !SpoiledItem.IsNone())
+		{
+			const int32 Count = Stack.Count;
+			Stack.Reset();
+			Stack = FSHItemStack(SpoiledItem, Count);
+			++Spoiled;
+		}
+	}
+	return Spoiled;
+}
+
+void USHInventoryComponent::AgeFood()
+{
+	static const FName SpoiledFood(TEXT("spoiled_food"));
+	const int32 Spoiled = AgeSlots(Slots, 1.f * SpoilMultiplier, [this](FName Item)
+	{
+		const FSHItemRow* Row = FindItemRow(Item);
+		return Row ? Row->SpoilSeconds : 0.f;
+	}, FindItemRow(SpoiledFood) ? SpoiledFood : NAME_None);
+	if (Spoiled > 0)
+	{
+		Changed();
+	}
+}
+
+bool USHInventoryComponent::WearHeldTool()
+{
+	if (!Slots.IsValidIndex(SelectedSlot) || Slots[SelectedSlot].IsEmpty())
+	{
+		return false;
+	}
+	FSHItemStack& Stack = Slots[SelectedSlot];
+	const FSHItemRow* Row = FindItemRow(Stack.Item);
+	if (!Row || Row->Uses <= 0 || Stack.Durability <= 0.f)
+	{
+		return false;
+	}
+	Stack.Durability = FMath::Max(Stack.Durability - 1.f / Row->Uses, 0.f);
+	if (Stack.Durability <= KINDA_SMALL_NUMBER)
+	{
+		Stack.Durability = 0.f;
+		Changed();
+		return true;
+	}
+	return false;
+}
+
+bool USHInventoryComponent::IsHeldToolBroken() const
+{
+	return Slots.IsValidIndex(SelectedSlot) && Slots[SelectedSlot].IsBroken();
+}
+
+bool USHInventoryComponent::RestoreDurability(int32 Index)
+{
+	if (!Slots.IsValidIndex(Index) || Slots[Index].IsEmpty() || Slots[Index].Durability >= 1.f)
+	{
+		return false;
+	}
+	Slots[Index].Durability = 1.f;
+	Changed();
+	return true;
 }
 
 // ---------------------------------------------------------------- item data
@@ -89,11 +168,17 @@ bool USHInventoryComponent::HasItems(const TMap<FName, int32>& Cost) const
 
 int32 USHInventoryComponent::AddItem(FName Item, int32 Count)
 {
+	return AddItemWithState(Item, Count, 1.f, 1.f);
+}
+
+int32 USHInventoryComponent::AddItemWithState(FName Item, int32 Count, float Freshness, float Durability)
+{
 	if (!GetOwner() || !GetOwner()->HasAuthority() || Item.IsNone() || Count <= 0)
 	{
 		return FMath::Max(Count, 0);
 	}
-	const int32 Left = AddToSlots(Slots, Item, Count, [this](FName It) { return GetMaxStack(It); });
+	const int32 Left = AddToSlots(Slots, Item, Count, [this](FName It) { return GetMaxStack(It); },
+		FMath::Clamp(Freshness, 0.f, 1.f), FMath::Clamp(Durability, 0.f, 1.f));
 	if (Left != Count)
 	{
 		Changed();
@@ -176,6 +261,8 @@ void USHInventoryComponent::ServerSplitSlot_Implementation(int32 Index)
 	const int32 Half = Slots[Index].Count / 2;
 	Slots[Index].Count -= Half;
 	Slots[Empty] = FSHItemStack(Slots[Index].Item, Half);
+	Slots[Empty].Freshness = Slots[Index].Freshness;
+	Slots[Empty].Durability = Slots[Index].Durability;
 	Changed();
 }
 
@@ -248,15 +335,15 @@ void USHInventoryComponent::ServerDropSlot_Implementation(int32 Index, int32 Cou
 	{
 		return;
 	}
-	const FName Item = Slots[Index].Item;
+	const FSHItemStack Dropped = Slots[Index];
 	const int32 Removed = RemoveFromSlot(Index, Count <= 0 ? Slots[Index].Count : Count);
 	if (Removed > 0)
 	{
-		SpawnPickup(Item, Removed);
+		SpawnPickup(Dropped.Item, Removed, Dropped.Freshness, Dropped.Durability);
 	}
 }
 
-ASHPickupActor* USHInventoryComponent::SpawnPickup(FName Item, int32 Count)
+ASHPickupActor* USHInventoryComponent::SpawnPickup(FName Item, int32 Count, float Freshness, float Durability)
 {
 	AActor* Owner = GetOwner();
 	if (!Owner || !Owner->HasAuthority() || Item.IsNone() || Count <= 0)
@@ -280,6 +367,8 @@ ASHPickupActor* USHInventoryComponent::SpawnPickup(FName Item, int32 Count)
 		return nullptr;
 	}
 	Pickup->SetItem(Item, Count);
+	Pickup->Freshness = Freshness;
+	Pickup->Durability = Durability;
 	Pickup->FinishSpawning(SpawnXf);
 	if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Pickup->GetRootComponent()))
 	{
@@ -367,7 +456,7 @@ void USHInventoryComponent::OnRep_SelectedSlot()
 
 // ---------------------------------------------------------------- pure slot logic
 
-int32 USHInventoryComponent::AddToSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count, FSHMaxStackFn MaxStack)
+int32 USHInventoryComponent::AddToSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count, FSHMaxStackFn MaxStack, float InFreshness, float InDurability)
 {
 	if (Item.IsNone() || Count <= 0)
 	{
@@ -384,6 +473,7 @@ int32 USHInventoryComponent::AddToSlots(TArray<FSHItemStack>& InSlots, FName Ite
 		if (Stack.Item == Item && Stack.Count > 0 && Stack.Count < Max)
 		{
 			const int32 Put = FMath::Min(Max - Stack.Count, Count);
+			Stack.Freshness = (Stack.Freshness * Stack.Count + InFreshness * Put) / float(Stack.Count + Put);
 			Stack.Count += Put;
 			Count -= Put;
 		}
@@ -398,6 +488,8 @@ int32 USHInventoryComponent::AddToSlots(TArray<FSHItemStack>& InSlots, FName Ite
 		{
 			const int32 Put = FMath::Min(Max, Count);
 			Stack = FSHItemStack(Item, Put);
+			Stack.Freshness = InFreshness;
+			Stack.Durability = InDurability;
 			Count -= Put;
 		}
 	}
@@ -455,6 +547,7 @@ bool USHInventoryComponent::MoveInSlots(TArray<FSHItemStack>& InSlots, int32 Fro
 		{
 			return false; // destination stack is already full
 		}
+		Dst.Freshness = (Dst.Freshness * Dst.Count + Src.Freshness * Put) / float(Dst.Count + Put);
 		Dst.Count += Put;
 		Src.Count -= Put;
 		if (Src.Count <= 0)

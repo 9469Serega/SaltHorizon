@@ -28,6 +28,9 @@ public:
 	/** Short message in the top-right corner for a few seconds (saves, findings, warnings). */
 	void ShowNotice(const FText& Message, float Seconds = 3.5f);
 
+	/** R1: "Холодно 35.2° · Мокрый 80% · Кровотечение"; empty when all is well. Unit-tested. */
+	static FText BodyStatusText(const FSHVitals& V);
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
@@ -141,6 +144,10 @@ protected:
 	TObjectPtr<UTextBlock> Txt_DeathCause;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_RespawnHint;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UHorizontalBox> Box_Status;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Status;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UBorder> Box_Notice;
 	UPROPERTY(meta = (BindWidgetOptional))

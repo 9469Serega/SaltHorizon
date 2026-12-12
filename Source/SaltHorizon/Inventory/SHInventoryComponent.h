@@ -28,11 +28,20 @@ struct SALTHORIZON_API FSHItemStack
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
 	int32 Count = 0;
 
+	/** R1: 1 fresh .. 0 spoiled (food with SpoilSeconds); merged stacks average by count. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	float Freshness = 1.f;
+
+	/** R1: 1 new .. 0 broken (tools with Uses); a broken tool stays and is repaired. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	float Durability = 1.f;
+
 	FSHItemStack() = default;
 	FSHItemStack(FName InItem, int32 InCount) : Item(InItem), Count(InCount) {}
 
 	bool IsEmpty() const { return Item.IsNone() || Count <= 0; }
-	void Reset() { Item = NAME_None; Count = 0; }
+	bool IsBroken() const { return !IsEmpty() && Durability <= 0.f; }
+	void Reset() { Item = NAME_None; Count = 0; Freshness = 1.f; Durability = 1.f; }
 
 	bool operator==(const FSHItemStack& Other) const { return Item == Other.Item && Count == Other.Count; }
 };
@@ -124,6 +133,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
 	int32 AddItem(FName Item, int32 Count);
 
+	/** R1: AddItem keeping the state of what is picked up (a worn tool, half-spoiled fish). */
+	int32 AddItemWithState(FName Item, int32 Count, float Freshness, float Durability);
+
 	/** Removes Count of Item only if there are that many; true on success. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
 	bool RemoveItem(FName Item, int32 Count);
@@ -131,6 +143,23 @@ public:
 	/** Removes a whole recipe cost only if all of it is there. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
 	bool RemoveItems(const TMap<FName, int32>& Cost);
+
+	/** R1: wear the tool in hand by one use (Uses from its row). Returns true when it just broke. */
+	bool WearHeldTool();
+
+	/** R1: the tool in hand is broken (Durability 0): it does nothing until repaired. */
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool IsHeldToolBroken() const;
+
+	/** R1: set one slot's durability back to 1 (repair is paid by USHCraftingComponent::RepairSlot). */
+	bool RestoreDurability(int32 Index);
+
+	/** R1: how fast food spoils in this container (1 normal, 0.5 in the cool box). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory")
+	float SpoilMultiplier = 1.f;
+
+	/** R1, pure: age every food stack by Seconds; spoiled stacks turn into SpoiledItem. Returns how many stacks spoiled. */
+	static int32 AgeSlots(TArray<FSHItemStack>& InSlots, float Seconds, TFunctionRef<float(FName)> SpoilSecondsOf, FName SpoiledItem);
 
 	/** Removes Count from one slot; returns how many were removed. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
@@ -156,7 +185,7 @@ public:
 
 	/** Server: spawn a pickup in front of the owner (also used when the inventory is full). */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory")
-	ASHPickupActor* SpawnPickup(FName Item, int32 Count);
+	ASHPickupActor* SpawnPickup(FName Item, int32 Count, float Freshness = 1.f, float Durability = 1.f);
 
 	/** Split half of a stack into the first empty slot. */
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
@@ -173,7 +202,7 @@ public:
 	// ---- pure slot logic (unit-tested)
 
 	/** Fills existing stacks of Item first, then empty slots. Returns the leftover. */
-	static int32 AddToSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count, FSHMaxStackFn MaxStack);
+	static int32 AddToSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count, FSHMaxStackFn MaxStack, float InFreshness = 1.f, float InDurability = 1.f);
 
 	/** Removes up to Count of Item, last slots first. Returns how many were removed. */
 	static int32 RemoveFromSlots(TArray<FSHItemStack>& InSlots, FName Item, int32 Count);
@@ -197,6 +226,8 @@ protected:
 	void ApplySelectedSlot(int32 Index);
 	void Changed();
 	void UpdateHeldItem();
+	void AgeFood();
+	FTimerHandle SpoilTimer;
 
 	UFUNCTION()
 	void OnRep_Slots();

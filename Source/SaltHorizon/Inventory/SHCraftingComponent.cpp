@@ -410,3 +410,54 @@ void USHCraftingComponent::ForceOwnerNetUpdate() const
 		OwnerActor->ForceNetUpdate();
 	}
 }
+
+// ---------------------------------------------------------------- R1 repair
+
+TMap<FName, int32> USHCraftingComponent::HalfCost(const TMap<FName, int32>& Cost)
+{
+	TMap<FName, int32> Half;
+	for (const TPair<FName, int32>& Pair : Cost)
+	{
+		if (!Pair.Key.IsNone() && Pair.Value > 0)
+		{
+			Half.Add(Pair.Key, FMath::Max(1, (Pair.Value + 1) / 2));
+		}
+	}
+	return Half;
+}
+
+bool USHCraftingComponent::GetRepairCost(FName Item, TMap<FName, int32>& OutCost) const
+{
+	OutCost.Reset();
+	if (!RecipeTable || Item.IsNone())
+	{
+		return false;
+	}
+	for (const TPair<FName, uint8*>& Pair : RecipeTable->GetRowMap())
+	{
+		const FSHRecipeRow* Row = reinterpret_cast<const FSHRecipeRow*>(Pair.Value);
+		if (Row && Row->Output == Item)
+		{
+			OutCost = HalfCost(Row->Cost);
+			return OutCost.Num() > 0;
+		}
+	}
+	return false;
+}
+
+bool USHCraftingComponent::RepairSlot(int32 SlotIndex)
+{
+	AActor* Owner = GetOwner();
+	USHInventoryComponent* Inventory = Owner ? Owner->FindComponentByClass<USHInventoryComponent>() : nullptr;
+	if (!Inventory || !Owner->HasAuthority())
+	{
+		return false;
+	}
+	const FSHItemStack Stack = Inventory->GetSlot(SlotIndex);
+	TMap<FName, int32> Cost;
+	if (Stack.IsEmpty() || Stack.Durability >= 1.f || !GetRepairCost(Stack.Item, Cost) || !Inventory->HasItems(Cost))
+	{
+		return false;
+	}
+	return Inventory->RemoveItems(Cost) && Inventory->RestoreDurability(SlotIndex);
+}

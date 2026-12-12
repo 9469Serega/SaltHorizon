@@ -35,6 +35,22 @@ struct SALTHORIZON_API FSHVitals
 	/** Seconds of poisoning left (raw or spoiled food, venom); hurts and blocks regeneration. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
 	float PoisonSeconds = 0.f;
+
+	/** R1: body temperature, °C. 36–38 is fine; below 35 hypothermia, above 38.5 overheating. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
+	float BodyTemp = 37.f;
+
+	/** R1: 0 dry .. 100 soaked (sea, rain); dries in the sun and by the fire. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
+	float Wetness = 0.f;
+
+	/** R1: seconds of bleeding left (bites); hurts and blocks regeneration; a bandage stops it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vitals")
+	float BleedSeconds = 0.f;
+
+	bool IsCold() const { return BodyTemp < 35.5f; }
+	bool IsHypothermic() const { return BodyTemp < 35.f; }
+	bool IsOverheated() const { return BodyTemp > 38.5f; }
 };
 
 USTRUCT(BlueprintType)
@@ -95,6 +111,38 @@ struct SALTHORIZON_API FSHSurvivalTuning
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
 	float RegenPerSecond = 0.4f;
+
+	/** R1: seconds for the body temperature to cover ~63% of the way to its target. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float BodyTempSeconds = 120.f;
+
+	/** R1: wetness lost per second at night in the shade; sun and fire dry faster. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float DryPerSecond = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float HypothermiaDamagePerSecond = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float HeatstrokeDamagePerSecond = 0.15f;
+
+	/** Thirst multiplier while overheated. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float OverheatThirstMultiplier = 1.8f;
+
+	/** Energy drain multiplier while hypothermic (shivering). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float ColdEnergyMultiplier = 2.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float BleedDamagePerSecond = 0.3f;
+
+	/** Bleeding added by a bite (shark, barracuda, eel), capped at BleedMaxSeconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float BiteBleedSeconds = 45.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Survival")
+	float BleedMaxSeconds = 180.f;
 };
 
 /** What the character is doing this tick, as far as survival cares. */
@@ -111,6 +159,25 @@ struct SALTHORIZON_API FSHSurvivalContext
 
 	UPROPERTY(BlueprintReadWrite, Category = "Survival")
 	bool bSprinting = false;
+
+	/** R1: false in unit tests that only check food/water/air: temperature and wetness stay put. */
+	UPROPERTY(BlueprintReadWrite, Category = "Survival")
+	bool bHasEnvironment = false;
+
+	/** 0 night .. 1 high sun, already reduced to 0 in the shade. */
+	UPROPERTY(BlueprintReadWrite, Category = "Survival")
+	float Sun = 0.f;
+
+	/** 0 day .. 1 deep night. */
+	UPROPERTY(BlueprintReadWrite, Category = "Survival")
+	float Night = 0.f;
+
+	/** 0..1 rain falling on the survivor (0 under a roof). */
+	UPROPERTY(BlueprintReadWrite, Category = "Survival")
+	float Rain = 0.f;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Survival")
+	bool bNearFire = false;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FSHOnVitalsChanged, const FSHVitals&, Vitals);
@@ -184,6 +251,16 @@ public:
 	static const FName CauseShark;
 	static const FName CauseCrab;
 	static const FName CauseOctopus;
+	static const FName CauseHypothermia;
+	static const FName CauseHeatstroke;
+	static const FName CauseBleeding;
+
+	/** R1: the body temperature the conditions push towards; unit-tested. */
+	static float TargetBodyTemp(const FSHVitals& V, const FSHSurvivalContext& Context);
+
+	/** Server: a bite opens a wound (adds bleeding). */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Survival")
+	void AddBleeding(float Seconds);
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -193,6 +270,10 @@ protected:
 	FSHSurvivalContext GatherContext() const;
 
 	void Die(FName Cause);
+
+	/** Environment part of the context, probed once a second (traces and actor scans). */
+	FSHSurvivalContext CachedEnvironment;
+	float EnvironmentAge = 10.f;
 
 	UFUNCTION()
 	void OnRep_Vitals();

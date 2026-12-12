@@ -14,6 +14,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/Paths.h"
 #include "SaltHorizonPlayerController.h"
+#include "Player/SHCharacter.h"
+#include "Survival/SHSurvivalComponent.h"
+#include "World/SHEnvironmentSubsystem.h"
 #include "UI/SHMainMenu.h"
 #include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
@@ -29,6 +32,7 @@ namespace SHSmoke
 		bool bQuit = false;
 		int32 Failures = 0;
 		FVector SavedLocation = FVector::ZeroVector;
+		FVector LandSpot = FVector::ZeroVector;
 		FTSTicker::FDelegateHandle Handle;
 	};
 	TUniquePtr<FRun> Run;
@@ -189,6 +193,68 @@ namespace SHSmoke
 			{
 				Check(false, TEXT("continue opens the island"));
 				Run->Step = 100;
+			}
+			break;
+		case 9: // R1: into the sea off the east beach -> soaked
+			if (Run->Clock > 1.f && GamePC && GamePC->GetPawn())
+			{
+				Run->LandSpot = GamePC->GetPawn()->GetActorLocation();
+				// nearest spot around the camp where the sea floor is >= 3 m deep
+				FVector SeaSpot = FVector::ZeroVector;
+				for (float Radius = 2000.f; Radius <= 30000.f && SeaSpot.IsZero(); Radius += 1000.f)
+				{
+					for (int32 Dir = 0; Dir < 24; ++Dir)
+					{
+						const float A = Dir * 2.f * PI / 24.f;
+						const FVector Top = Run->LandSpot + FVector(FMath::Cos(A) * Radius, FMath::Sin(A) * Radius, 0.f);
+						FHitResult Hit;
+						FCollisionQueryParams Params;
+						Params.AddIgnoredActor(GamePC->GetPawn());
+						if (World->LineTraceSingleByChannel(Hit, FVector(Top.X, Top.Y, 5000.f), FVector(Top.X, Top.Y, -5000.f), ECC_WorldStatic, Params)
+							&& Hit.ImpactPoint.Z < -300.f)
+						{
+							SeaSpot = FVector(Top.X, Top.Y, 20.f);
+							break;
+						}
+					}
+				}
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE sea spot %s"), *SeaSpot.ToString());
+				Check(!SeaSpot.IsZero(), TEXT("found deep water near the camp"));
+				if (!SeaSpot.IsZero())
+				{
+					GamePC->GetPawn()->SetActorLocation(SeaSpot, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+				Next();
+			}
+			break;
+		case 10:
+			if (Run->Clock > 6.f)
+			{
+				const ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				const FSHVitals V = Survivor && Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals() : FSHVitals();
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE sea: wetness %.0f body %.2f"), V.Wetness, V.BodyTemp);
+				Check(V.Wetness > 95.f, TEXT("swimming soaks the survivor"));
+				Shot(TEXT("6_swim_wet"));
+				if (Survivor && Survivor->GetSurvival())
+				{
+					Survivor->GetSurvival()->AddBleeding(30.f);
+				}
+				GamePC->GetPawn()->SetActorLocation(Run->LandSpot, false, nullptr, ETeleportType::TeleportPhysics);
+				Next();
+			}
+			break;
+		case 11:
+			if (Run->Clock > 8.f)
+			{
+				const ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				const FSHVitals V = Survivor && Survivor->GetSurvival() ? Survivor->GetSurvival()->GetVitals() : FSHVitals();
+				const USHEnvironmentSubsystem* Env = World ? World->GetSubsystem<USHEnvironmentSubsystem>() : nullptr;
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE land: wetness %.0f body %.2f bleed %.0f health %.1f daylight %.2f air %.1f"),
+					V.Wetness, V.BodyTemp, V.BleedSeconds, V.Health, Env ? Env->GetDaylight() : -1.f, Env ? Env->GetAirTemperature() : -1.f);
+				Check(V.Wetness < 99.f, TEXT("drying on land"));
+				Check(V.BleedSeconds > 0.f && V.Health < 100.f, TEXT("bleeding hurts"));
+				Shot(TEXT("7_land_status"));
+				Next();
 			}
 			break;
 		default:

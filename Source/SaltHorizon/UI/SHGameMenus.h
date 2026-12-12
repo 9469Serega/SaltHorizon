@@ -57,6 +57,9 @@ private:
 	void RebuildSlots();
 	void RebuildRecipes();
 	void RebuildQueue();
+	/** R1: "R — починить: …" when a worn tool is picked. */
+	void UpdateRepairHint();
+	static FText SlotTooltip(const struct FSHItemRow& Row, const struct FSHItemStack& Stack);
 	UFUNCTION()
 	void HandleInventoryChanged();
 	UFUNCTION()

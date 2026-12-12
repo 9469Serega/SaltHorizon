@@ -124,7 +124,7 @@ void ASHPickupActor::Interact_Implementation(AActor* Interactor)
 	{
 		return;
 	}
-	const int32 Left = Inventory->AddItem(Item, Count);
+	const int32 Left = Inventory->AddItemWithState(Item, Count, Freshness, Durability);
 	if (Left <= 0)
 	{
 		Destroy();

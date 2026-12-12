@@ -1,4 +1,5 @@
 #include "Player/SHCharacter.h"
+#include "SaltHorizonPlayerController.h"
 #include "Player/SHFaceAnimInstance.h"
 #include "UI/SHSettings.h"
 #include "Camera/CameraComponent.h"
@@ -546,6 +547,14 @@ void ASHCharacter::ServerUseTool_Implementation()
 	{
 		return;
 	}
+	if (Inventory->IsHeldToolBroken())
+	{
+		if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetController()))
+		{
+			PC->ShowToast(FText::Format(NSLOCTEXT("SaltHorizonHUD", "ToolBroken", "{0} сломан — почините: Tab, выберите его и нажмите R"), Row->DisplayName));
+		}
+		return;
+	}
 	LastToolTime = Now;
 
 	// Knife + coconut in the bag: crack it open (drink coconut_open with LMB afterwards).
@@ -575,6 +584,13 @@ void ASHCharacter::ServerUseTool_Implementation()
 	if (bHit && Hit.GetActor() && Row->Damage > 0.f)
 	{
 		UGameplayStatics::ApplyPointDamage(Hit.GetActor(), Row->Damage, Rot.Vector(), Hit, GetController(), this, nullptr);
+	}
+	if (bHit && Inventory->WearHeldTool())
+	{
+		if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetController()))
+		{
+			PC->ShowToast(FText::Format(NSLOCTEXT("SaltHorizonHUD", "ToolJustBroke", "{0} сломался"), Row->DisplayName));
+		}
 	}
 	MulticastToolSwing(Item, bHit, bHit ? FVector(Hit.ImpactPoint) : Eyes + Rot.Vector() * Reach, bHit ? ClassifySurface(Hit, GrassMinZ) : uint8(Surf_None));
 }
