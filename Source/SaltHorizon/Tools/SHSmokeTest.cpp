@@ -1,0 +1,240 @@
+// Salt Horizon — scripted smoke test of the packaged game: console command "sh.Smoke"
+// (SaltHorizon.exe -ExecCmds="sh.Smoke quit"). It walks the single-player flow without input:
+// main menu -> credits -> new game -> island -> save -> main menu -> continue -> checks the
+// player came back where the save put him. Screenshots WITH the UI go to Saved/Screenshots
+// (Smoke_*.png), results to the log as "SHSMOKE" lines. Later stages add their checks here.
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
+#include "SaltHorizonPlayerController.h"
+#include "UI/SHMainMenu.h"
+#include "UObject/UObjectIterator.h"
+#include "UnrealClient.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogSHSmoke, Log, All);
+
+namespace SHSmoke
+{
+	struct FRun
+	{
+		int32 Step = 0;
+		float Clock = 0.f;
+		bool bQuit = false;
+		int32 Failures = 0;
+		FVector SavedLocation = FVector::ZeroVector;
+		FTSTicker::FDelegateHandle Handle;
+	};
+	TUniquePtr<FRun> Run;
+
+	UWorld* GameWorld()
+	{
+		if (GEngine)
+		{
+			for (const FWorldContext& Ctx : GEngine->GetWorldContexts())
+			{
+				if ((Ctx.WorldType == EWorldType::Game || Ctx.WorldType == EWorldType::PIE) && Ctx.World())
+				{
+					return Ctx.World();
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	USHMainMenu* FindMenu(UWorld* World)
+	{
+		for (TObjectIterator<USHMainMenu> It; It; ++It)
+		{
+			if (It->GetWorld() == World && It->IsInViewport())
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
+	void Shot(const TCHAR* Name)
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / FString::Printf(TEXT("Smoke_%s.png"), Name), true, false);
+		UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE shot %s"), Name);
+	}
+
+	/** The test plays "Новая игра", which deletes the player's save: keep a copy and put it back after. */
+	FString SavePath() { return FPaths::ProjectSavedDir() / TEXT("SaveGames") / (ASaltHorizonPlayerController::WorldSlot + TEXT(".sav")); }
+	FString BackupPath() { return SavePath() + TEXT(".smokebackup"); }
+
+	void Check(bool bOk, const TCHAR* What)
+	{
+		UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE %s %s"), bOk ? TEXT("PASS") : TEXT("FAIL"), What);
+		Run->Failures += bOk ? 0 : 1;
+	}
+
+	bool IsMenuMap(UWorld* World)
+	{
+		return World && World->GetMapName().Contains(TEXT("MainMenu"));
+	}
+
+	/** Advance when the step's condition holds; Clock counts seconds inside the step. */
+	void Next()
+	{
+		++Run->Step;
+		Run->Clock = 0.f;
+	}
+
+	bool Tick(float DeltaTime)
+	{
+		if (!Run.IsValid())
+		{
+			return false;
+		}
+		Run->Clock += DeltaTime;
+		UWorld* World = GameWorld();
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		ASaltHorizonPlayerController* GamePC = Cast<ASaltHorizonPlayerController>(PC);
+		switch (Run->Step)
+		{
+		case 0: // main menu up
+			if (IsMenuMap(World) && FindMenu(World) && Run->Clock > 4.f)
+			{
+				Check(true, TEXT("main menu shown"));
+				Shot(TEXT("1_menu"));
+				Next();
+			}
+			else if (Run->Clock > 60.f)
+			{
+				Check(false, TEXT("main menu shown"));
+				Run->Step = 100;
+			}
+			break;
+		case 1:
+			if (Run->Clock > 1.5f)
+			{
+				FindMenu(World)->DebugPress(2);
+				Next();
+			}
+			break;
+		case 2:
+			if (Run->Clock > 1.5f)
+			{
+				Shot(TEXT("2_credits"));
+				Next();
+			}
+			break;
+		case 3:
+			if (Run->Clock > 1.f)
+			{
+				USHMainMenu* Menu = FindMenu(World);
+				Menu->DebugPress(3);
+				Menu->DebugPress(0);
+				Menu->DebugPress(0); // second press confirms over an old save
+				Next();
+			}
+			break;
+		case 4: // island with a pawn
+			if (GamePC && GamePC->GetPawn() && Run->Clock > 15.f)
+			{
+				Check(true, TEXT("new game starts on the island"));
+				Shot(TEXT("3_island"));
+				APawn* Pawn = GamePC->GetPawn();
+				Pawn->SetActorLocation(Pawn->GetActorLocation() + FVector(300.f, 200.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+				Next();
+			}
+			else if (Run->Clock > 120.f)
+			{
+				Check(false, TEXT("new game starts on the island"));
+				Run->Step = 100;
+			}
+			break;
+		case 5:
+			if (Run->Clock > 3.f && GamePC && GamePC->GetPawn())
+			{
+				Run->SavedLocation = GamePC->GetPawn()->GetActorLocation();
+				Check(GamePC->SaveGame(ASaltHorizonPlayerController::WorldSlot), TEXT("save game"));
+				Check(UGameplayStatics::DoesSaveGameExist(ASaltHorizonPlayerController::WorldSlot, 0), TEXT("save slot exists"));
+				UGameplayStatics::OpenLevel(World, FName(TEXT("/Game/SaltHorizon/Maps/L_MainMenu")));
+				Next();
+			}
+			break;
+		case 6:
+			if (IsMenuMap(World) && FindMenu(World) && Run->Clock > 4.f)
+			{
+				Shot(TEXT("4_menu_with_save"));
+				Next();
+			}
+			break;
+		case 7: // a second later: the shot is taken at the end of the frame, before any travel
+			if (Run->Clock > 1.f && FindMenu(World))
+			{
+				FindMenu(World)->DebugPress(1);
+				Next();
+			}
+			break;
+		case 8:
+			if (GamePC && GamePC->GetPawn() && Run->Clock > 15.f)
+			{
+				const float Dist = FVector::Dist2D(GamePC->GetPawn()->GetActorLocation(), Run->SavedLocation);
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE continue: distance to saved spot %.0f cm"), Dist);
+				Check(Dist < 150.f, TEXT("continue restores the player position"));
+				Shot(TEXT("5_continued"));
+				Next();
+			}
+			else if (Run->Clock > 120.f)
+			{
+				Check(false, TEXT("continue opens the island"));
+				Run->Step = 100;
+			}
+			break;
+		default:
+			if (Run->Clock > 2.f)
+			{
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE done, failures %d"), Run->Failures);
+				IFileManager& Files = IFileManager::Get();
+				if (Files.FileExists(*BackupPath()))
+				{
+					Files.Move(*SavePath(), *BackupPath(), true);
+				}
+				else
+				{
+					Files.Delete(*SavePath());
+				}
+				const bool bQuit = Run->bQuit;
+				Run.Reset();
+				if (bQuit && GEngine)
+				{
+					GEngine->Exec(World, TEXT("quit"));
+				}
+				return false;
+			}
+			break;
+		}
+		return true;
+	}
+
+	void Start(const TArray<FString>& Args, UWorld* World)
+	{
+		if (Run.IsValid())
+		{
+			return;
+		}
+		Run = MakeUnique<FRun>();
+		Run->bQuit = Args.Contains(TEXT("quit"));
+		if (IFileManager::Get().FileExists(*SavePath()))
+		{
+			IFileManager::Get().Copy(*BackupPath(), *SavePath());
+		}
+		UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE start"));
+		Run->Handle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateStatic(&Tick));
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs SmokeCmd(
+		TEXT("sh.Smoke"),
+		TEXT("Scripted single-player flow test: menu, credits, new game, save, continue (SHSMOKE log lines, Smoke_*.png). 'sh.Smoke quit' exits after."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&Start));
+}

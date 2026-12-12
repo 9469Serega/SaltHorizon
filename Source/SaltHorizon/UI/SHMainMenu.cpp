@@ -232,6 +232,17 @@ FReply USHMainMenu::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+void USHMainMenu::DebugPress(int32 Action)
+{
+	switch (Action)
+	{
+	case 0: HandleNewGame(); break;
+	case 1: if (ContinueButton) { HandleContinue(); } break;
+	case 2: HandleCredits(); break;
+	default: HandleBack(); break;
+	}
+}
+
 void USHMainMenu::HandleNewGame()
 {
 	const bool bHasSave = UGameplayStatics::DoesSaveGameExist(ASaltHorizonPlayerController::WorldSlot, 0);

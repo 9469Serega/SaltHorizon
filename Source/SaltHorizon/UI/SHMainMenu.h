@@ -37,6 +37,9 @@ public:
 
 	void ShowMain();
 
+	/** Scripted smoke test (sh.Smoke): 0 new game, 1 continue, 2 credits, 3 back. */
+	void DebugPress(int32 Action);
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
