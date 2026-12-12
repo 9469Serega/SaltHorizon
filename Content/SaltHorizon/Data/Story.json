@@ -1,0 +1,303 @@
+{
+ "Station": [
+  -48318.4,
+  148318.4,
+  530.0
+ ],
+ "Captain": [
+  -31890.1,
+  97890.1,
+  -500.0
+ ],
+ "EndingRescue": "Через двое суток на горизонте показался дымок. Катер береговой охраны встал у рифа, и к атоллу пошла шлюпка. Вы оглянулись на мачту метеостанции, на костёр на берегу, на плот у причала — и впервые за долгое время подумали, что будете скучать по этой воде.",
+ "EndingStay": "Вы выключили передатчик. Генератор затих, огонь на мачте погас. Острова никуда не денутся: приливы, шторма, акулы и тишина. Солёный горизонт теперь ваш.",
+ "Actors": [
+  {
+   "Id": "station_mast",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_mast/SM_Story_mast",
+   "Location": [
+    -48568.4,
+    148438.4,
+    0.0
+   ],
+   "Yaw": -71.95570293005993,
+   "Scale": 2.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "station_crate",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_expedition_crate/SM_Story_expedition_crate",
+   "Location": [
+    -48318.4,
+    148318.4,
+    0.0
+   ],
+   "Yaw": -71.95570293005993,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "station_radio",
+   "Kind": "Radio",
+   "Mesh": "/Game/SaltHorizon/Story/Story_radio/SM_Story_radio",
+   "Location": [
+    -48318.4,
+    148318.4,
+    0.0
+   ],
+   "Yaw": 108.04429706994007,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 30.0
+  },
+  {
+   "Id": "station_lantern",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_lantern/SM_Story_lantern",
+   "Location": [
+    -48198.4,
+    148228.4,
+    0.0
+   ],
+   "Yaw": -71.95570293005993,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "station_pier",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_pier/SM_Story_pier",
+   "Location": [
+    -48318.4,
+    145134.7,
+    0.0
+   ],
+   "Yaw": 18.04429706994007,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": -40.0
+  },
+  {
+   "Id": "station_lifebuoy",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_lifebuoy/SM_Story_lifebuoy",
+   "Location": [
+    -48258.4,
+    145194.7,
+    0.0
+   ],
+   "Yaw": -71.95570293005993,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 20.0
+  },
+  {
+   "Id": "ring_buoy_0",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_buoy/SM_Story_buoy",
+   "Location": [
+    -16911.4,
+    51911.4,
+    -60.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": false,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "ring_buoy_1",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_buoy/SM_Story_buoy",
+   "Location": [
+    -28991.0,
+    88991.0,
+    -60.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": false,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "ring_buoy_2",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_buoy/SM_Story_buoy",
+   "Location": [
+    -41070.6,
+    126070.6,
+    -60.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": false,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_west",
+   "Kind": "Camp",
+   "Mesh": "/Game/SaltHorizon/Story/Story_expedition_crate/SM_Story_expedition_crate",
+   "Location": [
+    -138329.5,
+    -42329.5,
+    0.0
+   ],
+   "Yaw": 37.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0,
+   "PageTitle": "Лагерь на западном атолле",
+   "Page": "12 марта. «Альбатрос» лёг на риф у большого острова. Капитан приказал снять генераторы, но корма ушла под воду раньше, чем мы успели. Нас семеро. Вода — дождевая, еда — крабы. Метеостанция К. должна быть южнее: если оживить её радио, нас услышат на большой земле.",
+   "Loot": {
+    "rope": 3,
+    "cloth": 2,
+    "bandage": 2
+   }
+  },
+  {
+   "Id": "camp_west_crate",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_crate/SM_Story_crate",
+   "Location": [
+    -138169.5,
+    -42409.5,
+    0.0
+   ],
+   "Yaw": 12.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_west_lantern",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_lantern/SM_Story_lantern",
+   "Location": [
+    -138439.5,
+    -42259.5,
+    0.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_east",
+   "Kind": "Camp",
+   "Mesh": "/Game/SaltHorizon/Story/Story_expedition_crate/SM_Story_expedition_crate",
+   "Location": [
+    131671.1,
+    21671.1,
+    0.0
+   ],
+   "Yaw": 37.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0,
+   "PageTitle": "Лагерь на восточном атолле",
+   "Page": "Третья неделя. Шторма приходят по расписанию: десять дней тихо, потом два дня ад. Мачту метеостанции видно с высоких пальм в ясный день. Между нами и ней — внешнее кольцо рифа. Там ходит старая акула, вся в шрамах. Мы зовём её Капитаном: она всегда возвращается.",
+   "Loot": {
+    "scrap": 3,
+    "nails": 6,
+    "salt": 2
+   }
+  },
+  {
+   "Id": "camp_east_crate",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_crate/SM_Story_crate",
+   "Location": [
+    131831.1,
+    21591.1,
+    0.0
+   ],
+   "Yaw": 12.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_east_lantern",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_lantern/SM_Story_lantern",
+   "Location": [
+    131561.1,
+    21741.1,
+    0.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_se",
+   "Kind": "Camp",
+   "Mesh": "/Game/SaltHorizon/Story/Story_expedition_crate/SM_Story_expedition_crate",
+   "Location": [
+    108386.1,
+    112386.1,
+    0.0
+   ],
+   "Yaw": 37.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0,
+   "PageTitle": "Последняя запись",
+   "Page": "Генератор лежит в корме «Альбатроса», привязан к палубе. Нам не хватило ни лодки, ни храбрости. Если ты это нашёл: подними генератор, переживи сезон штормов, чтобы понять, как крепить мачту, и иди на юг. Радио оживёт от генератора и горсти железа. — К., последний на этом атолле.",
+   "Loot": {
+    "scrap": 2,
+    "herbal_kit": 1,
+    "jerrycan": 1
+   }
+  },
+  {
+   "Id": "camp_se_crate",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_crate/SM_Story_crate",
+   "Location": [
+    108546.1,
+    112306.1,
+    0.0
+   ],
+   "Yaw": 12.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "camp_se_lantern",
+   "Kind": "Prop",
+   "Mesh": "/Game/SaltHorizon/Story/Story_lantern/SM_Story_lantern",
+   "Location": [
+    108276.1,
+    112456.1,
+    0.0
+   ],
+   "Yaw": 0.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 0.0
+  },
+  {
+   "Id": "wreck_generator",
+   "Kind": "Generator",
+   "Mesh": "/Game/SaltHorizon/Story/Story_generator/SM_Story_generator",
+   "Location": [
+    6709.9,
+    5432.1,
+    0.0
+   ],
+   "Yaw": 20.0,
+   "Scale": 1.0,
+   "Ground": true,
+   "ZOffset": 5.0
+  }
+ ]
+}

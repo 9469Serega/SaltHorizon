@@ -1,0 +1,29 @@
+{
+  "name": "Story_radio",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    57.4,
+    41.3,
+    43.4
+  ],
+  "triangles": 42350,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_radio_BC.png (sRGB)",
+    "N": "T_Story_radio_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_radio_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Vintage Radio Transceiver (Mateusz Sadek), CC0, https://polyhaven.com/a/vintage_radio_transceiver",
+  "notes": "Радиомаяк метеостанции"
+}

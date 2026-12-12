@@ -20,6 +20,16 @@
   "gltf": "Intermediate/Downloads/PolyHaven/lambis_shell/lambis_shell_2k.gltf"
  },
  {
+  "id": "lifebuoy",
+  "name": "Lifebuoy",
+  "authors": [
+   "Hank Kaamura"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/lifebuoy",
+  "gltf": "Intermediate/Downloads/PolyHaven/lifebuoy/lifebuoy_2k.gltf"
+ },
+ {
   "id": "medical_box",
   "name": "Medical Box",
   "authors": [
@@ -40,6 +50,46 @@
   "gltf": "Intermediate/Downloads/PolyHaven/metal_jerrycan/metal_jerrycan_2k.gltf"
  },
  {
+  "id": "modular_electricity_poles",
+  "name": "Modular Electricity Poles",
+  "authors": [
+   "James Ray Cock"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/modular_electricity_poles",
+  "gltf": "Intermediate/Downloads/PolyHaven/modular_electricity_poles/modular_electricity_poles_2k.gltf"
+ },
+ {
+  "id": "modular_wooden_pier",
+  "name": "Modular Wooden Pier",
+  "authors": [
+   "Rico Cilliers"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/modular_wooden_pier",
+  "gltf": "Intermediate/Downloads/PolyHaven/modular_wooden_pier/modular_wooden_pier_2k.gltf"
+ },
+ {
+  "id": "ocean_buoy",
+  "name": "Ocean Buoy",
+  "authors": [
+   "Mateusz Sadek"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/ocean_buoy",
+  "gltf": "Intermediate/Downloads/PolyHaven/ocean_buoy/ocean_buoy_2k.gltf"
+ },
+ {
+  "id": "old_military_crate",
+  "name": "Old Military Crate",
+  "authors": [
+   "Jack Mava"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/old_military_crate",
+  "gltf": "Intermediate/Downloads/PolyHaven/old_military_crate/old_military_crate_2k.gltf"
+ },
+ {
   "id": "plastic_container",
   "name": "Plastic Container",
   "authors": [
@@ -58,6 +108,16 @@
   "license": "CC0",
   "url": "https://polyhaven.com/a/portable_generator",
   "gltf": "Intermediate/Downloads/PolyHaven/portable_generator/portable_generator_2k.gltf"
+ },
+ {
+  "id": "propane_tank",
+  "name": "Propane Tank",
+  "authors": [
+   "Slinc"
+  ],
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/propane_tank",
+  "gltf": "Intermediate/Downloads/PolyHaven/propane_tank/propane_tank_2k.gltf"
  },
  {
   "id": "seadogs_compass",

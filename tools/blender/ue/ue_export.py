@@ -605,6 +605,14 @@ def _convert(a):
         ob.matrix_world = mw
     for ob in [x for x in bpy.context.scene.objects if x.type != "MESH"]:
         bpy.data.objects.remove(ob)
+    if a.keep:
+        # modular kits: keep only the pieces whose names start with one of the prefixes
+        prefixes = tuple(p.strip() for p in a.keep.split(",") if p.strip())
+        for ob in [x for x in objs if not x.name.startswith(prefixes)]:
+            bpy.data.objects.remove(ob)
+        objs = [x for x in bpy.context.scene.objects if x.type == "MESH"]
+        if not objs:
+            raise SystemExit(f"--keep {a.keep}: no mesh left")
     rot = Matrix.Rotation(math.radians(a.yaw), 4, "Z") @ Matrix.Scale(a.scale, 4)
     for ob in objs:
         ob.matrix_world = rot @ ob.matrix_world
@@ -631,6 +639,7 @@ def main(argv):
     c.add_argument("--source", default="")
     c.add_argument("--origin", default="bottom")
     c.add_argument("--scale", type=float, default=1.0)
+    c.add_argument("--keep", default="")
     a = p.parse_args(argv)
     if a.cmd == "convert":
         _convert(a)

@@ -4,6 +4,7 @@
 
 #include "Building/SHBuildComponent.h"
 #include "Building/SHBuildable.h"
+#include "World/SHStorySubsystem.h"
 #include "Building/SHRaft.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -687,6 +688,10 @@ bool USHPlayerSaveSubsystem::SaveWorld(APlayerController* AuthorityController, c
 	SaveData->bHasWorldData = true;
 	SaveData->WorldHours = Weather->GetWorldHours();
 	SaveData->WeatherSeed = Weather->GetWeatherSeed();
+	if (const USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>())
+	{
+		SaveData->Story = Story->GetProgress();
+	}
 	SaveData->SaveVersion = CurrentSaveVersion;
 	return UGameplayStatics::SaveGameToSlot(SaveData, SafeSlotName, 0);
 }
@@ -707,6 +712,10 @@ bool USHPlayerSaveSubsystem::LoadWorld(APlayerController* AuthorityController, c
 	}
 	Weather->SetWeatherSeed(SaveData->WeatherSeed);
 	Weather->SetWorldHours(FMath::Clamp(SaveData->WorldHours, 0.0, 24.0 * 10000.0));
+	if (USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>())
+	{
+		Story->SetProgress(SaveData->Story);
+	}
 	return true;
 }
 

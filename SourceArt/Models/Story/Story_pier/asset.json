@@ -1,0 +1,29 @@
+{
+  "name": "Story_pier",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    249.0,
+    351.8,
+    426.6
+  ],
+  "triangles": 23280,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_pier_BC.png (sRGB)",
+    "N": "T_Story_pier_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_pier_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Modular Wooden Pier (Rico Cilliers), CC0, https://polyhaven.com/a/modular_wooden_pier",
+  "notes": "Причал метеостанции"
+}

@@ -1,4 +1,5 @@
 #include "Survival/SHSurvivalComponent.h"
+#include "SaltHorizon.h"
 #include "Player/SHCharacterMovementComponent.h"
 #include "GameFramework/Character.h"
 #include "Net/UnrealNetwork.h"
@@ -233,6 +234,7 @@ void USHSurvivalComponent::ApplyDamage(float Amount, FName Cause)
 		Vitals.BleedSeconds = FMath::Min(Vitals.BleedSeconds + Tuning.BiteBleedSeconds, Tuning.BleedMaxSeconds);
 	}
 	Vitals.Health = FMath::Max(Vitals.Health - Amount, 0.f);
+	UE_LOG(LogSaltHorizon, Display, TEXT("SHDAMAGE %.1f from %s, health %.1f"), Amount, *Cause.ToString(), Vitals.Health);
 	OnVitalsChanged.Broadcast(Vitals);
 	if (Vitals.Health <= 0.f)
 	{

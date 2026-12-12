@@ -127,6 +127,8 @@ private:
 	float NextAttackTime = 0.f;
 	/** R4: a new target is sized up first (half a shark's circling) before the first bite. */
 	TWeakObjectPtr<ASHCharacter> SizedUpTarget;
+	/** R4: barracudas bite only blood in the water, or whoever struck them. */
+	bool bProvoked = false;
 	bool bDead = false;
 	FSHSwimVisual SwimVisual;
 };

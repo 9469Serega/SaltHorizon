@@ -19,6 +19,9 @@
 #include "Engine/World.h"
 #include "SaltHorizon.h"
 #include "Save/SHPlayerSaveSubsystem.h"
+#include "UI/SHStoryScreens.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "Components/TextBlock.h"
@@ -143,6 +146,19 @@ void ASaltHorizonPlayerController::SetupInputComponent()
 			{
 				Enhanced->BindAction(PauseAction, ETriggerEvent::Started, this, &ASaltHorizonPlayerController::OpenPauseMenu);
 			}
+			// R5: J opens the journal.
+			if (!JournalAction)
+			{
+				JournalAction = NewObject<UInputAction>(this, TEXT("IA_Journal_Runtime"));
+				JournalAction->ValueType = EInputActionValueType::Boolean;
+				StoryMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Story_Runtime"));
+				StoryMappingContext->MapKey(JournalAction, EKeys::J);
+			}
+			if (UEnhancedInputLocalPlayerSubsystem* StorySubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+			{
+				StorySubsystem->AddMappingContext(StoryMappingContext, 1);
+			}
+			Enhanced->BindAction(JournalAction, ETriggerEvent::Started, this, &ASaltHorizonPlayerController::ToggleJournal);
 		}
 	}
 	
@@ -151,7 +167,52 @@ void ASaltHorizonPlayerController::SetupInputComponent()
 bool ASaltHorizonPlayerController::IsMenuOpen() const
 {
 	return (InventoryScreen && InventoryScreen->IsInViewport()) || (PauseMenu && PauseMenu->IsInViewport())
-		|| (SettingsMenu && SettingsMenu->IsInViewport());
+		|| (SettingsMenu && SettingsMenu->IsInViewport()) || IsJournalOpen() || IsEndingOpen();
+}
+
+bool ASaltHorizonPlayerController::IsJournalOpen() const
+{
+	return JournalScreen && JournalScreen->IsInViewport();
+}
+
+bool ASaltHorizonPlayerController::IsEndingOpen() const
+{
+	return EndingScreen && EndingScreen->IsInViewport();
+}
+
+void ASaltHorizonPlayerController::ToggleJournal()
+{
+	if (IsMenuOpen())
+	{
+		if (!IsEndingOpen())
+		{
+			CloseMenus();
+		}
+		return;
+	}
+	if (!JournalScreen)
+	{
+		JournalScreen = CreateWidget<USHJournalScreen>(this, USHJournalScreen::StaticClass());
+		JournalScreen->OnCloseRequested.BindUObject(this, &ASaltHorizonPlayerController::CloseMenus);
+	}
+	JournalScreen->AddToPlayerScreen(12);
+	JournalScreen->Refresh();
+	FocusMenu(JournalScreen);
+}
+
+void ASaltHorizonPlayerController::OpenEndingChoice()
+{
+	if (IsMenuOpen())
+	{
+		CloseMenus();
+	}
+	if (!EndingScreen)
+	{
+		EndingScreen = CreateWidget<USHEndingScreen>(this, USHEndingScreen::StaticClass());
+		EndingScreen->OnCloseRequested.BindUObject(this, &ASaltHorizonPlayerController::CloseMenus);
+	}
+	EndingScreen->AddToPlayerScreen(40);
+	FocusMenu(EndingScreen);
 }
 
 void ASaltHorizonPlayerController::ToggleInventory()
@@ -253,6 +314,14 @@ void ASaltHorizonPlayerController::CloseMenus()
 	if (PauseMenu && PauseMenu->IsInViewport())
 	{
 		PauseMenu->RemoveFromParent();
+	}
+	if (IsJournalOpen())
+	{
+		JournalScreen->RemoveFromParent();
+	}
+	if (IsEndingOpen())
+	{
+		EndingScreen->RemoveFromParent();
 	}
 	UGameplayStatics::SetGamePaused(this, false);
 	SetInputMode(FInputModeGameOnly());

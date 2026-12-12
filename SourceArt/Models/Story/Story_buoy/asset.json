@@ -1,0 +1,29 @@
+{
+  "name": "Story_buoy",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    106.7,
+    95.2,
+    265.6
+  ],
+  "triangles": 12240,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_buoy_BC.png (sRGB)",
+    "N": "T_Story_buoy_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_buoy_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Ocean Buoy (Mateusz Sadek), CC0, https://polyhaven.com/a/ocean_buoy",
+  "notes": "Буй у внешнего рифа"
+}

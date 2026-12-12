@@ -60,6 +60,13 @@ public:
 	/** Settings screen, opened from the pause menu; Back returns to the pause menu. */
 	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
 	void OpenSettings();
+	/** R5: the journal (J) and the radio beacon's ending choice. */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
+	void ToggleJournal();
+	void OpenEndingChoice();
+	bool IsJournalOpen() const;
+	bool IsEndingOpen() const;
+
 	/** True while a full-screen menu has the mouse (inventory or pause). */
 	UFUNCTION(BlueprintPure, Category = "Salt Horizon|UI")
 	bool IsMenuOpen() const;
@@ -97,6 +104,15 @@ protected:
 	TObjectPtr<USHPauseMenu> PauseMenu;
 	UPROPERTY(Transient)
 	TObjectPtr<USHSettingsMenu> SettingsMenu;
+	UPROPERTY(Transient)
+	TObjectPtr<class USHJournalScreen> JournalScreen;
+	UPROPERTY(Transient)
+	TObjectPtr<class USHEndingScreen> EndingScreen;
+	/** R5: J is mapped at runtime (no asset needed). */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> JournalAction;
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> StoryMappingContext;
 	void FocusMenu(class UUserWidget* Widget);
 	void BackFromSettings();
 

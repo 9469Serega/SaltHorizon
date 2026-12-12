@@ -1,0 +1,29 @@
+{
+  "name": "Story_generator",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    81.8,
+    56.4,
+    57.7
+  ],
+  "triangles": 26419,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_generator_BC.png (sRGB)",
+    "N": "T_Story_generator_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_generator_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Portable Generator (James Ray Cock), CC0, https://polyhaven.com/a/portable_generator",
+  "notes": "Генератор с затонувшего «Альбатроса»"
+}

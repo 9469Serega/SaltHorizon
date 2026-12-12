@@ -1,0 +1,29 @@
+{
+  "name": "Story_mast",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    120.0,
+    195.7,
+    613.0
+  ],
+  "triangles": 31932,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_mast_BC.png (sRGB)",
+    "N": "T_Story_mast_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_mast_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Modular Electricity Poles (James Ray Cock), CC0, https://polyhaven.com/a/modular_electricity_poles",
+  "notes": "Мачта радиомаяка метеостанции"
+}

@@ -21,6 +21,9 @@
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarSHDebugShark(TEXT("sh.Debug.Shark"), 0, TEXT("Log shark hunting decisions."));
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -224,6 +227,12 @@ void ASHSharkActor::ServerThink()
 		// Fresh blood while it circles: it closes in sooner.
 		FirstBiteTime = FMath::Min(FirstBiteTime, Now + SHSharkRules::CircleSeconds(true, false));
 	}
+	static IConsoleVariable* DebugShark = IConsoleManager::Get().FindConsoleVariable(TEXT("sh.Debug.Shark"));
+	if (DebugShark && DebugShark->GetInt() > 0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SHSHARK %s target %s dist %.0f circle %.1f s vel %s"), *GetName(), *CurrentTarget->GetName(),
+			FVector::Dist(GetActorLocation(), CurrentTarget->GetActorLocation()), FirstBiteTime - Now, *Velocity.ToCompactString());
+	}
 	if (Now < FirstBiteTime)
 	{
 		return;
@@ -356,10 +365,24 @@ void ASHSharkActor::Tick(float DeltaSeconds)
 			WantSpeed = CruiseSpeed * 1.8f;
 		}
 	}
-	const float Turn = State == ESHSharkState::Bite ? TurnRate * 1.8f : TurnRate;
-	const FVector Desired = SHBarracudaRules::SteerToward(Velocity, Loc, Destination, WantSpeed, Turn, DeltaSeconds);
-	// Big body: speed changes take a moment.
-	Velocity = FMath::VInterpTo(Velocity, Desired, DeltaSeconds, 2.5f);
+	float Turn = State == ESHSharkState::Bite ? TurnRate * 1.8f : TurnRate;
+	if (bChasing && Now >= FirstBiteTime && FVector::DistSquared2D(Loc, Destination) < FMath::Square(900.f))
+	{
+		// Closing in for the bite: a tight turn, or it would circle outside its own bite reach forever.
+		Turn *= 2.5f;
+	}
+	// Turn in the horizontal plane (a turn through pitch would be cut off by the surface and the shark could
+	// never come about); depth follows the destination separately.
+	const FVector Flat(1.f, 1.f, 0.f);
+	FVector Desired = SHBarracudaRules::SteerToward(Velocity * Flat, Loc * Flat, Destination * Flat, WantSpeed, Turn, DeltaSeconds);
+	Desired.Z = FMath::Clamp((Destination.Z - Loc.Z) * 1.5f, -0.4f * WantSpeed, 0.4f * WantSpeed);
+	// Big body: speed changes take a moment. The heading follows the steering at once (it already turns at
+	// TurnRate); smoothing the vector as well made the shark turn ~25x slower than TurnRate and never come about.
+	const float NewSpeed = FMath::FInterpTo(Velocity.Size(), WantSpeed, DeltaSeconds, 2.5f);
+	if (!Desired.IsNearlyZero())
+	{
+		Velocity = Desired.GetSafeNormal() * NewSpeed;
+	}
 
 	FHitResult Hit;
 	SetActorLocation(ClampToWater(Loc + Velocity * DeltaSeconds), true, &Hit);

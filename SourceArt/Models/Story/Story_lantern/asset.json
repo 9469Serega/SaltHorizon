@@ -1,0 +1,29 @@
+{
+  "name": "Story_lantern",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    22.1,
+    23.5,
+    53.0
+  ],
+  "triangles": 8321,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_lantern_BC.png (sRGB)",
+    "N": "T_Story_lantern_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_lantern_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Wooden Lantern 01 (James Ray Cock), CC0, https://polyhaven.com/a/wooden_lantern_01",
+  "notes": "Фонарь брошенного лагеря"
+}

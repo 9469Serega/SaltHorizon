@@ -2173,5 +2173,31 @@
    "A": 1.0
   },
   "Uses": 0
+ },
+ {
+  "Name": "generator",
+  "DisplayName": "Генератор «Альбатроса»",
+  "Description": "Тяжёлый, но целый. Нужен для радиомаяка метеостанции.",
+  "Kind": "Resource",
+  "MaxStack": 1,
+  "Food": 0.0,
+  "Water": 0.0,
+  "Health": 0.0,
+  "Energy": 0.0,
+  "PoisonChance": 0.0,
+  "Cures": [],
+  "ReturnsItem": "None",
+  "Damage": 0.0,
+  "ReachCm": 0.0,
+  "ChopMultiplier": 1.0,
+  "SpoilSeconds": 0.0,
+  "ModelName": "generator",
+  "IconTint": {
+   "R": 0.8,
+   "G": 0.6,
+   "B": 0.2,
+   "A": 1.0
+  },
+  "Uses": 0
  }
 ]

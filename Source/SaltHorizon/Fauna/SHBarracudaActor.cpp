@@ -200,6 +200,10 @@ void ASHBarracudaActor::TryAttack()
 		const bool bBleeding = Survival->GetVitals().BleedSeconds > 0.f;
 		NextAttackTime = FMath::Max(NextAttackTime, Now + 0.5f * SHSharkRules::CircleSeconds(bBleeding, false));
 	}
+	if (!bProvoked && Survival->GetVitals().BleedSeconds <= 0.f)
+	{
+		return; // a calm swimmer is only shadowed
+	}
 	const float DistanceSquared = FVector::DistSquared(GetActorLocation(), TargetCharacter->GetActorLocation());
 	if (!SHBarracudaRules::CanAttack(true, true, DistanceSquared, AttackRadius, Now, NextAttackTime)
 		|| AttackDamage <= 0.f)
@@ -255,6 +259,7 @@ float ASHBarracudaActor::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 	Health = FMath::Max(0.f, Health - DamageAmount);
 	if (Health > 0.f)
 	{
+		bProvoked = true;
 		return PreviousHealth - Health;
 	}
 

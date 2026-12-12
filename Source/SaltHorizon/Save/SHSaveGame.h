@@ -8,6 +8,7 @@
 #include "Inventory/SHInventoryComponent.h"
 #include "Survival/SHSurvivalComponent.h"
 #include "UObject/SoftObjectPath.h"
+#include "World/SHStorySubsystem.h"
 #include "SHSaveGame.generated.h"
 
 USTRUCT(BlueprintType)
@@ -164,4 +165,8 @@ public:
 
 	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
 	int32 WeatherSeed = 1;
+
+	/** R5: the trials, the radio beacon, the ending, opened camps. */
+	UPROPERTY(SaveGame, VisibleAnywhere, BlueprintReadOnly, Category = "Save")
+	FSHStoryProgress Story;
 };

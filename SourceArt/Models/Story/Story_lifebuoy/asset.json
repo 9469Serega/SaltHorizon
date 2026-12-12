@@ -1,0 +1,29 @@
+{
+  "name": "Story_lifebuoy",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    78.3,
+    15.5,
+    84.1
+  ],
+  "triangles": 10728,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_lifebuoy_BC.png (sRGB)",
+    "N": "T_Story_lifebuoy_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_lifebuoy_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Lifebuoy (Hank Kaamura), CC0, https://polyhaven.com/a/lifebuoy",
+  "notes": "Спасательный круг «Альбатроса»"
+}

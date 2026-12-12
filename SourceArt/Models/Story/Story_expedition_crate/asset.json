@@ -1,0 +1,29 @@
+{
+  "name": "Story_expedition_crate",
+  "type": "static",
+  "category": "Story",
+  "size_cm": [
+    181.5,
+    97.6,
+    30.1
+  ],
+  "triangles": 20952,
+  "nanite": true,
+  "foliage": false,
+  "two_sided": false,
+  "alpha_mask": false,
+  "collision": "UCX x1",
+  "material": "M_Prop",
+  "texture_size": 2048,
+  "material_slots": [
+    "M_Prop"
+  ],
+  "textures": {
+    "BC": "T_Story_expedition_crate_BC.png (sRGB)",
+    "N": "T_Story_expedition_crate_N.png (Normalmap, DirectX)",
+    "ORM": "T_Story_expedition_crate_ORM.png (Masks, no sRGB)"
+  },
+  "sockets": [],
+  "source": "Poly Haven: Old Military Crate (Jack Mava), CC0, https://polyhaven.com/a/old_military_crate",
+  "notes": "Ящик экспедиции «Альбатрос»"
+}

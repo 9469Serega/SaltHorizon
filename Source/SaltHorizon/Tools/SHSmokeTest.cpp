@@ -23,6 +23,7 @@
 #include "Inventory/SHInventoryComponent.h"
 #include "Building/SHBuildable.h"
 #include "Fauna/SHSharkActor.h"
+#include "World/SHStorySubsystem.h"
 #include "Building/SHBuildComponent.h"
 #include "EngineUtils.h"
 #include "WaterSubsystem.h"
@@ -50,6 +51,8 @@ namespace SHSmoke
 		TWeakObjectPtr<ASHBuildable> Catcher, Fire, Trap, Pan;
 		TWeakObjectPtr<ASHSharkActor> Shark;
 		float HealthBefore = 0.f;
+		float SharkMinDist = 1e9f;
+		float SharkLogClock = 0.f;
 		FTSTicker::FDelegateHandle Handle;
 	};
 	TUniquePtr<FRun> Run;
@@ -546,6 +549,20 @@ namespace SHSmoke
 			}
 			break;
 		case 24:
+			if (Run->Shark.IsValid() && GamePC && GamePC->GetPawn())
+			{
+				const FVector Head = Run->Shark->GetActorLocation() + Run->Shark->GetActorForwardVector() * 150.f;
+				const float Dist = FVector::Dist(Head, GamePC->GetPawn()->GetActorLocation());
+				Run->SharkMinDist = FMath::Min(Run->SharkMinDist, Dist);
+				Run->SharkLogClock += DeltaTime;
+				if (Run->SharkLogClock > 1.f)
+				{
+					Run->SharkLogClock = 0.f;
+					UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE shark track: state %d head %.0f cm (min %.0f), shark %s, swimmer %s"),
+						static_cast<int32>(Run->Shark->GetState()), Dist, Run->SharkMinDist,
+						*Run->Shark->GetActorLocation().ToCompactString(), *GamePC->GetPawn()->GetActorLocation().ToCompactString());
+				}
+			}
 			if (Run->Clock > 9.f)
 			{
 				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
@@ -561,6 +578,104 @@ namespace SHSmoke
 				{
 					Survivor->SetActorLocation(Run->LandSpot + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
 					Survivor->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
+				Next();
+			}
+			break;
+		case 25: // R5: the story is in the world; to the weather station
+			if (Run->Clock > 2.f)
+			{
+				int32 StoryActors = 0;
+				for (TActorIterator<ASHStoryActor> It(World); It; ++It)
+				{
+					++StoryActors;
+				}
+				const USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>();
+				UE_LOG(LogSHSmoke, Display, TEXT("SHSMOKE story: %d objects, captain %d"), StoryActors, Story && Story->GetCaptain() ? 1 : 0);
+				Check(StoryActors >= 15, TEXT("camps, wreck generator and weather station are placed"));
+				Check(Story && Story->GetCaptain(), TEXT("the old shark guards the outer ring"));
+				GEngine->Exec(World, TEXT("sh.Story station"));
+				Next();
+			}
+			break;
+		case 26:
+			if (Run->Clock > 4.f)
+			{
+				USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>();
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				Check(Story && Story->GetProgress().bStationTrial, TEXT("reaching the station passes the third trial"));
+				ASHStoryActor* Radio = nullptr;
+				for (TActorIterator<ASHStoryActor> It(World); It; ++It)
+				{
+					if (It->GetKind() == ESHStoryKind::Radio)
+					{
+						Radio = *It;
+					}
+				}
+				if (Radio && Survivor)
+				{
+					GamePC->SetControlRotation((Radio->GetActorLocation() + FVector(0.f, 0.f, 60.f) - Survivor->GetPawnViewLocation()).Rotation());
+				}
+				Next();
+			}
+			break;
+		case 27:
+			if (Run->Clock > 3.f)
+			{
+				Shot(TEXT("14_station"));
+				USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>();
+				ASHCharacter* Survivor = GamePC ? Cast<ASHCharacter>(GamePC->GetPawn()) : nullptr;
+				ASHStoryActor* Radio = nullptr;
+				ASHStoryActor* Camp = nullptr;
+				for (TActorIterator<ASHStoryActor> It(World); It; ++It)
+				{
+					Radio = It->GetKind() == ESHStoryKind::Radio ? *It : Radio;
+					Camp = It->GetKind() == ESHStoryKind::Camp ? *It : Camp;
+				}
+				if (Story && Survivor && Radio && Camp)
+				{
+					Story->Use(Camp, Survivor);
+					Check(Story->GetProgress().OpenedCamps.Num() == 1 && Story->GetFoundPages().Num() == 1, TEXT("a camp crate gives a journal page"));
+					Story->Use(Radio, Survivor);
+					Check(!Story->GetProgress().bRadioRepaired, TEXT("the radio needs the generator"));
+					GEngine->Exec(World, TEXT("sh.Story trials"));
+					GEngine->Exec(World, TEXT("sh.Story generator"));
+					Story->Use(Radio, Survivor);
+					Check(Story->GetProgress().bRadioRepaired, TEXT("the radio beacon is repaired"));
+					const ASaltHorizonPlayerController* SHPC = Cast<ASaltHorizonPlayerController>(GamePC);
+					Check(SHPC && SHPC->IsEndingOpen(), TEXT("the ending choice opens"));
+				}
+				else
+				{
+					Check(false, TEXT("radio and camp found"));
+				}
+				Next();
+			}
+			break;
+		case 28:
+			if (Run->Clock > 2.f)
+			{
+				Shot(TEXT("15_ending"));
+				if (ASaltHorizonPlayerController* SHPC = Cast<ASaltHorizonPlayerController>(GamePC))
+				{
+					if (USHStorySubsystem* Story = World->GetSubsystem<USHStorySubsystem>())
+					{
+						Story->ChooseEnding(false);
+					}
+					SHPC->CloseMenus();
+					SHPC->ToggleJournal();
+					Check(SHPC->IsJournalOpen(), TEXT("the journal opens"));
+				}
+				Next();
+			}
+			break;
+		case 29:
+			if (Run->Clock > 2.f)
+			{
+				Shot(TEXT("16_journal"));
+				if (ASaltHorizonPlayerController* SHPC = Cast<ASaltHorizonPlayerController>(GamePC))
+				{
+					SHPC->CloseMenus();
 				}
 				Next();
 			}
