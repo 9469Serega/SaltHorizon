@@ -58,6 +58,9 @@ namespace
 		OutRecord.Vitals = SurvivalComponent->GetVitals();
 		OutRecord.InventorySlots = InventoryComponent->GetSlots();
 		OutRecord.SelectedSlot = InventoryComponent->GetSelectedSlot();
+		OutRecord.bHasTransform = true;
+		OutRecord.Location = Character->GetActorLocation();
+		OutRecord.ViewRotation = PlayerController->GetControlRotation();
 		if (USHCraftingComponent* CraftingComponent = Character->FindComponentByClass<USHCraftingComponent>())
 		{
 			OutRecord.bHasResearchData = CraftingComponent->ResearchTable != nullptr;
@@ -283,6 +286,11 @@ bool USHPlayerSaveSubsystem::LoadPlayer(APlayerController* AuthorityController, 
 	}
 
 	SurvivalComponent->SetVitals(Record.Vitals);
+	if (Record.bHasTransform && !Record.Location.ContainsNaN() && Record.Location.Size() < 2.0e6)
+	{
+		Character->TeleportTo(Record.Location, FRotator(0.f, Record.ViewRotation.Yaw, 0.f), false, true);
+		AuthorityController->SetControlRotation(FRotator(FMath::ClampAngle(Record.ViewRotation.Pitch, -80.f, 80.f), Record.ViewRotation.Yaw, 0.f));
+	}
 	InventoryComponent->SetSlots(Record.InventorySlots);
 	InventoryComponent->SelectHotbarSlot(Record.SelectedSlot);
 	if (Record.bHasResearchData && CraftingComponent)

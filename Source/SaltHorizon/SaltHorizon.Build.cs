@@ -13,6 +13,7 @@ public class SaltHorizon : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
+			"Json",
 			"EnhancedInput",
 			"AIModule",
 			"StateTreeModule",

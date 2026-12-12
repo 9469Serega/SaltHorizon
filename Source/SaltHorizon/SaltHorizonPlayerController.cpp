@@ -19,6 +19,9 @@
 #include "Engine/World.h"
 #include "SaltHorizon.h"
 #include "Save/SHPlayerSaveSubsystem.h"
+#include "Survival/SHSurvivalComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "Components/TextBlock.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 ASaltHorizonPlayerController::ASaltHorizonPlayerController()
@@ -41,6 +44,13 @@ void ASaltHorizonPlayerController::BeginPlay()
 		OnPossessedPawnChanged.AddUniqueDynamic(this, &ASaltHorizonPlayerController::HandlePossessedPawnChanged);
 		CreateHUDWidget();
 		FSHPlayerSettings::Get().Apply(this);
+		const AGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode() : nullptr;
+		bLoadRequested = GameMode && UGameplayStatics::HasOption(GameMode->OptionsString, TEXT("SHLoad"));
+		LoadFromMenuIfRequested();
+		if (AutosaveMinutes > 0.f)
+		{
+			GetWorldTimerManager().SetTimer(AutosaveTimer, this, &ASaltHorizonPlayerController::Autosave, AutosaveMinutes * 60.f, true);
+		}
 	}
 
 	
@@ -180,11 +190,7 @@ void ASaltHorizonPlayerController::OpenPauseMenu()
 	}
 	PauseMenu->AddToPlayerScreen(20);
 	FocusMenu(PauseMenu);
-	// Pause only when nobody else shares the world (listen-server games keep running).
-	if (GetNetMode() == NM_Standalone)
-	{
-		UGameplayStatics::SetGamePaused(this, true);
-	}
+	UGameplayStatics::SetGamePaused(this, true);
 }
 
 void ASaltHorizonPlayerController::FocusMenu(UUserWidget* Widget)
@@ -213,10 +219,7 @@ void ASaltHorizonPlayerController::OpenSettings()
 	}
 	SettingsMenu->LoadWorkingCopy();
 	FocusMenu(SettingsMenu);
-	if (GetNetMode() == NM_Standalone)
-	{
-		UGameplayStatics::SetGamePaused(this, true);
-	}
+	UGameplayStatics::SetGamePaused(this, true);
 }
 
 void ASaltHorizonPlayerController::BackFromSettings()
@@ -262,40 +265,83 @@ bool ASaltHorizonPlayerController::ShouldUseTouchControls() const
 	return SVirtualJoystick::ShouldDisplayTouchInterface() || bForceTouchControls;
 }
 
-void ASaltHorizonPlayerController::ServerRequestSave_Implementation(const FString& SlotName)
-{
-	if (!HasAuthority() || SlotName.Len() > 64)
-	{
-		return;
-	}
+const FString ASaltHorizonPlayerController::WorldSlot(TEXT("SaltHorizon_World"));
 
+bool ASaltHorizonPlayerController::SaveGame(const FString& SlotName)
+{
+	const FString Slot = SlotName.IsEmpty() ? WorldSlot : SlotName;
 	UWorld* World = GetWorld();
 	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
 	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
-	if (SaveSubsystem)
+	ASHCharacter* Survivor = Cast<ASHCharacter>(GetPawn());
+	if (!SaveSubsystem || Slot.Len() > 64 || !Survivor || (Survivor->GetSurvival() && Survivor->GetSurvival()->IsDead()))
 	{
-		SaveSubsystem->SavePlayers(this, SlotName);
-		SaveSubsystem->SaveRafts(this, SlotName);
-		SaveSubsystem->SaveBuildables(this, SlotName);
-		SaveSubsystem->SavePickups(this, SlotName);
+		return false;
+	}
+	const bool bPlayer = SaveSubsystem->SavePlayers(this, Slot);
+	SaveSubsystem->SaveRafts(this, Slot);
+	SaveSubsystem->SaveBuildables(this, Slot);
+	SaveSubsystem->SavePickups(this, Slot);
+	return bPlayer;
+}
+
+bool ASaltHorizonPlayerController::LoadGame(const FString& SlotName)
+{
+	const FString Slot = SlotName.IsEmpty() ? WorldSlot : SlotName;
+	UWorld* World = GetWorld();
+	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
+	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
+	if (!SaveSubsystem || Slot.Len() > 64)
+	{
+		return false;
+	}
+	SaveSubsystem->LoadRafts(this, Slot);
+	SaveSubsystem->LoadBuildables(this, Slot);
+	SaveSubsystem->LoadPickups(this, Slot);
+	return SaveSubsystem->LoadPlayer(this, Slot);
+}
+
+void ASaltHorizonPlayerController::ShSave()
+{
+	ShowToast(SaveGame(WorldSlot) ? NSLOCTEXT("SaltHorizonUI", "Saved", "РРіСЂР° СЃРѕС…СЂР°РЅРµРЅР°") : NSLOCTEXT("SaltHorizonUI", "SaveFailed", "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ"));
+}
+
+void ASaltHorizonPlayerController::ShLoad()
+{
+	LoadGame(WorldSlot);
+}
+
+void ASaltHorizonPlayerController::Autosave()
+{
+	if (!IsMenuOpen() && SaveGame(WorldSlot))
+	{
+		ShowToast(NSLOCTEXT("SaltHorizonUI", "Autosaved", "РђРІС‚РѕСЃРѕС…СЂР°РЅРµРЅРёРµ"));
 	}
 }
 
-void ASaltHorizonPlayerController::ServerRequestLoad_Implementation(const FString& SlotName)
+void ASaltHorizonPlayerController::LoadFromMenuIfRequested()
 {
-	if (!HasAuthority() || SlotName.Len() > 64)
+	if (!bLoadRequested)
 	{
 		return;
 	}
-
-	UWorld* World = GetWorld();
-	UGameInstance* GameInstance = World ? World->GetGameInstance() : nullptr;
-	USHPlayerSaveSubsystem* SaveSubsystem = GameInstance ? GameInstance->GetSubsystem<USHPlayerSaveSubsystem>() : nullptr;
-	if (SaveSubsystem)
+	if (!Cast<ASHCharacter>(GetPawn()))
 	{
-		SaveSubsystem->LoadRafts(this, SlotName);
-		SaveSubsystem->LoadBuildables(this, SlotName);
-		SaveSubsystem->LoadPickups(this, SlotName);
-		SaveSubsystem->LoadPlayer(this, SlotName);
+		GetWorldTimerManager().SetTimer(LoadTimer, this, &ASaltHorizonPlayerController::LoadFromMenuIfRequested, 0.2f, false);
+		return;
+	}
+	bLoadRequested = false;
+	if (LoadGame(WorldSlot))
+	{
+		ShowToast(NSLOCTEXT("SaltHorizonUI", "Loaded", "РРіСЂР° Р·Р°РіСЂСѓР¶РµРЅР°"));
+	}
+}
+
+void ASaltHorizonPlayerController::ShowToast(const FText& Message)
+{
+	UE_LOG(LogSaltHorizon, Log, TEXT("SHTOAST %s"), *Message.ToString());
+	if (HUDWidget)
+	{
+		HUDWidget->ShowNotice(Message);
 	}
 }

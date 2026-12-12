@@ -148,7 +148,7 @@ private:
 	float Volume = 1.f;
 };
 
-/** Pause menu: resume, back to the main menu, quit. Esc resumes. */
+/** Pause menu: resume, save, settings, back to the main menu (saves), quit (saves). Esc resumes. */
 UCLASS()
 class SALTHORIZON_API USHPauseMenu : public UUserWidget
 {
@@ -169,6 +169,8 @@ private:
 	void HandleResume();
 	UFUNCTION()
 	void HandleSettings();
+	UFUNCTION()
+	void HandleSave();
 	UFUNCTION()
 	void HandleMainMenu();
 	UFUNCTION()

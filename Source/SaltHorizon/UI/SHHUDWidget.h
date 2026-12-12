@@ -25,6 +25,9 @@ public:
 	/** Bind this local HUD to the pawn controlled by its owning PlayerController. */
 	void SetCharacter(ASHCharacter* NewCharacter);
 
+	/** Short message in the top-right corner for a few seconds (saves, findings, warnings). */
+	void ShowNotice(const FText& Message, float Seconds = 3.5f);
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeConstruct() override;
@@ -138,6 +141,10 @@ protected:
 	TObjectPtr<UTextBlock> Txt_DeathCause;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_RespawnHint;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> Box_Notice;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Notice;
 
 	UFUNCTION()
 	void HandleVitalsChanged(const FSHVitals& NewVitals);
@@ -180,6 +187,7 @@ private:
 
 	TWeakObjectPtr<ASHCharacter> Character;
 	FTimerHandle RefreshTimerHandle;
+	FTimerHandle NoticeTimerHandle;
 	float DeathEndTime = 0.f;
 	FName CurrentDeathCause;
 	bool bDeathVisible = false;

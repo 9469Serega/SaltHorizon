@@ -30,6 +30,7 @@
 #include "Player/SHCharacter.h"
 #include "UI/SHUIStyle.h"
 #include "UI/SHSettings.h"
+#include "SaltHorizonPlayerController.h"
 #include "GameFramework/GameUserSettings.h"
 
 using namespace SHUI;
@@ -536,6 +537,7 @@ void USHPauseMenu::NativeOnInitialized()
 		return Button;
 	};
 	AddButton(NSLOCTEXT("SaltHorizonUI", "Resume", "Продолжить"), true)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleResume);
+	AddButton(NSLOCTEXT("SaltHorizonUI", "SaveGame", "Сохранить игру"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleSave);
 	AddButton(NSLOCTEXT("SaltHorizonUI", "Settings", "Настройки"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleSettings);
 	AddButton(NSLOCTEXT("SaltHorizonUI", "MainMenu", "Главное меню"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleMainMenu);
 	AddButton(NSLOCTEXT("SaltHorizonUI", "Quit", "Выйти из игры"), false)->OnClicked.AddDynamic(this, &USHPauseMenu::HandleQuit);
@@ -561,14 +563,30 @@ void USHPauseMenu::HandleSettings()
 	OnSettingsRequested.ExecuteIfBound();
 }
 
+void USHPauseMenu::HandleSave()
+{
+	if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetOwningPlayer()))
+	{
+		PC->ShSave();
+	}
+}
+
 void USHPauseMenu::HandleMainMenu()
 {
+	if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetOwningPlayer()))
+	{
+		PC->SaveGame(ASaltHorizonPlayerController::WorldSlot);
+	}
 	UGameplayStatics::SetGamePaused(this, false);
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/SaltHorizon/Maps/L_MainMenu")));
 }
 
 void USHPauseMenu::HandleQuit()
 {
+	if (ASaltHorizonPlayerController* PC = Cast<ASaltHorizonPlayerController>(GetOwningPlayer()))
+	{
+		PC->SaveGame(ASaltHorizonPlayerController::WorldSlot);
+	}
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
 

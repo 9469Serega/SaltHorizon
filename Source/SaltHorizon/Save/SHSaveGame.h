@@ -32,6 +32,16 @@ struct SALTHORIZON_API FSHSavedPlayerRecord
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
 	TArray<FName> UnlockedResearch;
+
+	/** Single player (R0): where the player stood and looked. Old saves have no transform: spawn point is used. */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	bool bHasTransform = false;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FVector Location = FVector::ZeroVector;
+
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Save")
+	FRotator ViewRotation = FRotator::ZeroRotator;
 };
 
 USTRUCT(BlueprintType)

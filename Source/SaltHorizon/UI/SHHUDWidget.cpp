@@ -560,3 +560,24 @@ void USHHUDWidget::ClearHUD()
 		Txt_RespawnHint->SetText(FText::GetEmpty());
 	}
 }
+
+void USHHUDWidget::ShowNotice(const FText& Message, float Seconds)
+{
+	if (!Box_Notice || !Txt_Notice)
+	{
+		return;
+	}
+	Txt_Notice->SetText(Message);
+	Box_Notice->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (UWorld* World = GetWorld())
+	{
+		TWeakObjectPtr<UBorder> Box = Box_Notice;
+		World->GetTimerManager().SetTimer(NoticeTimerHandle, FTimerDelegate::CreateLambda([Box]()
+		{
+			if (Box.IsValid())
+			{
+				Box->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}), FMath::Max(0.5f, Seconds), false);
+	}
+}

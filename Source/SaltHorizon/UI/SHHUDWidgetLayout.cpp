@@ -213,6 +213,13 @@ void USHHUDWidget::BuildNativeTree()
 	Box_BuildMode->SetVisibility(ESlateVisibility::Collapsed);
 	Place(Canvas, Box_BuildMode, FAnchors(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, 28.f));
 
+	// --- Notice (saves, findings), top right ---------------------------------------------------------
+	Box_Notice = MakePanel(Tree, 14.f, Glass, FMargin(16.f, 8.f));
+	Txt_Notice = MakeText(Tree, 13, Text);
+	Box_Notice->SetContent(Txt_Notice);
+	Box_Notice->SetVisibility(ESlateVisibility::Collapsed);
+	Place(Canvas, Box_Notice, FAnchors(1.f, 0.f), FVector2D(1.f, 0.f), FVector2D(-28.f, 28.f));
+
 	// --- Death overlay, full screen ------------------------------------------------------------------
 	Overlay_Death = Tree->ConstructWidget<UBorder>();
 	Overlay_Death->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.62f));

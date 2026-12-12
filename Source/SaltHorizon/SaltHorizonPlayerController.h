@@ -29,13 +29,26 @@ public:
 	/** Constructor */
 	ASaltHorizonPlayerController();
 
-	/** Owning client requests a server save of all connected player records. */
-	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Salt Horizon|Save")
-	void ServerRequestSave(const FString& SlotName);
+	/** Single player (R0): the one save slot of the game. */
+	static const FString WorldSlot;
 
-	/** Owning client requests the server to load this player's record after possession. */
-	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Salt Horizon|Save")
-	void ServerRequestLoad(const FString& SlotName);
+	/** Saves the player, rafts, buildings and dropped items into SlotName (default: WorldSlot). */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|Save")
+	bool SaveGame(const FString& SlotName);
+
+	/** Loads SlotName into the running world (call after the pawn is possessed). */
+	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|Save")
+	bool LoadGame(const FString& SlotName);
+
+	/** Console: sh.Save / sh.Load (WorldSlot). */
+	UFUNCTION(Exec)
+	void ShSave();
+	UFUNCTION(Exec)
+	void ShLoad();
+
+	/** Minutes between autosaves; 0 turns autosave off. */
+	UPROPERTY(EditDefaultsOnly, Category = "Salt Horizon|Save")
+	float AutosaveMinutes = 5.f;
 
 	/** T64 menus: inventory with crafting (Tab), pause (Esc). */
 	UFUNCTION(BlueprintCallable, Category = "Salt Horizon|UI")
@@ -112,4 +125,13 @@ protected:
 
 	UFUNCTION()
 	void HandlePossessedPawnChanged(APawn* PreviousPawn, APawn* NewPawn);
+
+	void Autosave();
+	/** Main menu "Продолжить" opens the island with ?SHLoad: load once the pawn is there. */
+	void LoadFromMenuIfRequested();
+	bool bLoadRequested = false;
+	FTimerHandle AutosaveTimer;
+	FTimerHandle LoadTimer;
+public:
+	void ShowToast(const FText& Message);
 };
