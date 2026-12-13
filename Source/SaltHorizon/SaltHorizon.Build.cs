@@ -25,7 +25,7 @@ public class SaltHorizon : ModuleRules
 			"MovieScene"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "AnimGraphRuntime" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "AnimGraphRuntime", "RHI" });
 
 		PublicIncludePaths.AddRange(new string[] {
 			"SaltHorizon",
